@@ -60,6 +60,28 @@ amounts. No UI library: own components in `src/ui`. No other npm packages.
   (`title-medium`, `body-medium`, `label-medium`, `amount-hero|large|medium|list|small`…), colour classes
   (`on-surface-variant`, `c-income`, `c-expense`…), `lp-list` + `lp-list-item` for list rows.
 
+## Desktop layout (web only, ≥ 1100 px)
+Below 600 px a phone (bottom bar), 600–1099 px a tablet (rail): both exactly like the Android app. From 1100 px
+(`useIsDesktop()` in `src/ui/useMediaQuery.ts`, the same breakpoint in `components.css`):
+- `AppShell` shows a labelled navigation drawer (the 4 destinations, the More page's sections, chat with AI, "Přidat
+  transakci") instead of the rail. Its pages need no back arrow (`Screen` hides `onBack` there). The router matches
+  every URL to the shell (`path: '*'`), which renders `shellRoutes` with `useRoutes`.
+- Transactions, accounts, budgets and rules are layout routes: `MasterDetail` (`src/ui/components/MasterDetail.tsx`)
+  renders the list and, beside it, the child route (detail, editor) in a pane with its own scrolling, or an empty
+  state. Narrower, the child replaces the list as before. A list reads its URL filters with `useMasterSearchParams()`
+  (they stay while a detail is open), highlights its row with `useSelectedDetail()` (`aria-current="true"`), and a
+  detail clears the pane after a delete with `useMasterDetail()?.close()` when `split`.
+- The transaction editor opened from another screen is a modal side sheet over it (`AppShell`); from the transaction
+  list it opens in the pane.
+- The transaction list is a table on desktop (`TransactionTable`, `MasterDetail wideMaster`): with nothing open it
+  takes the whole width (no empty pane), beside a detail it is narrower and leaves out columns
+  (`tableLogic.visibleColumns`). Inline edits and bulk actions go through `updateTransactions` /
+  `deleteTransactions`; texts in `src/i18n/web/table.*.json`.
+- `Screen` adapts to its frame (`useScreenFrame()`): in a pane or sheet the top bar sticks inside it and the FAB sits
+  at its bottom. Never read `window.scrollY` or set `document.title` in a screen: use `useScrolledPast(px)` and
+  `useDocumentTitle(title)` from `Screen.tsx`. `Fab desktopHidden` hides a new-transaction FAB that the drawer's
+  button replaces.
+
 Icons: `<Icon icon="ReceiptLong" />` = `Icons.Rounded.ReceiptLong`, `"Outlined.Dashboard"` = `Icons.Outlined.Dashboard`.
 All icons the Android app uses are available (the type `IconName` lists them). Do not edit `tools/icons.txt`.
 

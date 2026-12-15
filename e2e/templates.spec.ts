@@ -1,8 +1,8 @@
 /* Templates: saved from a transaction detail, used from the Templates screen and from the editor, renamed, deleted. */
-import { test, expect, openDemo, go, title, snackbar, createWithdrawal, txRow } from './demo';
+import { test, expect, openDemo, go, title, snackbar, createWithdrawal, txRow, topBar } from './demo';
 
 async function saveTemplate(page: import('@playwright/test').Page, name: string) {
-  await page.getByRole('button', { name: 'Další možnosti' }).click();
+  await topBar(page).getByRole('button', { name: 'Další možnosti' }).click();
   await page.getByRole('menuitem', { name: 'Uložit jako šablonu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Uložit jako šablonu' });
   await dialog.getByLabel('Název šablony').fill(name);

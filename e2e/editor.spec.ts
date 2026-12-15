@@ -1,5 +1,5 @@
 /* Transaction editor: every type, the calculator, splits, edit, duplicate, validation and the unsaved-changes dialog. */
-import { test, expect, openDemo, go, title, txRow, snackbar, accountBalance, pickAccount, fillCombo, createWithdrawal } from './demo';
+import { test, expect, openDemo, go, title, txRow, snackbar, accountBalance, pickAccount, fillCombo, createWithdrawal, topBar } from './demo';
 
 const save = (page: import('@playwright/test').Page) => page.getByRole('banner').getByRole('button', { name: 'Uložit' });
 
@@ -137,7 +137,7 @@ test('editing a transaction changes it in place', async ({ page }) => {
 test('duplicating a transaction creates a copy', async ({ page }) => {
   await openDemo(page, '/transactions');
   await createWithdrawal(page, { amount: '42', description: 'E2E kopírovat' });
-  await page.getByRole('button', { name: 'Další možnosti' }).click();
+  await topBar(page).getByRole('button', { name: 'Další možnosti' }).click();
   await page.getByRole('menuitem', { name: 'Duplikovat' }).click();
   await expect(title(page, 'Kopie transakce')).toBeVisible();
   await expect(page.getByLabel('Částka', { exact: true })).toHaveValue('42');

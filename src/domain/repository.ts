@@ -8,6 +8,7 @@
  */
 import type { Big } from '@/lib/decimal';
 import type { LocalDate } from '@/lib/dates';
+import type { BulkChange, BulkOptions, BulkResult } from './bulk';
 import type {
   Account, AccountDraft, AccountListType, AccountSuggestion, Attachment, Budget, BudgetDraft, BudgetLimit, Category,
   CategoryDraft, ChartPeriod, ChartSeries, Currency, LinkType, NamedAmount, ObjectGroup, ObjectGroupMembers, Page,
@@ -53,6 +54,16 @@ export interface FireflyRepository {
   createTransaction(draft: TransactionDraft): Promise<TransactionGroup>;
   updateTransaction(id: string, draft: TransactionDraft): Promise<TransactionGroup>;
   deleteTransaction(id: string): Promise<void>;
+  /**
+   * Applies one change (category, budget, tags added or removed) to many transaction groups. Each group is read fresh
+   * and updated on its own (Firefly III has no bulk API for this, see domain/bulk.ts), at most
+   * [options.concurrency] at a time, without running the server's rules. Never throws for a single group: the result
+   * says per group what was done, skipped or failed and why. Emits one change at the end when anything may have
+   * changed.
+   */
+  updateTransactions(ids: string[], change: BulkChange, options?: BulkOptions): Promise<BulkResult>;
+  /** Deletes many transaction groups, one by one (see updateTransactions); a group that is gone already is skipped. */
+  deleteTransactions(ids: string[], options?: BulkOptions): Promise<BulkResult>;
 
   // ---- Dashboard data ----
   summary(start: LocalDate, end: LocalDate): Promise<Summary>;

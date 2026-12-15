@@ -73,4 +73,15 @@ export class DemoStore {
     this.changes.emit();
     return result;
   }
+
+  /** Like write() but without emitting: for batches that emit once at the end (bulk edits). */
+  mutate<T>(block: (ledger: DemoLedger, today: LocalDate) => T): Promise<T> {
+    return this.read((ledger, today) => {
+      try {
+        return block(ledger, today);
+      } finally {
+        ledger.invalidate();
+      }
+    });
+  }
 }

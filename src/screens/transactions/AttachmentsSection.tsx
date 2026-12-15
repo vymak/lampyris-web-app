@@ -66,10 +66,10 @@ export interface AttachmentsController {
 }
 
 /** The attachments of the group [transactionId] and what can be done with them. */
-export function useAttachments(transactionId: string, group: TransactionGroup | undefined): AttachmentsController {
+export function useAttachments(transactionId: string, group: TransactionGroup | undefined, skipReload?: () => boolean): AttachmentsController {
   const source = useData();
   const snackbar = useSnackbar();
-  const list = useLoad((s) => s.attachments.transactionAttachments(transactionId), [transactionId]);
+  const list = useLoad((s) => s.attachments.transactionAttachments(transactionId), [transactionId], { skipReload });
   const [openingIds, setOpeningIds] = useState<Set<string>>(new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());

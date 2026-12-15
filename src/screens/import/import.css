@@ -1,0 +1,55 @@
+/* Statement import: drop zone and the review table (a grid of two lines per row on narrow screens). */
+
+.imp-drop {
+  border: 2px dashed var(--outline-variant);
+  border-radius: 16px;
+  padding: 32px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.imp-drop.over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.imp-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.imp-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--on-surface-variant); }
+
+.imp-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.imp-table { width: 100%; border-collapse: collapse; }
+.imp-table th { font: var(--label-medium, 500 12px/16px Roboto, sans-serif); color: var(--on-surface-variant); text-align: left; padding: 8px; border-bottom: 1px solid var(--outline-variant); }
+.imp-table td { padding: 10px 8px; vertical-align: top; border-bottom: 1px solid var(--outline-variant); }
+.imp-table tr.dim td { opacity: 0.62; }
+.imp-table .imp-amount { text-align: right; white-space: nowrap; }
+.imp-table .imp-date { white-space: nowrap; }
+.imp-table .imp-sel { width: 32px; }
+.imp-table .imp-edit { width: 48px; text-align: right; }
+.imp-desc { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imp-desc-title { font-weight: 500; overflow-wrap: anywhere; }
+.imp-sub { color: var(--on-surface-variant); font-size: 13px; overflow-wrap: anywhere; }
+.imp-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.imp-error { color: var(--error); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .imp-table thead { display: none; }
+  .imp-table, .imp-table tbody { display: block; }
+  .imp-table tr {
+    display: grid;
+    grid-template-columns: 32px 1fr auto 40px;
+    grid-template-areas: 'sel desc desc amount' 'sel date cat edit';
+    column-gap: 8px;
+    border-bottom: 1px solid var(--outline-variant);
+    padding: 8px 0;
+  }
+  .imp-table td { border: 0; padding: 2px 0; }
+  .imp-table .imp-sel { grid-area: sel; width: auto; }
+  .imp-table .imp-desc-cell { grid-area: desc; }
+  .imp-table .imp-amount { grid-area: amount; }
+  .imp-table .imp-date { grid-area: date; color: var(--on-surface-variant); font-size: 13px; }
+  .imp-table .imp-cat { grid-area: cat; font-size: 13px; }
+  .imp-table .imp-edit { grid-area: edit; width: auto; }
+}
+
+.imp-actions { padding: 12px 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--outline-variant); }

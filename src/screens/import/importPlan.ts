@@ -1,0 +1,207 @@
+/*
+ * The review plan of a statement import (the firefly-import-statement skill's logic):
+ * 1. duplicates in three layers: the same external_id; the same signed amount within ±3 days of the booking or the
+ *    value date (a group with ANOTHER external id is never matched automatically); near matches (that group with
+ *    another id, or the same counterparty with another amount) are flagged, unselected, for a manual decision;
+ * 2. transfers: a counterparty account that is another own asset account makes a transfer (out = from the statement
+ *    account, in = to it), so a transfer already stored from the other account's statement is found as a duplicate;
+ * 3. suggestions: rules first (the server runs them on store anyway), then earlier transactions of the counterparty;
+ * 4. drafts with external_id, notes and the foreign amount, so a re-import finds every row again.
+ */
+import type { Account, Rule, Suggestion, TransactionDraft, TransactionGroup, TransactionType } from '@/domain/models';
+import { groupSignedAmount } from '@/domain/transactions';
+import { addDays, daysBetween, dateOf, makeDateTime, type LocalDate } from '@/lib/dates';
+import { findAccountByNumber } from './accountNumbers';
+import type { StatementRow } from './statement';
+import { HistoryIndex, ruleHint, sameParty, type Hint } from './suggestions';
+
+/** Days a booking may be away from an existing transaction's date and still be the same payment. */
+export const DAY_TOLERANCE = 3;
+
+export interface ImportContext {
+  /** The account the statement belongs to. */
+  account: Account;
+  /** Every asset account (to recognise transfers). */
+  ownAccounts: readonly Account[];
+  /** Transactions of [account] around the statement period (start - 3 days .. end + 3 days). */
+  existing: readonly TransactionGroup[];
+  /** Earlier transactions (any account) for the suggestions. */
+  history: readonly TransactionGroup[];
+  rules: readonly Rule[];
+  /** Every active budget (rules name budgets; the review offers them). */
+  budgets: readonly Suggestion[];
+}
+
+export type DuplicateReason = 'externalId' | 'amountDate' | 'imported';
+
+export interface ImportRow {
+  key: string;
+  row: StatementRow;
+  type: Extract<TransactionType, 'WITHDRAWAL' | 'DEPOSIT' | 'TRANSFER'>;
+  /** The other own account of a transfer. */
+  transferAccount: Account | null;
+  /** Already in Firefly III. */
+  duplicate: { group: TransactionGroup; reason: DuplicateReason } | null;
+  /** A transaction that looks similar (same counterparty, other amount): the user decides. */
+  nearMatch: TransactionGroup | null;
+  description: string;
+  /** Expense account (withdrawal) or revenue account (deposit) name; unused for transfers. */
+  counterparty: string;
+  categoryName: string;
+  /** Withdrawals only. */
+  budgetId: string;
+  /** Name of [budgetId] for display. */
+  budgetName: string | null;
+  notes: string;
+  suggestedBy: Hint['source'] | null;
+  selected: boolean;
+}
+
+const externalIdsOf = (g: TransactionGroup) => g.splits.map((s) => s.externalId?.trim()).filter((x): x is string => !!x);
+
+function counterpartyOfGroup(g: TransactionGroup, accountId: string): string | null {
+  const s = g.splits[0];
+  return s.sourceId === accountId ? s.destinationName : s.sourceName;
+}
+
+function withinDays(date: LocalDate | null, groupDate: LocalDate): number | null {
+  if (!date) return null;
+  const d = Math.abs(daysBetween(date, groupDate));
+  return d <= DAY_TOLERANCE ? d : null;
+}
+
+/** Plans every row of a statement for review. */
+export function planImport(rows: readonly StatementRow[], ctx: ImportContext): ImportRow[] {
+  const accountId = ctx.account.id;
+  const used = new Set<string>();
+  const byExternalId = new Map<string, TransactionGroup>();
+  for (const g of ctx.existing) for (const id of externalIdsOf(g)) byExternalId.set(id, g);
+  const others = ctx.ownAccounts.filter((a) => a.id !== accountId && a.type === 'ASSET');
+  const history = new HistoryIndex(ctx.history);
+
+  // Layer 1: external ids (all rows first, so layer 2 never takes a group that a later row owns by its id).
+  const duplicates = new Map<number, ImportRow['duplicate']>();
+  for (const row of rows) {
+    const group = row.externalId ? byExternalId.get(row.externalId.trim()) : undefined;
+    if (group && !used.has(group.id)) {
+      used.add(group.id);
+      duplicates.set(row.index, { group, reason: 'externalId' });
+    }
+  }
+  // Layer 2: exact signed amount, closest date first.
+  for (const row of rows) {
+    if (duplicates.has(row.index)) continue;
+    let best: { group: TransactionGroup; days: number } | null = null;
+    for (const g of ctx.existing) {
+      if (used.has(g.id) || !groupSignedAmount(g, accountId).eq(row.amount)) continue;
+      const ids = externalIdsOf(g);
+      if (row.externalId && ids.length > 0 && !ids.includes(row.externalId.trim())) continue;
+      const day = dateOf(g.splits[0].date);
+      const days = [withinDays(row.date, day), withinDays(row.valueDate, day)].filter((d): d is number => d !== null);
+      if (days.length === 0) continue;
+      const closest = Math.min(...days);
+      if (!best || closest < best.days) best = { group: g, days: closest };
+    }
+    if (best) {
+      used.add(best.group.id);
+      duplicates.set(row.index, { group: best.group, reason: 'amountDate' });
+    }
+  }
+
+  return rows.map((row) => {
+    const duplicate = duplicates.get(row.index) ?? null;
+    const transferAccount = findAccountByNumber(row.counterpartyAccount, others);
+    const type: ImportRow['type'] = transferAccount ? 'TRANSFER' : row.amount.lt(0) ? 'WITHDRAWAL' : 'DEPOSIT';
+    // Layer 3, for a manual decision: (a) the same amount and date but ANOTHER bank id: a different payment, or the
+    // same payment imported before from another format of the bank (CSV vs GPC vs XML ids may differ); (b) a similar
+    // transaction (same counterparty, another amount). Transfers only by (a): regular transfers to the same own
+    // account would all look "similar".
+    const nearMatch = duplicate
+      ? null
+      : (ctx.existing.find((g) => {
+          if (used.has(g.id)) return false;
+          const day = dateOf(g.splits[0].date);
+          const sameAmount = groupSignedAmount(g, accountId).eq(row.amount);
+          if (sameAmount && (withinDays(row.date, day) !== null || withinDays(row.valueDate, day) !== null)) return true;
+          if (type === 'TRANSFER' || withinDays(row.date, day) === null) return false;
+          const party = counterpartyOfGroup(g, accountId);
+          return [row.counterpartyName, row.description].some((x) => sameParty(x, party) || sameParty(x, g.splits[0].description));
+        }) ?? null);
+    const subject = {
+      type,
+      description: row.description,
+      sourceName: row.amount.lt(0) ? ctx.account.name : (transferAccount?.name ?? row.counterpartyName ?? row.description),
+      destinationName: row.amount.lt(0) ? (transferAccount?.name ?? row.counterpartyName ?? row.description) : ctx.account.name,
+      amount: row.amount.abs(),
+    };
+    const fromRule = type === 'TRANSFER' ? null : ruleHint(ctx.rules, ctx.budgets, subject);
+    const fromHistory = type === 'TRANSFER' ? null : history.lookup(type, [row.counterpartyName, row.description]);
+    const categoryName = fromRule?.categoryName ?? fromHistory?.categoryName ?? '';
+    const suggestedBudget = type === 'WITHDRAWAL' ? (fromRule?.budgetId ?? fromHistory?.budgetId ?? null) : null;
+    const budget = ctx.budgets.find((b) => b.id !== null && b.id === suggestedBudget) ?? null;
+    const budgetId = budget?.id ?? '';
+    return {
+      key: `${row.index}`,
+      row,
+      type,
+      transferAccount,
+      duplicate,
+      nearMatch,
+      description: row.description,
+      counterparty: fromHistory?.counterparty ?? row.counterpartyName ?? row.description,
+      categoryName,
+      budgetId,
+      budgetName: budget?.name ?? null,
+      notes: row.notes ?? '',
+      suggestedBy: fromRule && (fromRule.categoryName || fromRule.budgetId) ? 'rule' : categoryName || budgetId ? 'history' : null,
+      selected: !duplicate && !nearMatch,
+    };
+  });
+}
+
+/** The date range of transactions to load for duplicate checks. */
+export function existingRange(start: LocalDate, end: LocalDate): [LocalDate, LocalDate] {
+  return [addDays(start, -DAY_TOLERANCE), addDays(end, DAY_TOLERANCE)];
+}
+
+/** The transaction to create for [r] on [account]. */
+export function draftOf(r: ImportRow, account: Account): TransactionDraft {
+  const out = r.row.amount.lt(0);
+  const description = r.description.trim() || r.row.description;
+  const counterparty = r.counterparty.trim() || description;
+  const foreign = r.row.foreignAmount && r.row.foreignCurrency ? { foreignAmount: r.row.foreignAmount, foreignCurrencyCode: r.row.foreignCurrency } : {};
+  const sides =
+    r.type === 'TRANSFER' && r.transferAccount
+      ? out
+        ? { sourceId: account.id, destinationId: r.transferAccount.id }
+        : { sourceId: r.transferAccount.id, destinationId: account.id }
+      : r.type === 'WITHDRAWAL'
+        ? { sourceId: account.id, destinationName: counterparty }
+        : { sourceName: counterparty, destinationId: account.id };
+  return {
+    type: r.type,
+    splits: [
+      {
+        // Midnight of the booking day in the browser's zone, as a date-only import would store it.
+        date: makeDateTime(r.row.date, 0, 0),
+        amount: r.row.amount.abs(),
+        description,
+        ...sides,
+        categoryName: r.type === 'TRANSFER' ? null : r.categoryName.trim() || null,
+        budgetId: r.type === 'WITHDRAWAL' ? r.budgetId || null : null,
+        notes: r.notes.trim() || null,
+        externalId: r.row.externalId,
+        ...foreign,
+      },
+    ],
+  };
+}
+
+/**
+ * Whether the user may still choose to import the row: a match by amount and date can be a different payment (two
+ * equal coffees on one day), a match by the bank's id or a row imported just now cannot.
+ */
+export const canImport = (r: ImportRow) => !r.duplicate || r.duplicate.reason === 'amountDate';
+
+/** Rows that will be written: selected and importable. */
+export const rowsToImport = (rows: readonly ImportRow[]) => rows.filter((r) => r.selected && canImport(r));

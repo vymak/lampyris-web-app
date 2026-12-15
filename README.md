@@ -38,6 +38,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `ALLOWED_SERVERS` | any | Without `FIREFLY_URL`: comma-separated server addresses users may connect to. |
 | `PORT` | `8080` | Port inside the container. |
 | `UPSTREAM_TIMEOUT` | `60` | Seconds to wait for Firefly III. |
+| `DEMO_ENABLED` | `true` | `false` hides "Try the demo" (an installation only for real data). |
 
 ### How it works and what stays where
 
@@ -58,6 +59,19 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris web", and copy it.
 3. In Lampyris, enter the server address (unless `FIREFLY_URL` is set) and paste the token. The app checks the
    connection before it saves anything.
+
+## Only in the web version
+
+- **Desktop layout** (from 1100 px): a labelled side menu, lists with their detail side by side (transactions,
+  accounts, budgets, rules) and the transaction editor in a side panel, so the list stays in view.
+- **Transactions as a table** on desktop: sorting of the loaded rows, inline edits of category, budget and tags, and
+  multi-select with bulk actions (set category or budget, add or remove tags, delete) with a result for every
+  transaction. Firefly III has no bulk API for these, so they run transaction by transaction; rules do not run.
+- **Bank statement import** (More → Import výpisu): KB+ and ČSOB CSV, ISO 20022 camt.053 (ČSOB "SEPA XML") and GPC
+  (ABO). It preselects the account, finds transactions already in Firefly III (bank id, amount and date),
+  recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
+  earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
+  finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
 
 ## Artificial intelligence (optional)
 

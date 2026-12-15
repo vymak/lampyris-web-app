@@ -142,13 +142,13 @@ export class ApiClient {
 }
 
 /** /config.json of the web server: whether the Firefly III address is fixed. */
-export async function fetchServerConfig(): Promise<ApiConfig & { version: string }> {
+export async function fetchServerConfig(): Promise<ApiConfig & { version: string; demo: boolean }> {
   try {
     const r = await fetch('/config.json', { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     const c = await r.json();
-    return { fixedServer: c.fixedServer ?? null, version: c.version ?? 'dev' };
+    return { fixedServer: c.fixedServer ?? null, version: c.version ?? 'dev', demo: c.demo !== false };
   } catch {
-    return { fixedServer: null, version: 'dev' };
+    return { fixedServer: null, version: 'dev', demo: true };
   }
 }

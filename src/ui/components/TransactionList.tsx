@@ -24,9 +24,11 @@ export interface TransactionListItemProps {
   /** Account whose view the amount shows (signed, + for money in). */
   perspectiveAccountId?: string | null;
   showDate?: boolean;
+  /** Its detail is open beside the list (desktop). */
+  selected?: boolean;
 }
 
-export function TransactionListItem({ group, onClick, perspectiveAccountId, showDate }: TransactionListItemProps) {
+export function TransactionListItem({ group, onClick, perspectiveAccountId, showDate, selected }: TransactionListItemProps) {
   const first = group.splits[0];
   const type = first.type;
   const counterparty = counterpartyText(first, perspectiveAccountId);
@@ -36,7 +38,13 @@ export function TransactionListItem({ group, onClick, perspectiveAccountId, show
   const foreign = first.foreignAmount && first.foreignCurrency && !first.foreignAmount.eq(0) ? first : null;
 
   return (
-    <button type="button" className="lp-list-item" onClick={onClick} aria-label={`${displayTitle(group)}, ${t('common_open_detail')}`}>
+    <button
+      type="button"
+      className="lp-list-item"
+      onClick={onClick}
+      aria-label={`${displayTitle(group)}, ${t('common_open_detail')}`}
+      aria-current={selected ? 'true' : undefined}
+    >
       <TransactionTypeIcon type={type} />
       <span className="lp-list-item-text">
         <span className="lp-list-item-headline">{displayTitle(group)}</span>

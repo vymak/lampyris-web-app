@@ -3,7 +3,8 @@
  * reported as FireflyError 'validation' (with API-style field keys, so the UI labels them) before anything is sent.
  */
 import { FireflyError } from '@/domain/errors';
-import type { PiggyBank, SplitDraft, TransactionDraft, TransactionType } from '@/domain/models';
+import type { SplitPatch } from '@/domain/bulk';
+import type { PiggyBank, SplitDraft, TransactionDraft, TransactionGroup, TransactionType } from '@/domain/models';
 import { t } from '@/i18n/i18n';
 import type { Big } from '@/lib/decimal';
 import { clampNearFuture, toApiDateTime } from './apiDates';
@@ -43,6 +44,8 @@ export interface TransactionSplitWrite {
   notes?: string;
   foreign_amount?: string;
   foreign_currency_code?: string;
+  /** The bank's payment id (statement import); omitted on PUT unless the draft sets it. */
+  external_id?: string;
   /** 0-based position in the form: the server lists splits by order ASC, then by journal id DESC. */
   order: number;
 }
@@ -157,7 +160,58 @@ function splitWrite(
     // Create: omitted = none. Update: exactly "0" clears a stored foreign amount.
     foreign_amount: foreign ? plain(foreign) : update ? CLEAR_FOREIGN_AMOUNT : undefined,
     foreign_currency_code: foreign ? foreignCode!.trim() : undefined,
+    // Only when the draft says so: the editor does not know the external id, so its PUT must keep the stored one.
+    external_id: split.externalId === undefined ? undefined : (nonBlank(split.externalId?.trim()) ?? clear),
     order,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------ Bulk edits
+
+/**
+ * Body of the PUT transactions/{id} of a bulk edit: only the changed fields. Verified in the v6.7.18 source:
+ * JournalUpdateService touches only the keys that are present (hasFields), so amounts, dates and accounts stay; but
+ * GroupUpdateService DELETES every journal of a split group that is missing from `transactions`, so every split is
+ * listed (unchanged ones with just their journal id, which updateTransactionJournal skips but still counts as kept),
+ * and GroupValidation::validateGroupDescription requires a non-blank group_title when more than one split is sent.
+ * Rules are not run (an update-journal rule could undo the edit); webhooks fire as for any edit.
+ */
+export interface TransactionPatchRequest {
+  apply_rules: boolean;
+  fire_webhooks: boolean;
+  group_title?: string;
+  transactions: TransactionSplitPatch[];
+}
+
+export interface TransactionSplitPatch {
+  transaction_journal_id: string;
+  category_name?: string;
+  budget_id?: string;
+  tags?: string[];
+}
+
+export function transactionPatchRequest(group: TransactionGroup, patches: SplitPatch[]): TransactionPatchRequest {
+  const byJournal = new Map(patches.map((p) => [p.journalId, p]));
+  let groupTitle: string | undefined;
+  if (group.splits.length > 1) {
+    groupTitle = group.title?.trim() || group.splits.map((s) => s.description.trim()).find((d) => d !== '');
+    if (!groupTitle) throw validation('group_title', t('data_tx_split_title_required'));
+  }
+  return withoutUndefined({
+    apply_rules: false,
+    fire_webhooks: true,
+    group_title: groupTitle,
+    transactions: group.splits.map((s) => {
+      // Without the id the server could not tell the splits apart (and would delete the unlisted one).
+      if (!s.journalId) throw new FireflyError('server', `Transaction ${group.id} has a split without a journal id`, 0);
+      const p = byJournal.get(s.journalId);
+      return withoutUndefined({
+        transaction_journal_id: s.journalId,
+        category_name: p?.categoryName,
+        budget_id: p?.budgetId,
+        tags: p?.tags,
+      });
+    }),
   });
 }
 

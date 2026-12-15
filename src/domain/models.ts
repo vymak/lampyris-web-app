@@ -107,6 +107,11 @@ export interface TransactionSplit {
   reconciled: boolean;
   hasAttachments: boolean;
   order: number;
+  /**
+   * The bank's id of the payment (`external_id`), set by the statement import so a re-import finds it. Optional:
+   * sources and fixtures that do not know it leave it out (= none).
+   */
+  externalId?: string | null;
 }
 
 /** A transaction group: what the user sees as one transaction. Use the helpers in domain/transactions.ts. */
@@ -144,6 +149,8 @@ export interface SplitDraft {
   foreignAmount?: Big | null;
   foreignCurrencyCode?: string | null;
   subscriptionId?: string | null;
+  /** `external_id`: undefined = keep the stored one on update (none on create); "" or null clears it on update. */
+  externalId?: string | null;
 }
 
 export interface Page<T> {

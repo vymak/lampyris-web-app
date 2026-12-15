@@ -3,11 +3,14 @@
  * search syntax, debounced), type filter chips, an optional period, day sections with the day's net sum and infinite
  * scrolling. The FAB opens the editor; the overflow menu has "Exportovat CSV".
  *
- * The filters live in the URL (?q=, ?type=, ?period=), so going back from a detail restores them.
+ * The filters live in the URL (?q=, ?type=, ?period=), so going back from a detail restores them. On desktop the
+ * list stays beside the open detail (MasterDetail), which keeps the filters while the URL is the detail's, and is a
+ * table with sorting, inline edits and bulk actions (TransactionTable, web only); narrower it is the Android list.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Button, Fab, IconButton } from '@/ui/components/Buttons';
 import { Chip } from '@/ui/components/Fields';
 import { OverflowMenu } from '@/ui/components/Dialogs';
@@ -25,13 +28,17 @@ import { type Period, parsePeriodParam, periodParam, thisMonth } from '@/domain/
 import { formatDayHeader } from '@/format/date';
 import { today } from '@/lib/dates';
 import { t } from '@/i18n/i18n';
+import { useIsDesktop } from '@/ui/useMediaQuery';
 import { LIST_TYPES, buildSearchQuery, groupByDay, parseListType, type TransactionDay } from './transactionsList';
+import { TransactionTable } from './TransactionTable';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
 export default function TransactionsScreen() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const desktop = useIsDesktop();
+  const [params, setParams] = useMasterSearchParams();
+  const selected = useSelectedDetail();
   const query = (params.get('q') ?? '').trim();
   const type = parseListType(params.get('type'));
   const period = parsePeriodParam(params.get('period'));
@@ -118,12 +125,41 @@ export default function TransactionsScreen() {
 
   const mode = days.length > 0 ? 'content' : paged.status === 'loading' ? 'loading' : paged.status === 'error' ? 'error' : 'empty';
   const fabExtended = !scrolled;
+  const periodSize = desktop ? 48 : 56;
+
+  const periodButton = (
+    <button
+      type="button"
+      className="lp-icon-btn"
+      aria-pressed={period != null}
+      aria-label={t('tx_period_filter')}
+      title={t('tx_period_filter')}
+      onClick={() => changePeriod(period ? null : thisMonth(today()))}
+      style={{
+        width: periodSize,
+        height: periodSize,
+        flex: `0 0 ${periodSize}px`,
+        background: period ? 'var(--secondary-container)' : 'var(--surface-container-high)',
+        color: period ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
+      }}
+    >
+      <Icon icon="CalendarMonth" />
+    </button>
+  );
+  const chips = (
+    <div className="lp-chips scroll" role="group" aria-label={t('common_transactions')} style={{ paddingTop: 8 }}>
+      {LIST_TYPES.map((value) => (
+        <Chip key={value} label={transactionListTypeLabel(value)} selected={value === type} onClick={() => changeType(value)} />
+      ))}
+    </div>
+  );
 
   return (
     <Screen
       title={t('common_transactions')}
+      wide={desktop}
       actions={<OverflowMenu items={[{ label: t('export_menu_action'), icon: 'FileDownload', onClick: () => navigate(paths.export()) }]} />}
-      fab={<Fab amber label={fabExtended ? t('common_add') : t('tx_add')} to={paths.newTransaction()} extended={fabExtended} />}
+      fab={<Fab amber label={fabExtended ? t('common_add') : t('tx_add')} to={paths.newTransaction()} extended={fabExtended} desktopHidden />}
     >
       <div
         ref={filtersRef}
@@ -137,33 +173,24 @@ export default function TransactionsScreen() {
           transition: 'background-color 0.2s',
         }}
       >
-        <div className="row gap-8">
-          <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} />
-          <button
-            type="button"
-            className="lp-icon-btn"
-            aria-pressed={period != null}
-            aria-label={t('tx_period_filter')}
-            title={t('tx_period_filter')}
-            onClick={() => changePeriod(period ? null : thisMonth(today()))}
-            style={{
-              width: 56,
-              height: 56,
-              flex: '0 0 56px',
-              background: period ? 'var(--secondary-container)' : 'var(--surface-container-high)',
-              color: period ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
-            }}
-          >
-            <Icon icon="CalendarMonth" />
-          </button>
-        </div>
-        <div className="lp-chips scroll" role="group" aria-label={t('common_transactions')} style={{ paddingTop: 8 }}>
-          {LIST_TYPES.map((value) => (
-            <Chip key={value} label={transactionListTypeLabel(value)} selected={value === type} onClick={() => changeType(value)} />
-          ))}
-        </div>
+        {desktop ? (
+          // Desktop: the filters in one row above the table's header.
+          <div className="tx-filters-desktop">
+            <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} />
+            {periodButton}
+            {chips}
+          </div>
+        ) : (
+          <>
+            <div className="row gap-8">
+              <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} />
+              {periodButton}
+            </div>
+            {chips}
+          </>
+        )}
         {period ? (
-          <div style={{ paddingTop: 4 }}>
+          <div style={{ paddingTop: 4, maxWidth: desktop ? 460 : undefined }}>
             <PeriodSelector value={period} onChange={changePeriod} />
           </div>
         ) : null}
@@ -171,7 +198,7 @@ export default function TransactionsScreen() {
 
       {mode === 'loading' ? <LoadingState skeleton rows={10} /> : null}
       {mode === 'error' ? <ErrorState error={paged.error} onRetry={paged.reload} /> : null}
-      {mode === 'empty' ? (
+      {mode === 'empty' && !desktop ? (
         <TransactionsEmptyState
           isSearch={query !== ''}
           hasFilters={type !== 'all' || period != null}
@@ -180,14 +207,41 @@ export default function TransactionsScreen() {
           onAdd={() => navigate(paths.newTransaction())}
         />
       ) : null}
-      {mode === 'content' ? (
+      {(mode === 'content' || mode === 'empty') && desktop ? (
+        // The table stays mounted when a bulk delete empties it, so its result dialog stays open.
+        <>
+          <TransactionTable
+            items={paged.items}
+            hasMore={paged.hasMore}
+            filterKey={`${query}|${type}|${periodKey}`}
+            current={selected}
+            stickyTop={`calc(var(--bar-height) + ${filtersHeight}px)`}
+            empty={
+              <TransactionsEmptyState
+                isSearch={query !== ''}
+                hasFilters={type !== 'all' || period != null}
+                onClearQuery={clearQuery}
+                onClearFilters={clearFilters}
+                onAdd={() => navigate(paths.newTransaction())}
+              />
+            }
+          />
+          {mode === 'content' ? (
+            <>
+              <div ref={sentinel} />
+              <ListFooter loadingMore={paged.loadingMore} moreError={paged.moreError} endReached={!paged.hasMore} onRetry={paged.loadMore} />
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {mode === 'content' && !desktop ? (
         <>
           {days.map((day) => (
             <section key={day.date}>
               <DayHeaderRow day={day} top={`calc(var(--bar-height) + ${filtersHeight}px)`} />
               <div className="lp-list">
                 {day.groups.map((group) => (
-                  <TransactionListItem key={group.id} group={group} onClick={() => navigate(paths.transaction(group.id))} />
+                  <TransactionListItem key={group.id} group={group} selected={group.id === selected} onClick={() => navigate(paths.transaction(group.id))} />
                 ))}
               </div>
             </section>

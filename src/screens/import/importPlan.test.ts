@@ -1,0 +1,197 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Account, Currency, Rule, TransactionGroup, TransactionSplit, TransactionType } from '@/domain/models';
+import { setLanguageForTests } from '@/i18n/i18n';
+import { Big } from '@/lib/decimal';
+import { draftOf, planImport, rowsToImport, type ImportContext } from './importPlan';
+import type { StatementRow } from './statement';
+import { HistoryIndex, ruleHint, sameParty, simplify } from './suggestions';
+
+beforeEach(() => setLanguageForTests('cs'));
+
+const CZK: Currency = { id: '1', code: 'CZK', symbol: 'Kč', decimals: 2, name: 'Czech koruna' };
+
+function account(id: string, name: string, accountNumber: string | null, iban: string | null = null): Account {
+  return {
+    id, name, type: 'ASSET', role: 'defaultAsset', currency: CZK, balance: new Big(0), balanceInPrimary: null, active: true, includeInNetWorth: true,
+    accountNumber, iban, liabilityType: null, liabilityDirection: null, notes: null, lastActivity: null, order: null, groupTitle: null, groupId: null,
+  };
+}
+
+const CHECKING = account('1', 'Běžný účet', '123456789/0100');
+const SAVINGS = account('2', 'Spořicí účet', null, 'CZ9203000000000283746519');
+
+let nextId = 100;
+function tx(type: TransactionType, date: string, amount: string, fields: Partial<TransactionSplit> = {}): TransactionGroup {
+  const id = String(nextId++);
+  const out = type === 'WITHDRAWAL' || (type === 'TRANSFER' && fields.sourceId !== SAVINGS.id && fields.destinationId !== CHECKING.id);
+  return {
+    id,
+    title: null,
+    splits: [
+      {
+        journalId: `j${id}`, type, date: `${date}T00:00:00+01:00`, amount: new Big(amount), currency: CZK, foreignAmount: null, foreignCurrency: null,
+        description: 'x', sourceId: out ? CHECKING.id : '50', sourceName: out ? CHECKING.name : 'Payer', sourceType: null,
+        destinationId: out ? '60' : CHECKING.id, destinationName: out ? 'Shop' : CHECKING.name, destinationType: null,
+        categoryId: null, categoryName: null, budgetId: null, budgetName: null, subscriptionId: null, subscriptionName: null, tags: [], notes: null,
+        reconciled: false, hasAttachments: false, order: 0, externalId: null, ...fields,
+      },
+    ],
+  };
+}
+
+function row(index: number, date: string, amount: string, fields: Partial<StatementRow> = {}): StatementRow {
+  return {
+    index, date, valueDate: date, amount: new Big(amount), currency: 'CZK', counterpartyAccount: null, counterpartyName: null, description: `row ${index}`,
+    operation: null, bankCategory: null, externalId: null, foreignAmount: null, foreignCurrency: null, notes: null, ...fields,
+  };
+}
+
+const ctx = (over: Partial<ImportContext> = {}): ImportContext => ({
+  account: CHECKING,
+  ownAccounts: [CHECKING, SAVINGS],
+  existing: [],
+  history: [],
+  rules: [],
+  budgets: [{ id: '7', name: 'Domácnost' }, { id: '8', name: 'Zábava' }],
+  ...over,
+});
+
+describe('duplicates', () => {
+  it('match by external id first, then by signed amount and the closest date within 3 days', () => {
+    const byId = tx('WITHDRAWAL', '2026-11-20', '10', { externalId: 'B-1' }); // date far away: the id decides
+    const near = tx('WITHDRAWAL', '2026-12-04', '459.9');
+    const nearer = tx('WITHDRAWAL', '2026-12-03', '459.9');
+    const deposit = tx('DEPOSIT', '2026-12-05', '459.9');
+    const plan = planImport(
+      [row(0, '2026-12-02', '-99', { externalId: 'B-1' }), row(1, '2026-12-02', '-459.90'), row(2, '2026-12-02', '-459.90'), row(3, '2026-12-02', '-459.90')],
+      ctx({ existing: [near, byId, nearer, deposit] }),
+    );
+    expect(plan.map((r) => [r.duplicate?.group.id ?? null, r.duplicate?.reason ?? null])).toEqual([
+      [byId.id, 'externalId'],
+      [nearer.id, 'amountDate'],
+      [near.id, 'amountDate'],
+      [null, null], // the deposit has the opposite sign; each group matches once
+    ]);
+    expect(plan.map((r) => r.selected)).toEqual([false, false, false, true]);
+  });
+
+  it('use the value date too, and never a group with another external id', () => {
+    const card = tx('WITHDRAWAL', '2026-11-25', '80');
+    const other = tx('WITHDRAWAL', '2026-12-02', '45', { externalId: 'B-7' });
+    const plan = planImport(
+      [row(0, '2026-12-01', '-80', { valueDate: '2026-11-27' }), row(1, '2026-12-02', '-45', { externalId: 'B-8' }), row(2, '2026-12-02', '-45')],
+      ctx({ existing: [card, other] }),
+    );
+    expect(plan[0].duplicate?.group.id).toBe(card.id);
+    expect(plan[1].duplicate).toBeNull();
+    // The group is taken by the row without an id, so the other row stays new.
+    expect(plan[1].nearMatch).toBeNull();
+    // A row without an id may still match a group that has one (stored by another import or by hand).
+    expect(plan[2].duplicate?.group.id).toBe(other.id);
+  });
+
+  it('flag the same amount with another bank id (e.g. imported before from another format) for a manual decision', () => {
+    const fromCsv = tx('WITHDRAWAL', '2026-12-02', '45', { externalId: 'CSOB-9001' });
+    const [r] = planImport([row(0, '2026-12-02', '-45', { externalId: '31000000000000000000000101' })], ctx({ existing: [fromCsv] }));
+    expect(r.duplicate).toBeNull();
+    expect(r.nearMatch?.id).toBe(fromCsv.id);
+    expect(r.selected).toBe(false);
+  });
+
+  it('flag a similar transaction with another amount for a manual decision', () => {
+    const phone = tx('WITHDRAWAL', '2026-12-03', '700', { destinationName: 'Táta - telefon' });
+    const plan = planImport([row(0, '2026-12-04', '-850', { counterpartyName: 'TÁTA - TELEFON' })], ctx({ existing: [phone] }));
+    expect(plan[0].duplicate).toBeNull();
+    expect(plan[0].nearMatch?.id).toBe(phone.id);
+    expect(plan[0].selected).toBe(false);
+  });
+});
+
+describe('transfers', () => {
+  it('recognise own accounts by number or IBAN in both directions', () => {
+    const plan = planImport(
+      [row(0, '2026-12-05', '-5000', { counterpartyAccount: '283746519/0300' }), row(1, '2026-12-06', '200', { counterpartyAccount: 'CZ9203000000000283746519' })],
+      ctx(),
+    );
+    expect(plan.map((r) => [r.type, r.transferAccount?.id])).toEqual([
+      ['TRANSFER', SAVINGS.id],
+      ['TRANSFER', SAVINGS.id],
+    ]);
+    expect(draftOf(plan[0], CHECKING).splits[0]).toMatchObject({ sourceId: CHECKING.id, destinationId: SAVINGS.id, categoryName: null, budgetId: null });
+    expect(draftOf(plan[1], CHECKING).splits[0]).toMatchObject({ sourceId: SAVINGS.id, destinationId: CHECKING.id });
+  });
+
+  it('find a transfer stored from the other account as a duplicate', () => {
+    const stored = tx('TRANSFER', '2026-12-05', '5000', { sourceId: CHECKING.id, destinationId: SAVINGS.id, sourceName: CHECKING.name, destinationName: SAVINGS.name });
+    const plan = planImport([row(0, '2026-12-05', '-5000', { counterpartyAccount: '283746519/0300' })], ctx({ existing: [stored] }));
+    expect(plan[0].duplicate?.group.id).toBe(stored.id);
+  });
+});
+
+describe('suggestions', () => {
+  it('learn category, budget and the existing account name from earlier transactions', () => {
+    const history = [
+      tx('WITHDRAWAL', '2026-10-01', '400', { destinationName: 'Rohlik.cz', categoryName: 'Potraviny', budgetId: '7' }),
+      tx('WITHDRAWAL', '2026-10-08', '500', { destinationName: 'Rohlik.cz', categoryName: 'Potraviny', budgetId: '7' }),
+      tx('WITHDRAWAL', '2026-10-15', '300', { destinationName: 'Rohlik.cz', categoryName: 'Drogerie' }),
+      tx('DEPOSIT', '2026-10-15', '45000', { sourceName: 'ACME Servis s.r.o.', categoryName: 'Mzda' }),
+    ];
+    const plan = planImport(
+      [row(0, '2026-12-02', '-459.9', { description: 'ROHLIK.CZ' }), row(1, '2026-12-03', '45210', { counterpartyName: 'ACME SERVIS S.R.O.' }), row(2, '2026-12-03', '-10', { description: 'Unknown' })],
+      ctx({ history }),
+    );
+    expect(plan[0]).toMatchObject({ categoryName: 'Potraviny', budgetId: '7', counterparty: 'Rohlik.cz', suggestedBy: 'history' });
+    expect(plan[1]).toMatchObject({ categoryName: 'Mzda', budgetId: '', counterparty: 'ACME Servis s.r.o.', type: 'DEPOSIT' });
+    expect(plan[2]).toMatchObject({ categoryName: '', budgetId: '', counterparty: 'Unknown', suggestedBy: null });
+  });
+
+  it('prefer store rules with simple triggers; skip rules they cannot evaluate', () => {
+    const rule = (id: string, fields: Partial<Rule>): Rule => ({
+      id, groupId: '1', groupTitle: null, title: id, description: null, order: 0, active: true, strict: true, stopProcessing: false,
+      moment: 'store-journal', triggers: [], actions: [], ...fields,
+    });
+    const trigger = (type: string, value: string, prohibited = false) => ({ type, value, prohibited, active: true, stopProcessing: false });
+    const action = (type: string, value: string) => ({ type, value, active: true, stopProcessing: false });
+    const rules = [
+      rule('notes', { triggers: [trigger('notes_contains', 'x'), trigger('description_contains', 'rohlik')], actions: [action('set_category', 'Wrong')] }),
+      rule('manual', { moment: 'manual-activation', triggers: [trigger('description_contains', 'rohlik')], actions: [action('set_category', 'Wrong')] }),
+      rule('shop', { triggers: [trigger('user_action', ''), trigger('description_contains', 'ROHLIK'), trigger('amount_more', '100')], actions: [action('set_category', 'Nákup online'), action('set_budget', 'domácnost')] }),
+    ];
+    const history = [tx('WITHDRAWAL', '2026-10-01', '400', { destinationName: 'Rohlik.cz', categoryName: 'Potraviny', budgetId: '8' })];
+    const plan = planImport([row(0, '2026-12-02', '-459.9', { description: 'ROHLIK.CZ PRAHA' }), row(1, '2026-12-02', '-50', { description: 'rohlik.cz' })], ctx({ rules, history }));
+    expect(plan[0]).toMatchObject({ categoryName: 'Nákup online', budgetId: '7', suggestedBy: 'rule' });
+    // amount_more 100 fails: back to history.
+    expect(plan[1]).toMatchObject({ categoryName: 'Potraviny', budgetId: '8', suggestedBy: 'history' });
+    expect(ruleHint(rules, [], { type: 'WITHDRAWAL', description: 'nothing', sourceName: 'a', destinationName: 'b', amount: new Big(1) })).toBeNull();
+  });
+
+  it('compare names without case, accents and punctuation', () => {
+    expect(simplify('ROHLÍK.CZ, Praha')).toBe('rohlik cz praha');
+    expect(sameParty('Rohlik.cz', 'ROHLIK CZ PRAHA')).toBe(true);
+    expect(sameParty('Bio', 'Biofarma')).toBe(false);
+    expect(new HistoryIndex([]).lookup('WITHDRAWAL', ['x'])).toBeNull();
+  });
+});
+
+describe('drafts', () => {
+  it('carry the external id, notes, foreign amount and the counterparty by name', () => {
+    const [w, d] = planImport(
+      [
+        row(0, '2026-12-08', '-312.15', { externalId: 'KB-4', notes: 'Platba kartou', foreignAmount: new Big('12.5'), foreignCurrency: 'EUR', counterpartyName: 'Bookshop' }),
+        row(1, '2026-12-03', '1000', { counterpartyName: 'Payer' }),
+      ],
+      ctx(),
+    );
+    const withdrawal = draftOf({ ...w, categoryName: 'Knihy', budgetId: '7' }, CHECKING);
+    expect(withdrawal.type).toBe('WITHDRAWAL');
+    expect(withdrawal.splits[0]).toMatchObject({
+      description: 'row 0', sourceId: CHECKING.id, destinationName: 'Bookshop', categoryName: 'Knihy', budgetId: '7', notes: 'Platba kartou',
+      externalId: 'KB-4', foreignCurrencyCode: 'EUR',
+    });
+    expect(withdrawal.splits[0].amount.toFixed()).toBe('312.15');
+    expect(withdrawal.splits[0].date.startsWith('2026-12-08T00:00:00')).toBe(true);
+    const deposit = draftOf({ ...d, budgetId: '7' }, CHECKING);
+    expect(deposit.splits[0]).toMatchObject({ sourceName: 'Payer', destinationId: CHECKING.id, budgetId: null, externalId: null });
+    expect(rowsToImport([w, { ...d, selected: false }]).map((r) => r.key)).toEqual(['0']);
+  });
+});

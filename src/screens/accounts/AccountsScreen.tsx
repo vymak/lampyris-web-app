@@ -4,7 +4,7 @@
  * top bar has a search that filters by name or account number; "Nový účet" creates an account of the tab's family.
  */
 import { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { Account, AccountListType, Currency, Money } from '@/domain/models';
 import { useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -17,6 +17,7 @@ import { HeroCard } from '@/ui/components/Cards';
 import { Chip, SearchField } from '@/ui/components/Fields';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { EmptyState, ErrorState, LoadingState } from '@/ui/components/States';
 import {
   ACCOUNT_TABS, type AccountsTabModel, activeCount, buildAccountsTabModel, isTabEmpty, newAccountTypeFor, parseAccountTab,
@@ -35,7 +36,8 @@ const TAB_LABELS: Record<AccountListType, string> = {
 
 export default function AccountsScreen() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMasterSearchParams();
+  const selected = useSelectedDetail();
   const tab = parseAccountTab(params.get('tab'));
   const [searchActive, setSearchActive] = useState(false);
   const [query, setQuery] = useState('');
@@ -88,6 +90,7 @@ export default function AccountsScreen() {
           searching={query.trim() !== ''}
           showInactive={!!showInactive[tab]}
           primaryCurrency={primaryCurrency}
+          selected={selected}
           onOpen={(id) => navigate(paths.account(id))}
           onToggleInactive={() => setShowInactive((s) => ({ ...s, [tab]: !s[tab] }))}
         />
@@ -106,6 +109,7 @@ function AccountsList({
   searching,
   showInactive,
   primaryCurrency,
+  selected,
   onOpen,
   onToggleInactive,
 }: {
@@ -114,6 +118,7 @@ function AccountsList({
   searching: boolean;
   showInactive: boolean;
   primaryCurrency: Currency | null;
+  selected: string | null;
   onOpen: (id: string) => void;
   onToggleInactive: () => void;
 }) {
@@ -142,7 +147,7 @@ function AccountsList({
         return (
           <section key={section.title ?? (section.isOther ? '\u0000other' : '\u0000all')}>
             {title ? <h2 className="lpa-group-header">{title}</h2> : <div style={{ height: 8 }} />}
-            <AccountRows accounts={section.accounts} primaryCurrency={primaryCurrency} onOpen={onOpen} />
+            <AccountRows accounts={section.accounts} primaryCurrency={primaryCurrency} selected={selected} onOpen={onOpen} />
           </section>
         );
       })}
@@ -161,7 +166,7 @@ function AccountsList({
           {searching || showInactive ? (
             <section>
               <h2 className="lpa-group-header">{t('common_inactive')}</h2>
-              <AccountRows accounts={model.inactive} primaryCurrency={primaryCurrency} onOpen={onOpen} />
+              <AccountRows accounts={model.inactive} primaryCurrency={primaryCurrency} selected={selected} onOpen={onOpen} />
             </section>
           ) : null}
         </>
@@ -187,22 +192,22 @@ function TotalsCard({ type, totals, count }: { type: AccountListType; totals: Mo
   );
 }
 
-function AccountRows({ accounts, primaryCurrency, onOpen }: { accounts: Account[]; primaryCurrency: Currency | null; onOpen: (id: string) => void }) {
+function AccountRows({ accounts, primaryCurrency, selected, onOpen }: { accounts: Account[]; primaryCurrency: Currency | null; selected: string | null; onOpen: (id: string) => void }) {
   return (
     <div className="lpa-segment">
       {accounts.map((a) => (
-        <AccountRow key={a.id} account={a} primaryCurrency={primaryCurrency} onClick={() => onOpen(a.id)} />
+        <AccountRow key={a.id} account={a} primaryCurrency={primaryCurrency} selected={a.id === selected} onClick={() => onOpen(a.id)} />
       ))}
     </div>
   );
 }
 
-function AccountRow({ account, primaryCurrency, onClick }: { account: Account; primaryCurrency: Currency | null; onClick: () => void }) {
+function AccountRow({ account, primaryCurrency, selected, onClick }: { account: Account; primaryCurrency: Currency | null; selected: boolean; onClick: () => void }) {
   const money = useMoneyString();
   const subtitle = accountRowSubtitle(account);
   const inPrimary = account.balanceInPrimary;
   return (
-    <button type="button" className={`lpa-row${account.active ? '' : ' inactive'}`} onClick={onClick}>
+    <button type="button" className={`lpa-row${account.active ? '' : ' inactive'}`} aria-current={selected ? 'true' : undefined} onClick={onClick}>
       <AccountTypeIcon type={account.type} role={account.role} liabilityType={account.liabilityType} size={44} />
       <span className="lpa-row-text">
         <span className="title-medium ellipsis">{account.name}</span>

@@ -68,7 +68,8 @@ test('a transfer between own accounts is saved, shown, edited and deleted', asyn
     await expect(page.getByRole('main')).toContainText('10,00 Kč');
 
     // Deleted through the detail screen.
-    await page.getByRole('button', { name: 'Další možnosti' }).click();
+    // On desktop the list and the detail both have a top bar with this menu: use the detail's (the last one).
+    await page.getByRole('banner').last().getByRole('button', { name: 'Další možnosti' }).click();
     await page.getByRole('menuitem', { name: 'Smazat' }).click();
     await page.getByRole('dialog', { name: 'Smazat transakci?' }).getByRole('button', { name: 'Smazat' }).click();
     await expect.poll(async () => (await api.request('GET', `transactions/${group.id}`)).status).toBe(404);

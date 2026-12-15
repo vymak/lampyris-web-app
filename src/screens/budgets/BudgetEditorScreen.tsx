@@ -16,6 +16,7 @@ import { Card, InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { Chip, SelectField, SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterDetail } from '@/ui/components/MasterDetail';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { ErrorState, Skeleton } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
@@ -58,6 +59,7 @@ export default function BudgetEditorScreen() {
   const location = useLocation();
   const source = useData();
   const snackbar = useSnackbar();
+  const masterDetail = useMasterDetail();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [form, setForm] = useState<BudgetForm>(EMPTY_BUDGET_FORM);
@@ -160,8 +162,10 @@ export default function BudgetEditorScreen() {
     try {
       await source.management.deleteBudget(budgetId);
       allowLeave();
-      // The budget's detail no longer exists: leave it too when the editor was opened from it.
-      goBackOr(navigate, fromDetail ? 2 : 1, paths.budgets());
+      // The budget's detail no longer exists: leave it too when the editor was opened from it. Beside the list
+      // (desktop) the pane is cleared.
+      if (masterDetail?.split) masterDetail.close();
+      else goBackOr(navigate, fromDetail ? 2 : 1, paths.budgets());
     } catch (e) {
       setDeleting(false);
       snackbar.show(errorMessage(e));

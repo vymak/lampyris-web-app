@@ -51,6 +51,19 @@ export function isMobile(info: TestInfo): boolean {
   return info.project.name === 'mobile';
 }
 
+/**
+ * The top app bar of the screen in front: on desktop a detail opens beside its list, whose own top bar comes first
+ * in the page, so the last one is the detail's (or the editor's); elsewhere there is only one.
+ */
+export function topBar(page: Page): Locator {
+  return page.getByRole('banner').last();
+}
+
+/** Desktop width (≥ 1100 px): side menu, list and detail side by side, the editor as a panel. */
+export function isDesktop(info: TestInfo): boolean {
+  return info.project.name === 'desktop';
+}
+
 /** The snackbar message. */
 export function snackbar(page: Page): Locator {
   return page.getByRole('status');

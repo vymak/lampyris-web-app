@@ -15,6 +15,7 @@
  *   ALLOWED_SERVERS   without FIREFLY_URL: comma-separated list of allowed server origins
  *                     (e.g. https://money.example.com,http://192.168.0.10:8080). Unset = any http(s) server.
  *   UPSTREAM_TIMEOUT  seconds to wait for Firefly III (default 60)
+ *   DEMO_ENABLED      false = hide "Try the demo" (an installation only for real data); default true
  *
  * No dependencies: Node 22+ (global fetch, web streams).
  */
@@ -57,6 +58,7 @@ if (process.env.FIREFLY_URL && !FIXED_SERVER) {
   console.error('FIREFLY_URL is not a valid http(s) address');
   process.exit(1);
 }
+const DEMO_ENABLED = !/^(false|0|no|off)$/i.test((process.env.DEMO_ENABLED ?? 'true').trim());
 const ALLOWED = (process.env.ALLOWED_SERVERS ?? '')
   .split(',')
   .map((s) => normalizeServer(s))
@@ -240,7 +242,7 @@ const server = createServer((req, res) => {
   const pathname = (req.url ?? '/').split('?')[0];
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
   if (pathname === '/config.json') {
-    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION });
+    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED });
   }
   const m = pathname.match(/^\/proxy\/api\/v1\/(.*)$/);
   if (m) {

@@ -178,6 +178,8 @@ html[data-theme='light'] {
   --tnum: 'tnum' 1;
 
   --rail-width: 88px;
+  /* Desktop (≥ 1100 px, web only): the labelled navigation drawer instead of the rail. */
+  --drawer-width: 280px;
   --content-max: 760px;
   --content-wide: 1180px;
   --bar-height: 64px;

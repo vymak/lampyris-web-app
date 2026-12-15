@@ -17,6 +17,7 @@ import { Button, Fab, IconButton } from '@/ui/components/Buttons';
 import { OverflowMenu } from '@/ui/components/Dialogs';
 import { SearchField, Switch } from '@/ui/components/Fields';
 import { Screen } from '@/ui/components/Screen';
+import { useSelectedDetail } from '@/ui/components/MasterDetail';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, SkeletonList } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
@@ -37,6 +38,7 @@ function toggled(set: Set<string>, id: string, on: boolean): Set<string> {
 
 export default function RulesScreen() {
   const navigate = useNavigate();
+  const selected = useSelectedDetail();
   const source = useData();
   const snackbar = useSnackbar();
   const loaded = useLoad(async (s) => {
@@ -210,6 +212,7 @@ export default function RulesScreen() {
                   <RuleRow
                     key={rule.id}
                     rule={rule}
+                    selected={rule.id === selected}
                     busy={busyRuleIds.has(rule.id)}
                     // Moving needs the full group order, so it is off while the list is filtered.
                     canMoveUp={!searching && i > 0}
@@ -377,6 +380,7 @@ function RuleMeta({ icon, text, danger }: { icon?: IconName; text: string; dange
 /** One rule: title, summary, when it runs, the active switch and the move menu. Clicking opens the editor. */
 function RuleRow({
   rule,
+  selected,
   busy,
   canMoveUp,
   canMoveDown,
@@ -385,6 +389,7 @@ function RuleRow({
   onMove,
 }: {
   rule: Rule;
+  selected: boolean;
   busy: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -393,8 +398,8 @@ function RuleRow({
   onMove: (delta: number) => void;
 }) {
   return (
-    <div className="lp-list-item rules-row">
-      <button type="button" className={`rules-row-main${rule.active ? '' : ' dimmed'}`} onClick={onOpen}>
+    <div className={`lp-list-item rules-row${selected ? ' selected' : ''}`}>
+      <button type="button" className={`rules-row-main${rule.active ? '' : ' dimmed'}`} aria-current={selected ? 'true' : undefined} onClick={onOpen}>
         <span className="title-medium ellipsis">{rule.title}</span>
         <span className="rules-row-summary">{buildRuleSummary(rule)}</span>
         <span className="rules-meta">

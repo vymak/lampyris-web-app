@@ -63,4 +63,6 @@ export const paths = {
 
   settings: () => '/settings',
   about: () => '/about',
+  /** Bank statement import (web only). */
+  import: () => '/import',
 };

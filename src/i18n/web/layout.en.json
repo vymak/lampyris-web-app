@@ -1,0 +1,11 @@
+{
+  "web_layout_select_transaction": "Select a transaction",
+  "web_layout_select_transaction_text": "The transaction's details appear here, next to the list.",
+  "web_layout_select_account": "Select an account",
+  "web_layout_select_account_text": "The account's balance, chart and transactions appear here.",
+  "web_layout_select_budget": "Select a budget",
+  "web_layout_select_budget_text": "The budget's spending and its transactions appear here.",
+  "web_layout_select_rule": "Select a rule",
+  "web_layout_select_rule_text": "The rule opens here for editing.",
+  "web_layout_editor_panel": "Transaction editor"
+}

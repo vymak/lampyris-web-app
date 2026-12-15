@@ -200,6 +200,7 @@ export function toSplit(s: Obj): TransactionSplit | null {
     reconciled: bool(s.reconciled) ?? false,
     hasAttachments: bool(s.has_attachments) ?? false,
     order: int(s.order) ?? 0,
+    externalId: nonBlank(s.external_id),
   };
 }
 

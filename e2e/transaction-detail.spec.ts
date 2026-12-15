@@ -1,5 +1,5 @@
 /* Transaction detail: attachments (upload, delete), links between transactions, delete. */
-import { test, expect, openDemo, go, txRow, snackbar, createWithdrawal, tinyPng, accountBalance } from './demo';
+import { test, expect, openDemo, go, txRow, snackbar, createWithdrawal, tinyPng, accountBalance, topBar } from './demo';
 
 test('the detail shows the transaction and its sections', async ({ page }) => {
   await openDemo(page, '/transactions');
@@ -71,13 +71,13 @@ test('deleting a transaction removes it and restores the balance', async ({ page
   await go(page, '/transactions');
   await txRow(page, 'E2E ke smazání').click();
 
-  await page.getByRole('button', { name: 'Další možnosti' }).click();
+  await topBar(page).getByRole('button', { name: 'Další možnosti' }).click();
   await page.getByRole('menuitem', { name: 'Smazat' }).click();
   const dialog = page.getByRole('dialog', { name: 'Smazat transakci?' });
   await expect(dialog).toContainText('Transakce „E2E ke smazání“ bude trvale smazána.');
   await dialog.getByRole('button', { name: 'Zrušit' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Další možnosti' }).click();
+  await topBar(page).getByRole('button', { name: 'Další možnosti' }).click();
   await page.getByRole('menuitem', { name: 'Smazat' }).click();
   await dialog.getByRole('button', { name: 'Smazat' }).click();
   await expect(snackbar(page)).toContainText('Transakce byla smazána.');

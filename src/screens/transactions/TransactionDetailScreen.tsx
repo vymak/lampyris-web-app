@@ -5,7 +5,7 @@
  * splits and the links to other transactions. The top bar edits, duplicates and deletes it. With a Google AI Studio key
  * "Vytěžit" on an image or PDF attachment opens the edit of the transaction filled from it (after the receipt consent).
  */
-import { useEffect, useState } from 'react';
+import { useState, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useAi, useAiReady } from '@/app/ai';
 import { useData, useLoad } from '@/app/data';
@@ -13,7 +13,8 @@ import { paths } from '@/app/paths';
 import { isFireflyError } from '@/domain/errors';
 import type { Attachment } from '@/domain/models';
 import { displayTitle, groupType, isSplit } from '@/domain/transactions';
-import { Screen } from '@/ui/components/Screen';
+import { Screen, useDocumentTitle, useScrolledPast } from '@/ui/components/Screen';
+import { useMasterDetail } from '@/ui/components/MasterDetail';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { ConfirmDialog, OverflowMenu } from '@/ui/components/Dialogs';
 import { MAX_TEMPLATES_PER_SOURCE, addTemplate, dataSourceKey, templateOf } from '@/screens/templates/templateStore';
@@ -46,9 +47,12 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
   const source = useData();
   const snackbar = useSnackbar();
 
-  const loaded = useLoad((s) => s.firefly.transaction(transactionId), [transactionId]);
+  // While (and after) the transaction is deleted, the writes elsewhere must not reload it: it would only answer 404.
+  const goneRef = useRef(false);
+  const skipReload = () => goneRef.current;
+  const loaded = useLoad((s) => s.firefly.transaction(transactionId), [transactionId], { skipReload });
   const group = loaded.data;
-  const attachments = useAttachments(transactionId, group);
+  const attachments = useAttachments(transactionId, group, skipReload);
   const links = useTransactionLinks(group);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -59,19 +63,12 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
   /** The attachment "Vytěžit" was clicked for while the receipt consent is open. */
   const [extractConsentFor, setExtractConsentFor] = useState<Attachment | null>(null);
 
-  // The title moves into the top bar once the header has scrolled away.
-  const [titleInBar, setTitleInBar] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setTitleInBar(window.scrollY > HEADER_SCROLL_THRESHOLD);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  // The title moves into the top bar once the header has scrolled away (the window, or the pane on desktop).
+  const titleInBar = useScrolledPast(HEADER_SCROLL_THRESHOLD);
 
   const title = group ? titleOf(group) : null;
-  useEffect(() => {
-    document.title = `${title ?? t('common_transactions')} · Lampyris`;
-  }, [title]);
+  useDocumentTitle(title ?? t('common_transactions'));
+  const masterDetail = useMasterDetail();
 
   // Leaving during a delete or an upload would leave it half-way: the back arrow waits.
   const blocked = deleting || attachments.uploading != null;
@@ -87,6 +84,7 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
   const remove = () => {
     if (deleting || attachments.busy) return;
     setDeleting(true);
+    goneRef.current = true;
     source.firefly
       .deleteTransaction(transactionId)
       .catch((e: unknown) => {
@@ -95,10 +93,13 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
       })
       .then(() => {
         setDeleting(false);
-        leave();
+        // Beside the list (desktop) the pane is cleared; elsewhere back to where the detail was opened from.
+        if (masterDetail?.split) masterDetail.close();
+        else leave();
         snackbar.show(t('web_transactions_deleted'));
       })
       .catch((e: unknown) => {
+        goneRef.current = false;
         setDeleting(false);
         snackbar.show(errorMessage(e));
       });

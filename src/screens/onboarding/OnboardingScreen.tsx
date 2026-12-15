@@ -253,18 +253,23 @@ export default function OnboardingScreen() {
           </form>
         </Card>
 
-        <div className="row gap-12" style={{ color: 'var(--on-surface-variant)' }}>
-          <hr className="lp-divider grow" />
-          <span className="body-medium">{t('onboarding_or')}</span>
-          <hr className="lp-divider grow" />
-        </div>
+        {/* DEMO_ENABLED=false on the server hides the demo (an installation only for real data). */}
+        {config.demo ? (
+          <>
+            <div className="row gap-12" style={{ color: 'var(--on-surface-variant)' }}>
+              <hr className="lp-divider grow" />
+              <span className="body-medium">{t('onboarding_or')}</span>
+              <hr className="lp-divider grow" />
+            </div>
 
-        <div className="stack gap-8" style={{ alignItems: 'center' }}>
-          <Button variant="tonal" large block icon="PlayCircle" onClick={() => enableDemo()} disabled={connecting}>
-            {t('onboarding_demo')}
-          </Button>
-          <span className="body-small on-surface-variant center">{t('onboarding_demo_supporting')}</span>
-        </div>
+            <div className="stack gap-8" style={{ alignItems: 'center' }}>
+              <Button variant="tonal" large block icon="PlayCircle" onClick={() => enableDemo()} disabled={connecting}>
+                {t('onboarding_demo')}
+              </Button>
+              <span className="body-small on-surface-variant center">{t('onboarding_demo_supporting')}</span>
+            </div>
+          </>
+        ) : null}
 
         <p className="body-small on-surface-variant center" style={{ marginTop: 16 }}>{t('about_unofficial_text')}</p>
       </div>

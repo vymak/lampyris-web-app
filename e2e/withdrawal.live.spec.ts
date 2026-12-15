@@ -70,7 +70,8 @@ test('a withdrawal is created, edited and deleted', async ({ page }) => {
     await page.goto(`/transactions/${group.id}`);
     await settled(page);
     await expect(page.getByRole('main')).toContainText('200,00 Kč');
-    await page.getByRole('button', { name: 'Další možnosti' }).click();
+    // On desktop the list and the detail both have a top bar with this menu: use the detail's (the last one).
+    await page.getByRole('banner').last().getByRole('button', { name: 'Další možnosti' }).click();
     await page.getByRole('menuitem', { name: 'Smazat' }).click();
     await page.getByRole('dialog', { name: 'Smazat transakci?' }).getByRole('button', { name: 'Smazat' }).click();
     await expect.poll(async () => (await api.request('GET', `transactions/${group.id}`)).status).toBe(404);

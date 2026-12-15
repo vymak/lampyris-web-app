@@ -1,10 +1,90 @@
 /*
  * A screen with its Material 3 top app bar (Android: each screen's own Scaffold + TopAppBar). Top-level screens
  * have no back arrow; detail screens pass onBack (the arrow) or onClose (the X of editors).
+ *
+ * Where the screen is shown comes from its frame (web only, desktop layout): a page of its own (the window scrolls),
+ * the list of a master-detail layout, its detail pane or the editor's side sheet. A pane or sheet is its own scroll
+ * container: the top bar sticks inside it, the FAB sits at its bottom and its title wins the document title.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { IconButton } from './Buttons';
 import { t } from '@/i18n/i18n';
+
+export type ScreenFrameKind = 'page' | 'master' | 'pane' | 'sheet';
+
+export interface ScreenFrame {
+  kind: ScreenFrameKind;
+  /** The scroll container of a pane or sheet; null = the window. */
+  scroller: HTMLElement | null;
+  /** master: a detail is open beside the list (the list is then a region, its title an h2). */
+  hasDetail?: boolean;
+  /** No back arrow: a destination of the desktop side menu, which is always one click away. */
+  hideBack?: boolean;
+}
+
+const ScreenFrameContext = createContext<ScreenFrame>({ kind: 'page', scroller: null });
+
+export const ScreenFrameProvider = ScreenFrameContext.Provider;
+
+export function useScreenFrame(): ScreenFrame {
+  return useContext(ScreenFrameContext);
+}
+
+/** Whether the screen is inside a pane or sheet with its own scrolling. */
+export function isEmbedded(frame: ScreenFrame): boolean {
+  return frame.kind === 'pane' || frame.kind === 'sheet';
+}
+
+/** True once the screen's scroll container (the window, a pane or a sheet) has scrolled more than [threshold] px. */
+export function useScrolledPast(threshold: number): boolean {
+  const frame = useScreenFrame();
+  const embedded = isEmbedded(frame);
+  const scroller = frame.scroller;
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (embedded && !scroller) return;
+    const read = () => (embedded && scroller ? scroller.scrollTop : window.scrollY);
+    const onScroll = () => setPast(read() > threshold);
+    onScroll();
+    const target: HTMLElement | Window = embedded && scroller ? scroller : window;
+    target.addEventListener('scroll', onScroll, { passive: true });
+    return () => target.removeEventListener('scroll', onScroll);
+  }, [embedded, scroller, threshold]);
+  return past;
+}
+
+// Every shown screen registers its title; the sheet beats the pane, the pane beats the list or page, and among equals
+// the newest wins. So a detail beside its list names the browser tab, and closing it gives the list its name back.
+interface TitleEntry {
+  id: number;
+  title: string;
+  priority: number;
+}
+let titleSeq = 0;
+const titles: TitleEntry[] = [];
+
+function applyTitle() {
+  let best: TitleEntry | null = null;
+  for (const entry of titles) if (!best || entry.priority > best.priority || (entry.priority === best.priority && entry.id > best.id)) best = entry;
+  if (best) document.title = `${best.title} · Lampyris`;
+}
+
+/** Sets the document title ("<title> · Lampyris") while the calling screen is shown. */
+export function useDocumentTitle(title: string | null | undefined) {
+  const { kind } = useScreenFrame();
+  const priority = kind === 'sheet' ? 2 : kind === 'pane' ? 1 : 0;
+  useEffect(() => {
+    if (!title) return;
+    const entry: TitleEntry = { id: ++titleSeq, title, priority };
+    titles.push(entry);
+    applyTitle();
+    return () => {
+      const index = titles.indexOf(entry);
+      if (index >= 0) titles.splice(index, 1);
+      applyTitle();
+    };
+  }, [title, priority]);
+}
 
 export interface ScreenProps {
   title: ReactNode;
@@ -13,7 +93,7 @@ export interface ScreenProps {
   /** Editors close with an X instead of the back arrow. */
   onClose?: () => void;
   actions?: ReactNode;
-  /** The FAB, placed fixed at the bottom right. */
+  /** The FAB, placed fixed at the bottom right (at the bottom of the pane or list column on desktop). */
   fab?: ReactNode;
   /** Wider content column (dashboards, charts). */
   wide?: boolean;
@@ -23,33 +103,43 @@ export interface ScreenProps {
 }
 
 export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, flush, children }: ScreenProps) {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  const frame = useScreenFrame();
+  const scrolled = useScrolledPast(4);
+  useDocumentTitle(typeof title === 'string' ? title : null);
 
-  useEffect(() => {
-    if (typeof title === 'string') document.title = `${title} · Lampyris`;
-  }, [title]);
+  const back = frame.hideBack ? undefined : onBack;
+  const master = frame.kind === 'master';
+  // Beside an open detail the list is a region named by its title, and the detail's title is the page's h1.
+  const besideDetail = master && !!frame.hasDetail;
+  const Heading = besideDetail ? 'h2' : 'h1';
+  const contentClass = `lp-content${wide ? ' wide' : ''}${flush ? ' flush' : ''}`;
 
   return (
-    <div className="lp-screen">
+    <div className={`lp-screen${isEmbedded(frame) ? ' embedded' : ''}`}>
       <header className={`lp-topbar${scrolled ? ' scrolled' : ''}${wide ? ' wide' : ''}`}>
         <div className="lp-topbar-inner">
-          {onBack ? <IconButton className="lp-topbar-nav" icon="ArrowBack" label={t('common_back')} tone="on-surface" onClick={onBack} /> : null}
-          {onClose && !onBack ? <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={onClose} /> : null}
+          {back ? <IconButton className="lp-topbar-nav" icon="ArrowBack" label={t('common_back')} tone="on-surface" onClick={back} /> : null}
+          {onClose && !back ? <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={onClose} /> : null}
           <div className="lp-topbar-title">
-            <h1>{title}</h1>
+            <Heading>{title}</Heading>
             {subtitle ? <div className="lp-topbar-subtitle">{subtitle}</div> : null}
           </div>
           {actions ? <div className="lp-topbar-actions">{actions}</div> : null}
         </div>
       </header>
-      <main className={`lp-content${wide ? ' wide' : ''}${flush ? ' flush' : ''}`}>{children}</main>
-      {fab}
+      {master ? (
+        // A div in both states, so opening a detail does not rebuild the list.
+        <div
+          className={contentClass}
+          role={besideDetail ? 'region' : 'main'}
+          aria-label={besideDetail && typeof title === 'string' ? title : undefined}
+        >
+          {children}
+        </div>
+      ) : (
+        <main className={contentClass}>{children}</main>
+      )}
+      {fab ? <div className="lp-fab-slot">{fab}</div> : null}
     </div>
   );
 }

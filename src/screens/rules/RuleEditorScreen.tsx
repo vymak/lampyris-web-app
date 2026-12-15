@@ -17,6 +17,7 @@ import { InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog, OverflowMenu } from '@/ui/components/Dialogs';
 import { SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterDetail } from '@/ui/components/MasterDetail';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { ErrorState, Skeleton } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
@@ -66,6 +67,7 @@ export default function RuleEditorScreen() {
   const navigate = useNavigate();
   const source = useData();
   const snackbar = useSnackbar();
+  const masterDetail = useMasterDetail();
   const apply = useRuleApply();
 
   const keySeq = useRef(1);
@@ -103,9 +105,11 @@ export default function RuleEditorScreen() {
     // While saving or deleting, leaving is swallowed: the request is already on its way.
     if (blocker.state === 'blocked' && busyRef.current) blocker.reset();
   }, [blocker]);
-  const leave = () => {
+  const leave = (deleted = false) => {
     leaving.current = true;
-    goBack(navigate, paths.rules());
+    // A deleted rule beside the list (desktop) clears the pane.
+    if (deleted && masterDetail?.split) masterDetail.close();
+    else goBack(navigate, paths.rules());
   };
 
   // ---- Loading ----
@@ -327,7 +331,7 @@ export default function RuleEditorScreen() {
     setDeleting(true);
     setPicker(null);
     source.management.deleteRule(rule.id).then(
-      () => leave(),
+      () => leave(true),
       (e) => {
         setDeleting(false);
         snackbar.show(errorMessage(e), { durationMs: 8000 });

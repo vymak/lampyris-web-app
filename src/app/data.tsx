@@ -40,13 +40,20 @@ export interface Loaded<T> {
  * Loads data with [load] when the deps change, and again (silently) after every write anywhere in the app, like the
  * Android ViewModels with ChangeGate. Results of an outdated call are dropped.
  */
-export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unknown[]): Loaded<T> {
+export interface LoadOptions {
+  /** Return true to skip the silent reload after a write (e.g. the record is being deleted, a reload would only 404). */
+  skipReload?: () => boolean;
+}
+
+export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unknown[], options?: LoadOptions): Loaded<T> {
   const source = useData();
   const [state, setState] = useState<LoadState<T>>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const seq = useRef(0);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   const run = useCallback(
     (silent: boolean) => {
@@ -76,7 +83,13 @@ export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unkno
     run(false);
   }, [run]);
 
-  useEffect(() => source.changes.subscribe(() => run(true)), [source, run]);
+  useEffect(
+    () =>
+      source.changes.subscribe(() => {
+        if (!optionsRef.current?.skipReload?.()) run(true);
+      }),
+    [source, run],
+  );
 
   return { state, data: state.status === 'success' ? state.data : undefined, reload: (silent = false) => run(silent), refreshing };
 }

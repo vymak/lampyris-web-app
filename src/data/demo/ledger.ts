@@ -88,7 +88,7 @@ export function sameSplit(a: TransactionSplit, b: TransactionSplit): boolean {
     a.budgetId === b.budgetId && a.budgetName === b.budgetName && a.subscriptionId === b.subscriptionId &&
     a.subscriptionName === b.subscriptionName && a.tags.length === b.tags.length &&
     a.tags.every((tag, i) => tag === b.tags[i]) && a.notes === b.notes && a.reconciled === b.reconciled &&
-    a.hasAttachments === b.hasAttachments && a.order === b.order
+    a.hasAttachments === b.hasAttachments && a.order === b.order && (a.externalId ?? null) === (b.externalId ?? null)
   );
 }
 
@@ -780,6 +780,8 @@ export class DemoLedger {
         reconciled: previous?.reconciled ?? false,
         hasAttachments: previous?.hasAttachments ?? false,
         order: index,
+        // Like the API: a draft without it keeps the stored one (the editor does not know it).
+        externalId: split.externalId === undefined ? (previous?.externalId ?? null) : split.externalId?.trim() || null,
       };
     });
     return { id: groupId, title: draft.groupTitle?.trim() || null, splits };

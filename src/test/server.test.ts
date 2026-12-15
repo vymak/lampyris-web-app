@@ -72,7 +72,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
   upstreamUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
   web = await startWebServer(PORT, {});
-  allowListed = await startWebServer(PORT + 1, { ALLOWED_SERVERS: 'https://money.example.com' });
+  allowListed = await startWebServer(PORT + 1, { ALLOWED_SERVERS: 'https://money.example.com', DEMO_ENABLED: 'false' });
 });
 
 afterAll(() => {
@@ -144,6 +144,13 @@ describe('web server proxy', () => {
     const r = await fetch(`http://127.0.0.1:${PORT}/config.json`);
     expect(r.headers.get('Content-Security-Policy')).toContain("connect-src 'self' https://generativelanguage.googleapis.com");
     expect(r.headers.get('X-Frame-Options')).toBe('DENY');
-    expect((await r.json()).fixedServer).toBeNull();
+    const config = await r.json();
+    expect(config.fixedServer).toBeNull();
+    expect(config.demo).toBe(true);
+  });
+
+  it('hides the demo with DEMO_ENABLED=false', async () => {
+    const r = await fetch(`http://127.0.0.1:${PORT + 1}/config.json`);
+    expect((await r.json()).demo).toBe(false);
   });
 });

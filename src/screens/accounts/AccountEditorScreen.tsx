@@ -19,6 +19,7 @@ import { Card, CircleIcon, InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { Chip, SegmentedButtons, SelectField, SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterDetail } from '@/ui/components/MasterDetail';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { ErrorState, Skeleton } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
@@ -80,6 +81,7 @@ export default function AccountEditorScreen() {
   const navigate = useNavigate();
   const source = useData();
   const snackbar = useSnackbar();
+  const masterDetail = useMasterDetail();
   const mode: AccountEditorMode = accountId ? 'EDIT' : 'NEW';
 
   const initialForm = useMemo(() => newAccountForm(parseAccountType(params.get('type')), todayDate()), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,8 +230,10 @@ export default function AccountEditorScreen() {
     try {
       await source.management.deleteAccount(accountId);
       allowLeave();
-      // The account's detail no longer exists: leave it too when the editor was opened from it.
-      goBackOr(navigate, fromDetail ? 2 : 1, paths.accounts());
+      // The account's detail no longer exists: leave it too when the editor was opened from it. Beside the list
+      // (desktop) the pane is cleared.
+      if (masterDetail?.split) masterDetail.close();
+      else goBackOr(navigate, fromDetail ? 2 : 1, paths.accounts());
     } catch (e) {
       setDeleting(false);
       snackbar.show(errorMessage(e));

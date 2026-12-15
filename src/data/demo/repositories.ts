@@ -13,7 +13,9 @@
  *   change); rule actions convert_* and update_piggy are accepted but do nothing;
  * - budget() and objectGroupMembers() report spending and pay dates of the current month.
  */
+import { bulkMayHaveChanged, runBulk } from '@/domain/bulk';
 import type { FireflyRepository, ManagementRepository } from '@/domain/repository';
+import { bulkDelete, bulkUpdate } from './bulk';
 import type { ServerInfo } from '@/domain/models';
 import { DemoCurrencies } from './models';
 import * as m from './management';
@@ -45,6 +47,16 @@ export function createDemoFirefly(store: DemoStore): FireflyRepository {
     createTransaction: (draft) => store.write((l) => l.createGroup(draft)),
     updateTransaction: (id, draft) => store.write((l) => l.updateGroup(id, draft)),
     deleteTransaction: (id) => store.write((l) => l.deleteGroup(id)),
+    async updateTransactions(ids, change, options) {
+      const result = await runBulk(ids, (id) => store.mutate((l) => bulkUpdate(l, id, change)), options);
+      if (bulkMayHaveChanged(result)) store.changes.emit();
+      return result;
+    },
+    async deleteTransactions(ids, options) {
+      const result = await runBulk(ids, (id) => store.mutate((l) => bulkDelete(l, id)), options);
+      if (bulkMayHaveChanged(result)) store.changes.emit();
+      return result;
+    },
 
     // ---- Dashboard data ----
     summary: (start, end) => store.read((l) => l.summary(start, end)),

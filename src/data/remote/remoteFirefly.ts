@@ -7,6 +7,7 @@
  * group inside one page are merged here; callers that append pages must MERGE groups across pages with mergePage
  * (domain/transactions.ts) and open details with transaction().
  */
+import { bulkMayHaveChanged, planBulkChange, runBulk, type BulkChange, type BulkOptions, type BulkResult } from '@/domain/bulk';
 import { FireflyError, isAbort, isFireflyError, writeOutcomeUnknown } from '@/domain/errors';
 import type {
   Account, AccountListType, AccountSuggestion, Budget, Category, ChartPeriod, ChartSeries, Currency, NamedAmount, Page,
@@ -26,7 +27,7 @@ import {
 } from './mappers';
 import { AUTOCOMPLETE_LIMIT, PAGE_SIZE, mapLimit, notify, readOrNull, type Rest } from './rest';
 import {
-  createTransactionRequest, piggyBankAmountRequest, piggyBankRetryCheck, updateTransactionRequest,
+  createTransactionRequest, piggyBankAmountRequest, piggyBankRetryCheck, transactionPatchRequest, updateTransactionRequest,
   type TransactionWriteRequest,
 } from './writeRequests';
 
@@ -259,6 +260,50 @@ export class RemoteFireflyRepository implements FireflyRepository {
   async deleteTransaction(id: string): Promise<void> {
     await this.rest.del(`transactions/${id}`);
     this.notifyChanged();
+  }
+
+  /**
+   * One GET and (when something changes) one PUT per group: the fresh read gives the journal ids every split needs
+   * and the current tags the tag changes start from. See transactionPatchRequest for the body.
+   */
+  async updateTransactions(ids: string[], change: BulkChange, options?: BulkOptions): Promise<BulkResult> {
+    const result = await runBulk(
+      ids,
+      async (id) => {
+        const group = await this.transaction(id);
+        const plan = planBulkChange(group, change);
+        if (plan.status === 'unchanged') return { status: 'unchanged' };
+        if (plan.status === 'skipped') return { status: 'skipped', reason: plan.reason };
+        const updated = toTransactionGroup(singleResource(await this.rest.put(`transactions/${id}`, transactionPatchRequest(group, plan.patches))));
+        if (!updated) throw new FireflyError('server', 'Updated transaction has no split', 0);
+        if (updated.splits.length < group.splits.length) {
+          const message = t('data_tx_splits_not_saved', updated.splits.length, group.splits.length);
+          throw FireflyError.validation(message, { transactions: [message] });
+        }
+        return { status: 'done', group: updated };
+      },
+      options,
+    );
+    if (bulkMayHaveChanged(result)) this.notifyChanged();
+    return result;
+  }
+
+  async deleteTransactions(ids: string[], options?: BulkOptions): Promise<BulkResult> {
+    const result = await runBulk(
+      ids,
+      async (id) => {
+        try {
+          await this.rest.del(`transactions/${id}`);
+          return { status: 'done' };
+        } catch (e) {
+          if (isFireflyError(e) && e.kind === 'notFound') return { status: 'skipped', reason: 'alreadyDeleted' };
+          throw e;
+        }
+      },
+      options,
+    );
+    if (bulkMayHaveChanged(result)) this.notifyChanged();
+    return result;
   }
 
   // ---- Dashboard ----

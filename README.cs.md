@@ -38,6 +38,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `ALLOWED_SERVERS` | jakýkoli | Bez `FIREFLY_URL`: adresy serverů oddělené čárkou, ke kterým se uživatelé smějí připojit. |
 | `PORT` | `8080` | Port uvnitř kontejneru. |
 | `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
+| `DEMO_ENABLED` | `true` | `false` skryje „Vyzkoušet demo“ (instalace jen pro skutečná data). |
 
 ### Jak to funguje a co kde zůstává
 
@@ -58,6 +59,20 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 2. V části **Personal Access Tokens** vytvořte nový token, třeba „Lampyris web“, a zkopírujte ho.
 3. V Lampyris zadejte adresu serveru (pokud není nastavené `FIREFLY_URL`) a vložte token. Aplikace spojení
    ověří dřív, než cokoli uloží.
+
+## Jen ve webové verzi
+
+- **Rozložení pro desktop** (od 1100 px): boční menu s popisky, seznamy s detailem vedle sebe (transakce, účty,
+  rozpočty, pravidla) a editor transakce v postranním panelu, takže seznam zůstává na očích.
+- **Transakce jako tabulka** na desktopu: řazení načtených řádků, úprava kategorie, rozpočtu a štítků přímo v řádku
+  a výběr více transakcí s hromadnými akcemi (kategorie, rozpočet, přidat či odebrat štítky, smazat) s výsledkem
+  u každé transakce. Firefly III na to nemá hromadné API, proto se upravuje transakce po transakci; pravidla se
+  nespouštějí.
+- **Import bankovních výpisů** (Více → Import výpisu): CSV z KB+ a ČSOB, ISO 20022 camt.053 („SEPA XML“ z ČSOB)
+  a GPC (ABO). Předvybere účet, najde transakce, které už ve Firefly III jsou (podle ID banky, částky a data), pozná
+  převody mezi vlastními účty, navrhne kategorii, rozpočet a protistranu z vašich pravidel a dřívějších transakcí
+  a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
+  zůstatky, odmítne i s řádkem a důvodem.
 
 ## Umělá inteligence (volitelně)
 

@@ -206,6 +206,7 @@ function exportCells(l: DemoLedger, group: TransactionGroup, split: TransactionS
     bill: { text: split.subscriptionName },
     tags: { text: split.tags.join(',') },
     notes: { text: split.notes },
+    external_id: { text: split.externalId ?? null },
     recurrence_id: { text: l.recurrenceOfGroup.get(group.id) ?? null },
   };
 }

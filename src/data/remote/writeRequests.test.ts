@@ -235,3 +235,22 @@ describe('piggy bank amounts', () => {
     expect(piggyBankRetryCheck(piggyBank, '99', new Big(1), new Big(0))).toBe('apply');
   });
 });
+
+describe('external id (statement import)', () => {
+  const draft = (externalId?: string | null): TransactionDraft => ({
+    type: 'WITHDRAWAL',
+    splits: [split({ amount: new Big('10'), sourceId: '1', destinationName: 'Shop', externalId })],
+  });
+
+  it('is sent on create only when set', () => {
+    expect(createTransactionRequest(draft(' BANK-1 '), later).transactions[0].external_id).toBe('BANK-1');
+    expect('external_id' in createTransactionRequest(draft(), later).transactions[0]).toBe(false);
+    expect('external_id' in createTransactionRequest(draft(null), later).transactions[0]).toBe(false);
+  });
+
+  it('is kept on update unless the draft names it ("" clears)', () => {
+    expect('external_id' in updateTransactionRequest(draft(), later).transactions[0]).toBe(false);
+    expect(updateTransactionRequest(draft(null), later).transactions[0].external_id).toBe('');
+    expect(updateTransactionRequest(draft('X'), later).transactions[0].external_id).toBe('X');
+  });
+});

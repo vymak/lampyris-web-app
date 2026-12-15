@@ -5,7 +5,7 @@
  * opens the limit sheet for the selected period; the FAB creates a new budget.
  */
 import { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { Currency } from '@/domain/models';
 import { useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -22,6 +22,7 @@ import { HeroCard } from '@/ui/components/Cards';
 import { MoneyText, useHideAmounts, useMoneyString } from '@/ui/components/Money';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
 import { Screen } from '@/ui/components/Screen';
+import { useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
 import { BudgetLimitDialog } from './BudgetLimitDialog';
@@ -35,7 +36,8 @@ import './budgets.css';
 export default function BudgetsScreen() {
   const navigate = useNavigate();
   const snackbar = useSnackbar();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMasterSearchParams();
+  const selected = useSelectedDetail();
   const period = parsePeriodParam(params.get('period')) ?? thisMonth();
   const [showInactive, setShowInactive] = useState(false);
   const [chartExpanded, setChartExpanded] = useState(true);
@@ -81,6 +83,7 @@ export default function BudgetsScreen() {
             chartExpanded={chartExpanded}
             onToggleInactive={() => setShowInactive((v) => !v)}
             onToggleChart={() => setChartExpanded((v) => !v)}
+            selected={selected}
             onOpen={(id) => navigate(paths.budget(id, samePeriod(period, thisMonth()) ? null : period))}
             onAdd={() => navigate(paths.newBudget())}
             // The rows show the old period while another one loads: no editing until it is there.
@@ -114,6 +117,7 @@ function BudgetsList({
   chartExpanded,
   onToggleInactive,
   onToggleChart,
+  selected,
   onOpen,
   onAdd,
   onEditLimit,
@@ -123,6 +127,7 @@ function BudgetsList({
   chartExpanded: boolean;
   onToggleInactive: () => void;
   onToggleChart: () => void;
+  selected: string | null;
   onOpen: (id: string) => void;
   onAdd: () => void;
   onEditLimit: ((id: string) => void) | null;
@@ -153,7 +158,7 @@ function BudgetsList({
           <h2 className="lpb-section-title">{t('budgets_section_limited')}</h2>
           <div className="lpb-group">
             {data.limited.map((row) => (
-              <LimitedBudgetRow key={row.id} row={row} onClick={() => onOpen(row.id)} onEditLimit={onEditLimit ? () => onEditLimit(row.id) : null} />
+              <LimitedBudgetRow key={row.id} row={row} selected={row.id === selected} onClick={() => onOpen(row.id)} onEditLimit={onEditLimit ? () => onEditLimit(row.id) : null} />
             ))}
           </div>
         </section>
@@ -163,7 +168,7 @@ function BudgetsList({
           <h2 className="lpb-section-title">{t('budgets_section_unlimited')}</h2>
           <div className="lpb-group">
             {data.unlimited.map((row) => (
-              <SimpleBudgetRow key={row.id} row={row} onClick={() => onOpen(row.id)} onSetLimit={onEditLimit ? () => onEditLimit(row.id) : null} />
+              <SimpleBudgetRow key={row.id} row={row} selected={row.id === selected} onClick={() => onOpen(row.id)} onSetLimit={onEditLimit ? () => onEditLimit(row.id) : null} />
             ))}
           </div>
         </section>
@@ -180,7 +185,7 @@ function BudgetsList({
               <h2 className="lpb-section-title">{t('common_inactive')}</h2>
               <div className="lpb-group">
                 {data.inactive.map((row) => (
-                  <SimpleBudgetRow key={row.id} row={row} inactive onClick={() => onOpen(row.id)} onSetLimit={null} />
+                  <SimpleBudgetRow key={row.id} row={row} inactive selected={row.id === selected} onClick={() => onOpen(row.id)} onSetLimit={null} />
                 ))}
               </div>
             </section>
@@ -292,7 +297,7 @@ function ExpensesByBudgetCard({ slices, currency, expanded, onToggle }: { slices
  * A budget with a limit: name, what is left, the progress bar, "spent of limit" and the percentage. [onEditLimit]
  * adds an edit button that changes the limit of the shown period.
  */
-function LimitedBudgetRow({ row, onClick, onEditLimit }: { row: BudgetRow; onClick: () => void; onEditLimit: (() => void) | null }) {
+function LimitedBudgetRow({ row, selected, onClick, onEditLimit }: { row: BudgetRow; selected: boolean; onClick: () => void; onEditLimit: (() => void) | null }) {
   const money = useMoneyString();
   const overspent = rowOverspent(row);
   const fraction = rowFraction(row);
@@ -301,7 +306,7 @@ function LimitedBudgetRow({ row, onClick, onEditLimit }: { row: BudgetRow; onCli
   const remaining = remainingRaw ? (overspent ? remainingRaw.abs() : remainingRaw) : null;
   const percent = formatPercent(fraction * 100);
   return (
-    <div className="lpb-row lpb-row-limited" role="button" tabIndex={0} onClick={onClick} onKeyDown={activateOnKey(onClick)}>
+    <div className="lpb-row lpb-row-limited" role="button" tabIndex={0} aria-current={selected ? 'true' : undefined} onClick={onClick} onKeyDown={activateOnKey(onClick)}>
       <div className="row gap-12">
         <span className="title-medium grow ellipsis">{row.name}</span>
         <div className="stack" style={{ alignItems: 'flex-end' }}>
@@ -336,12 +341,13 @@ function LimitedBudgetRow({ row, onClick, onEditLimit }: { row: BudgetRow; onCli
  * A budget without a limit (or an inactive one): name and the amount spent in the period. [onSetLimit] adds a
  * "Nastavit limit" chip that sets a limit for the shown period.
  */
-function SimpleBudgetRow({ row, onClick, onSetLimit, inactive }: { row: BudgetRow; onClick: () => void; onSetLimit: (() => void) | null; inactive?: boolean }) {
+function SimpleBudgetRow({ row, selected, onClick, onSetLimit, inactive }: { row: BudgetRow; selected: boolean; onClick: () => void; onSetLimit: (() => void) | null; inactive?: boolean }) {
   return (
     <div
       className={`lpb-row lpb-row-simple${onSetLimit ? ' with-chip' : ''}${inactive ? ' inactive' : ''}`}
       role="button"
       tabIndex={0}
+      aria-current={selected ? 'true' : undefined}
       onClick={onClick}
       onKeyDown={activateOnKey(onClick)}
     >

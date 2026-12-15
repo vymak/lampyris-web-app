@@ -178,7 +178,7 @@ export default function DashboardScreen() {
           />
         </>
       }
-      fab={<Fab amber label={nearTop ? t('common_add') : t('dashboard_add_transaction')} extended={nearTop} to={paths.newTransaction()} />}
+      fab={<Fab amber label={nearTop ? t('common_add') : t('dashboard_add_transaction')} extended={nearTop} to={paths.newTransaction()} desktopHidden />}
     >
       <div className="dash-grid">{sections}</div>
       {limitBudget ? (

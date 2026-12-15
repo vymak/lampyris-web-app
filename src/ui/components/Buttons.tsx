@@ -45,14 +45,31 @@ export function IconButton({ icon, label, tone = 'default', size = 24, className
  * Extended FAB. [amber] is the Amber Gold of the new-transaction FABs ("Přidat"); other screens' FABs use the
  * default primary container, as on Android. Pass [to] for a link or [onClick].
  */
-export function Fab({ icon = 'Add', label, to, onClick, extended = true, amber = false }: { icon?: IconName; label: string; to?: string; onClick?: () => void; extended?: boolean; amber?: boolean }) {
+export function Fab({
+  icon = 'Add',
+  label,
+  to,
+  onClick,
+  extended = true,
+  amber = false,
+  desktopHidden = false,
+}: {
+  icon?: IconName;
+  label: string;
+  to?: string;
+  onClick?: () => void;
+  extended?: boolean;
+  amber?: boolean;
+  /** Hidden on desktop width, where the side menu's "new transaction" button does the same (web only). */
+  desktopHidden?: boolean;
+}) {
   const content: ReactNode = (
     <>
       <Icon icon={icon} />
       {extended ? <span>{label}</span> : null}
     </>
   );
-  const className = `lp-fab${amber ? ' amber' : ''}${extended ? '' : ' small-only'}`;
+  const className = `lp-fab${amber ? ' amber' : ''}${extended ? '' : ' small-only'}${desktopHidden ? ' desktop-hidden' : ''}`;
   if (to) {
     return (
       <Link to={to} className={className} aria-label={extended ? undefined : label}>

@@ -12,6 +12,8 @@ services:
       # Firefly III as the container reaches it. Users then enter only their token, and the app cannot be used to
       # reach any other server.
       FIREFLY_URL: http://192.168.0.107:30105
+      # Hide "Try the demo" on this installation:
+      # DEMO_ENABLED: "false"
       TZ: Europe/Prague
     read_only: true
     security_opt:

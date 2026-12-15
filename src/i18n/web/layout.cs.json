@@ -1,0 +1,11 @@
+{
+  "web_layout_select_transaction": "Vyberte transakci",
+  "web_layout_select_transaction_text": "Podrobnosti transakce se zobrazí tady, seznam zůstane vedle.",
+  "web_layout_select_account": "Vyberte účet",
+  "web_layout_select_account_text": "Zůstatek, graf a transakce účtu se zobrazí tady.",
+  "web_layout_select_budget": "Vyberte rozpočet",
+  "web_layout_select_budget_text": "Čerpání rozpočtu a jeho transakce se zobrazí tady.",
+  "web_layout_select_rule": "Vyberte pravidlo",
+  "web_layout_select_rule_text": "Pravidlo se tady otevře k úpravám.",
+  "web_layout_editor_panel": "Editor transakce"
+}

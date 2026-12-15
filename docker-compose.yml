@@ -13,6 +13,7 @@ services:
       # FIREFLY_URL: http://firefly-iii:8080
       # Without FIREFLY_URL users type the address; limit the allowed servers when the app is reachable from outside:
       # ALLOWED_SERVERS: https://money.example.com,http://192.168.0.10:8080
+      # DEMO_ENABLED: "false"   # hide "Try the demo" (an installation only for real data)
       TZ: Europe/Prague
     read_only: true
     security_opt:
