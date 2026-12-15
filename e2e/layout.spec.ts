@@ -123,9 +123,8 @@ test.describe('desktop', () => {
     await expect(second).toHaveAttribute('aria-current', 'true');
     await expect(list(page, 'Transakce').locator('[aria-current="true"]')).toHaveCount(1);
 
-    // Back clears the pane again.
-    await topBar(page).getByRole('button', { name: 'Zpět' }).click();
-    await topBar(page).getByRole('button', { name: 'Zpět' }).click();
+    // Zavřít (X) at the end of the detail's top bar clears the pane.
+    await topBar(page).getByRole('button', { name: 'Zavřít' }).click();
     await expect(page).toHaveURL(/\/transactions$/);
     await expect(page.getByRole('region', { name: 'Transakce' })).toHaveCount(0);
     await expect(page).toHaveTitle('Transakce · Lampyris');
@@ -139,7 +138,8 @@ test.describe('desktop', () => {
     await expect(list(page, 'Transakce').getByRole('searchbox', { name: 'Hledat transakce' })).toHaveValue('Pečivo');
     await expect(anyTxRow(list(page, 'Transakce')).first()).toBeVisible();
     await expect(anyTxRow(list(page, 'Transakce')).filter({ hasNotText: 'Pečivo' })).toHaveCount(0);
-    await topBar(page).getByRole('button', { name: 'Zpět' }).click();
+    // Closing keeps the list's search.
+    await topBar(page).getByRole('button', { name: 'Zavřít' }).click();
     await expect(page).toHaveURL(/\/transactions\?q=/);
   });
 

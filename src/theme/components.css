@@ -61,11 +61,12 @@
 .lp-drawer-logo { width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto; }
 .lp-drawer-brand { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.2px; }
 .lp-drawer-new {
-  display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; height: 56px; padding: 0 20px 0 16px; margin: 0 0 12px 4px;
-  border-radius: var(--shape-lg); background: var(--secondary); color: var(--on-secondary); text-decoration: none;
-  font-size: 16px; font-weight: 600; letter-spacing: 0.1px; box-shadow: var(--elevation-2);
+  display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: 40px; padding: 0 16px 0 12px; margin: 4px 0 20px 4px;
+  border-radius: var(--shape-md); background: var(--secondary); color: var(--on-secondary); text-decoration: none;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.1px; box-shadow: var(--elevation-2);
 }
 .lp-drawer-new:hover { filter: brightness(1.05); }
+.lp-drawer-new svg { width: 20px; height: 20px; }
 .lp-drawer-items { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -12px; padding: 0 12px 16px; }
 .lp-drawer-group { display: flex; flex-direction: column; gap: 2px; }
 .lp-drawer-group + .lp-drawer-group { margin-top: 4px; border-top: 1px solid var(--outline-variant); padding-top: 4px; }

@@ -115,7 +115,7 @@ export function MasterDetail({ base, master, empty, wideMaster }: MasterDetailPr
   }, [pane, pathname]);
 
   const masterFrame = useMemo<ScreenFrame>(() => ({ kind: 'master', scroller: null, hasDetail: split && childOpen, hideBack: split }), [split, childOpen]);
-  const paneFrame = useMemo<ScreenFrame>(() => ({ kind: 'pane', scroller: pane }), [pane]);
+  const paneFrame = useMemo<ScreenFrame>(() => ({ kind: 'pane', scroller: pane, onClosePane: close }), [pane, close]);
 
   if (!split) {
     return (

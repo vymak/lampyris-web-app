@@ -20,6 +20,8 @@ export interface ScreenFrame {
   hasDetail?: boolean;
   /** No back arrow: a destination of the desktop side menu, which is always one click away. */
   hideBack?: boolean;
+  /** pane: closes the detail beside its list (the X at the end of the top bar). */
+  onClosePane?: () => void;
 }
 
 const ScreenFrameContext = createContext<ScreenFrame>({ kind: 'page', scroller: null });
@@ -107,6 +109,9 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
   const scrolled = useScrolledPast(4);
   useDocumentTitle(typeof title === 'string' ? title : null);
 
+  // In the pane beside a list a screen also gets a Zavřít (X) at the end of its top bar that closes the pane; the back
+  // arrow stays for steps inside the pane (e.g. a rule test opened from its editor). Editors keep their own X.
+  const closePane = frame.kind === 'pane' && !onClose ? frame.onClosePane : undefined;
   const back = frame.hideBack ? undefined : onBack;
   const master = frame.kind === 'master';
   // Beside an open detail the list is a region named by its title, and the detail's title is the page's h1.
@@ -124,7 +129,12 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
             <Heading>{title}</Heading>
             {subtitle ? <div className="lp-topbar-subtitle">{subtitle}</div> : null}
           </div>
-          {actions ? <div className="lp-topbar-actions">{actions}</div> : null}
+          {actions || closePane ? (
+            <div className="lp-topbar-actions">
+              {actions}
+              {closePane ? <IconButton icon="Close" label={t('common_close')} tone="on-surface" onClick={closePane} /> : null}
+            </div>
+          ) : null}
         </div>
       </header>
       {master ? (
