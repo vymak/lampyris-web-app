@@ -91,6 +91,14 @@ npm run strings      # znovu převzít texty z řetězců aplikace pro Android
   jsou v `src/i18n/web*.json`.
 - Ikony jsou Material Icons z aplikace pro Android (`tools/icons.txt` → `node tools/gen-icons.mjs`).
 
+## Vydání
+
+`bin/release.sh [verze]` sestaví produkční image (včetně typové kontroly a unit testů) a odešle ho do
+`$IMAGE_NAMESPACE/lampyris-web-app` jako `latest` a s verzí i pod jejím tagem. `IMAGE_NAMESPACE` se bere z `.env`
+(zkopírujte `.env.example`); jednou se přihlaste přes `docker login gitea.vymak.cz`. Necommitnuté změny skript odmítne,
+`DRY_RUN=1` jen sestaví bez odeslání. Před vydáním spusťte end-to-end testy (`tools/e2e-docker.sh`, s `LIVE=1` i proti
+testovacímu serveru).
+
 ## Licence
 
 [PolyForm Strict License 1.0.0](LICENSE.md), stejně jako aplikace pro Android: zdarma pro nekomerční použití.

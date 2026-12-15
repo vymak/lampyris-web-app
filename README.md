@@ -91,6 +91,14 @@ npm run strings      # re-import the texts from the Android app's string resourc
   `src/i18n/web*.json`.
 - Icons are the Material Icons of the Android app (`tools/icons.txt` → `node tools/gen-icons.mjs`).
 
+## Release
+
+`bin/release.sh [version]` builds the production image (type check and unit tests included) and pushes it to
+`$IMAGE_NAMESPACE/lampyris-web-app` as `latest` and, with a version, also under that tag. `IMAGE_NAMESPACE` comes from
+`.env` (copy `.env.example`); log in once with `docker login gitea.vymak.cz`. It refuses uncommitted changes, and
+`DRY_RUN=1` builds without pushing. Run the end-to-end tests (`tools/e2e-docker.sh`, with `LIVE=1` against the test
+server) before a release.
+
 ## License
 
 [PolyForm Strict License 1.0.0](LICENSE.md), like the Android app: free for noncommercial use.
