@@ -60,6 +60,8 @@ export default function ObjectGroupDetailScreen() {
       await source.management.deleteObjectGroup(groupId);
       setDeleted(true);
       navigate(-1);
+      // Android shows it on the list it returns to (GroupsEvent.Deleted); the snackbar host survives the navigation.
+      snackbar.show(t('groups_deleted'));
     } catch (e) {
       setDeleting(false);
       snackbar.show(t('groups_delete_failed', errorMessage(e)));

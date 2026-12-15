@@ -1,0 +1,27 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"is_receipt\":false,\"merchant\":null,\"date\":null,\"total\":null,\"currency\":null,\"items\":[],\"description\":\"\",\"category\":\"—\",\"confidence\":0}"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1650,
+    "candidatesTokenCount": 310,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1960
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

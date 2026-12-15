@@ -1,0 +1,27 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"is_receipt\":true,\"merchant\":\"  Datart\\n Praha  \",\"date\":\"2019-03-01\",\"total\":999.00,\"currency\":\"eur\",\"items\":[{\"name\":\"USB kabel\",\"quantity\":1,\"amount\":199},{\"name\":\"Sluchátka\",\"quantity\":1,\"amount\":599}],\"description\":\"Elektronika – Datart\",\"category\":\"Elektronika\",\"confidence\":0.3}"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1650,
+    "candidatesTokenCount": 310,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1960
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

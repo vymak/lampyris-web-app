@@ -1,0 +1,6 @@
+{
+  "web_editor_receipt_file": "Choose file",
+  "web_editor_text_consent_voice": "Dictation is processed by your browser's speech recognition service (in Chrome, for example, by Google), which may send the audio to its servers.",
+  "web_editor_voice_denied": "The browser didn't allow access to the microphone.",
+  "web_editor_voice_stop": "Stop dictation"
+}

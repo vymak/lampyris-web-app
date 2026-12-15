@@ -73,10 +73,10 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=()',
   'Content-Security-Policy':
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
-    "connect-src 'self'; object-src 'none'; frame-src 'self' blob:; base-uri 'none'; form-action 'self'; " +
+    "connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; frame-src 'self' blob:; base-uri 'none'; form-action 'self'; " +
     "frame-ancestors 'none'",
 };
 
@@ -100,6 +100,24 @@ const FWD_PREFIX = 'x-lampyris-fwd-';
 const RESERVED = new Set(['host', 'authorization', 'accept', 'content-type', 'content-length', 'connection', 'cookie', 'transfer-encoding']);
 const PASS_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'date', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
 
+/**
+ * A response header value Node can send, or null to leave it out. Firefly III sends the file name of an attachment
+ * raw in Content-Disposition ("účtenka.png" as UTF-8 bytes), and res.writeHead throws on such a value next to a
+ * Content-Length, which failed the whole download. Non-ASCII Content-Disposition is rewritten per RFC 6266 (ASCII
+ * fallback + filename*); other non-ASCII values are dropped (the passed headers are ASCII by definition).
+ */
+function headerValue(name, value) {
+  if (/^[\t\x20-\x7e]*$/.test(value)) return value;
+  if (name !== 'content-disposition') return null;
+  // fetch hands header bytes over as Latin-1 characters: turn them back into the UTF-8 text.
+  const text = /[^\x00-\xff]/.test(value) ? value : Buffer.from(value, 'latin1').toString('utf8');
+  const type = text.split(';')[0].trim() || 'attachment';
+  const fileName = /filename="([^"]*)"/i.exec(text)?.[1] ?? /filename=([^;]*)/i.exec(text)?.[1]?.trim();
+  if (!fileName) return /^[\x20-\x7e]*$/.test(type) ? type : 'attachment';
+  const ascii = fileName.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '_').trim() || 'file';
+  return `${/^[\x20-\x7e]*$/.test(type) ? type : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
 async function proxy(req, res, apiPath) {
   const server = FIXED_SERVER ?? normalizeServer(req.headers['x-lampyris-server']);
   if (!server) return proxyError(res, 400, 'no-server');
@@ -122,7 +140,9 @@ async function proxy(req, res, apiPath) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-  req.on('close', () => {
+  // The browser went away before the answer was sent: stop waiting for Firefly III. (Not req's 'close': that fires as
+  // soon as the request body has been read, which aborted every write.)
+  res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
 
@@ -153,7 +173,8 @@ async function proxy(req, res, apiPath) {
   const out = { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' };
   for (const name of PASS_RESPONSE_HEADERS) {
     const value = upstream.headers.get(name);
-    if (value !== null) out[name] = value;
+    const safe = value === null ? null : headerValue(name, value);
+    if (safe !== null) out[name] = safe;
   }
   out['X-Lampyris-Upstream-Status'] = String(upstream.status);
   res.writeHead(upstream.status, out);

@@ -88,3 +88,37 @@
 
 /* Templates sheet. */
 .ed-template-list { display: flex; flex-direction: column; margin: 0 -16px; }
+
+/* AI row under the amount ("Z účtenky", "Zadat větou") and its sheets (Android: EditorAiActions.kt). */
+.ed-ai-row { display: flex; gap: 8px; align-items: stretch; }
+.ed-ai-row > .ed-ai-button { flex: 1 1 0; min-width: 0; min-height: 48px; height: auto; white-space: normal; text-align: center; }
+.ed-ai-reading {
+  display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 16px; border-radius: var(--shape-lg);
+  background: var(--primary-container); color: var(--on-primary-container); min-height: 56px;
+}
+.ed-ai-reading .ed-ai-spinner { border-color: color-mix(in srgb, currentColor 24%, transparent); border-top-color: currentColor; flex: 0 0 auto; }
+.ed-ai-dim { opacity: 0.8; }
+.ed-ai-inherit, .lp-btn.text.ed-ai-inherit { color: inherit; }
+.ed-ai-tip {
+  display: flex; align-items: center; gap: 12px; padding: 0 4px 0 16px; border-radius: var(--shape-md);
+  background: var(--surface-container-low); color: var(--on-surface-variant); min-height: 48px;
+}
+.ed-ai-tip > svg { color: var(--primary); flex: 0 0 auto; }
+.ed-ai-sheet-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.ed-ai-listening { animation: ed-ai-pulse 1.2s ease-in-out infinite; }
+@keyframes ed-ai-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .ed-ai-listening { animation: none; } }
+
+/* "Vyplněno z účtenky" / "Vyplněno z věty" with "Vrátit". */
+.ed-ai-result { border-radius: var(--shape-lg); padding: 4px 4px 4px 16px; background: var(--income-container); color: var(--on-income-container); }
+.ed-ai-result.warn { background: var(--warning-container); color: var(--on-warning-container); }
+.ed-ai-result-head { display: flex; align-items: center; gap: 12px; }
+.ed-ai-result-head h2 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px; }
+.ed-ai-result-body { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 12px 36px; font-size: 14px; line-height: 20px; }
+.ed-ai-bullet { display: flex; gap: 8px; }
+.ed-ai-result-actions { display: flex; justify-content: flex-end; padding: 0 4px 4px 0; margin-top: -8px; }
+
+/* The scanned receipt (switch) and "Vytěžit" in the attachments. */
+.ed-receipt-row { cursor: pointer; min-height: 56px; }
+.ed-receipt-row.disabled { cursor: default; }
+.ed-attachment-scan { margin: 0 12px; flex: 0 0 auto; }

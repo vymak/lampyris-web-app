@@ -1,0 +1,11 @@
+{
+  "promptFeedback": {
+    "blockReason": "PROHIBITED_CONTENT"
+  },
+  "usageMetadata": {
+    "promptTokenCount": 1650,
+    "totalTokenCount": 1650
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id"
+}

@@ -17,8 +17,8 @@ export const paths = {
   transactions: () => '/transactions',
   transaction: (transactionId: string) => `/transactions/${id(transactionId)}`,
   /** A new transaction; type defaults to a withdrawal, account preselects the asset account. */
-  newTransaction: (options: { type?: TransactionType | null; accountId?: string | null; duplicateOf?: string | null; templateId?: string | null } = {}) =>
-    `/transactions/new${q({ type: options.type ?? undefined, account: options.accountId, duplicate: options.duplicateOf, template: options.templateId })}`,
+  newTransaction: (options: { type?: TransactionType | null; accountId?: string | null; duplicateOf?: string | null; templateId?: string | null; autoStart?: 'RECEIPT' | 'SENTENCE' | null } = {}) =>
+    `/transactions/new${q({ type: options.type ?? undefined, account: options.accountId, duplicate: options.duplicateOf, template: options.templateId, start: options.autoStart })}`,
   editTransaction: (transactionId: string) => `/transactions/${id(transactionId)}/edit`,
 
   accounts: (tab?: string | null) => `/accounts${q({ tab })}`,
@@ -53,6 +53,8 @@ export const paths = {
   newRecurrence: () => '/recurrences/new',
   editRecurrence: (recurrenceId: string) => `/recurrences/${id(recurrenceId)}/edit`,
 
+  chat: () => '/chat',
+  ruleSuggestions: () => '/rules/suggestions',
   insights: () => '/insights',
   cashFlow: () => '/cash-flow',
   spendingCalendar: (month?: string | null) => `/spending-calendar${q({ month })}`,

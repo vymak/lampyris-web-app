@@ -14,6 +14,8 @@ export interface PendingAttachment {
   name: string;
   mime: string | null;
   size: number;
+  /** The scanned receipt (photo or PDF): it has a switch (EditorState.attachReceipt) instead of a remove button. */
+  isReceipt?: boolean;
 }
 
 /** Largest file the editor takes (as Android's copy limit). */

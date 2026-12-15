@@ -4,7 +4,7 @@
  * highlighted.
  */
 import { useEffect } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { Icon, type IconName } from '@/ui/Icon';
 import { t } from '@/i18n/i18n';
 import { paths } from './paths';
@@ -20,7 +20,7 @@ interface Destination {
 
 function destinations(): Destination[] {
   return [
-    { path: paths.dashboard(), label: t('shell_nav_dashboard'), icon: 'Outlined.Dashboard', selectedIcon: 'Dashboard', prefixes: ['/insights', '/cash-flow', '/spending-calendar'] },
+    { path: paths.dashboard(), label: t('shell_nav_dashboard'), icon: 'Outlined.Dashboard', selectedIcon: 'Dashboard', prefixes: ['/insights', '/cash-flow', '/spending-calendar', '/chat'] },
     { path: paths.transactions(), label: t('common_transactions'), icon: 'Outlined.ReceiptLong', selectedIcon: 'ReceiptLong', prefixes: ['/transactions'] },
     { path: paths.accounts(), label: t('common_accounts'), icon: 'Outlined.AccountBalanceWallet', selectedIcon: 'AccountBalanceWallet', prefixes: ['/accounts'] },
     { path: paths.budgets(), label: t('common_budgets'), icon: 'Outlined.PieChart', selectedIcon: 'PieChart', prefixes: ['/budgets'] },
@@ -42,24 +42,25 @@ function isSelected(d: Destination, pathname: string): boolean {
 export function AppShell() {
   const { pathname } = useLocation();
   const items = destinations();
-  // As on Android, the bar and the rail show only on the top-level screens; details and editors are full screen.
+  // The bottom bar shows only on the top-level screens, as on Android; details and editors are full screen on a
+  // phone. From tablet width up the rail stays on every screen.
   const topLevel = items.some((d) => d.path === pathname);
   useEffect(() => {
     document.body.classList.toggle('lp-no-nav', !topLevel);
   }, [topLevel]);
   return (
     <div className={`lp-shell${topLevel ? '' : ' no-nav'}`}>
-      <nav className="lp-rail" aria-label="Lampyris" hidden={!topLevel}>
+      <nav className="lp-rail" aria-label="Lampyris">
         <img className="lp-rail-logo" src="/icon-192.png" alt="Lampyris" />
         {items.map((d) => {
           const selected = isSelected(d, pathname);
           return (
-            <NavLink key={d.path} to={d.path} className="lp-rail-item" aria-current={selected ? 'page' : undefined}>
+            <Link key={d.path} to={d.path} className="lp-rail-item" aria-current={selected ? 'page' : undefined}>
               <span className="lp-rail-indicator">
                 <Icon icon={selected ? d.selectedIcon : d.icon} />
               </span>
               {d.label}
-            </NavLink>
+            </Link>
           );
         })}
       </nav>
@@ -70,12 +71,12 @@ export function AppShell() {
         {items.map((d) => {
           const selected = isSelected(d, pathname);
           return (
-            <NavLink key={d.path} to={d.path} className="lp-navbar-item" aria-current={selected ? 'page' : undefined}>
+            <Link key={d.path} to={d.path} className="lp-navbar-item" aria-current={selected ? 'page' : undefined}>
               <span className="lp-navbar-indicator">
                 <Icon icon={selected ? d.selectedIcon : d.icon} />
               </span>
               <span className="ellipsis" style={{ maxWidth: '100%' }}>{d.label}</span>
-            </NavLink>
+            </Link>
           );
         })}
       </nav>

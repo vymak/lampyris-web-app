@@ -2,10 +2,12 @@
  * "Pravidla" (Android: ui/rules/RulesScreen.kt): the rule groups in execution order, each with its rules (title, a
  * short summary, an active switch that saves at once, move up/down). Group menu: add a rule, edit, test, apply to
  * existing transactions (period, dry run, confirmation), delete (with all its rules). FAB = new rule; "Nová skupina"
- * in the top bar; search by rule title. The AI suggestions and the AI tip of the Android app are not on the web.
+ * in the top bar; search by rule title. With a Google AI Studio key "Navrhnout pravidla pomocí AI" is in the top bar and
+ * as a card at the top of the list (RuleSuggestionsScreen); without one a closable tip points to the AI settings.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useAiReady } from '@/app/ai';
 import { useData, useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { Rule, RuleGroup, RuleGroupDraft } from '@/domain/models';
@@ -18,6 +20,8 @@ import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, SkeletonList } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
+import { CircleIcon } from '@/ui/components/Cards';
+import { dismissAiTip, useAiTipDismissed } from '@/screens/editor/aiTip';
 import { DeleteDialog, RuleApplyDialogs, goBack, useRuleApply } from './RuleApply';
 import { RuleGroupDialog, groupTitleError, type RuleGroupDialogState } from './RuleGroupDialog';
 import { buildRuleSummary, deletesTransactions, momentShortLabel } from './ruleValues';
@@ -48,6 +52,9 @@ export default function RulesScreen() {
   const [groupDialog, setGroupDialog] = useState<RuleGroupDialogState | null>(null);
   const [deleteGroupId, setDeleteGroupId] = useState<string | null>(null);
   const apply = useRuleApply();
+  const aiReady = useAiReady();
+  const aiTipDismissed = useAiTipDismissed();
+  const suggestRules = () => navigate(paths.ruleSuggestions());
 
   // A reload must not replace an optimistic change that is still being saved.
   useEffect(() => {
@@ -159,9 +166,16 @@ export default function RulesScreen() {
         title={t('rules_empty_title')}
         message={t('rules_empty_message')}
         action={
-          <Button icon="Add" onClick={() => navigate(paths.newRule())}>
-            {t('rules_new_rule')}
-          </Button>
+          <div className="stack gap-8" style={{ alignItems: 'center' }}>
+            <Button icon="Add" onClick={() => navigate(paths.newRule())}>
+              {t('rules_new_rule')}
+            </Button>
+            {aiReady ? (
+              <Button variant="tonal" icon="AutoAwesome" onClick={suggestRules}>
+                {t('rules_ai_suggest_short')}
+              </Button>
+            ) : null}
+          </div>
         }
       />
     );
@@ -218,6 +232,7 @@ export default function RulesScreen() {
       onBack={() => goBack(navigate, paths.more())}
       actions={
         <>
+          {aiReady ? <IconButton icon="AutoAwesome" label={t('rules_ai_suggest')} tone="on-surface" onClick={suggestRules} /> : null}
           <IconButton
             icon={searchActive ? 'Close' : 'Search'}
             label={t(searchActive ? 'rules_search_close' : 'rules_search_open')}
@@ -238,6 +253,13 @@ export default function RulesScreen() {
         </div>
       ) : null}
       <div className="rules-busy">{busyGroupIds.size > 0 ? <div className="lp-linear-progress" /> : null}</div>
+      {data && data.length > 0 && !searching ? (
+        aiReady ? (
+          <AiSuggestCard onClick={suggestRules} />
+        ) : !aiTipDismissed ? (
+          <AiRulesTip />
+        ) : null
+      ) : null}
       {content}
 
       {groupDialog ? (
@@ -265,6 +287,33 @@ export default function RulesScreen() {
 
       <RuleApplyDialogs apply={apply} />
     </Screen>
+  );
+}
+
+/** "Navrhnout pravidla pomocí AI" at the top of the list (only when a Gemini key and model are set up). */
+function AiSuggestCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="rules-ai-card" onClick={onClick}>
+      <CircleIcon icon="AutoAwesome" background="var(--primary-container)" color="var(--on-primary-container)" />
+      <span className="grow stack gap-4">
+        <span className="title-medium">{t('rules_ai_suggest')}</span>
+        <span className="body-small on-surface-variant">{t('rules_ai_card_text')}</span>
+      </span>
+      <Icon icon="KeyboardArrowRight" />
+    </button>
+  );
+}
+
+/** Closable hint that rules can be suggested by AI once a key is added in Settings. */
+function AiRulesTip() {
+  return (
+    <div className="rules-ai-tip">
+      <Icon icon="AutoAwesome" size={20} />
+      <span className="grow body-small" style={{ padding: '8px 0' }}>
+        {t('rules_ai_tip')}
+      </span>
+      <IconButton icon="Close" label={t('rules_ai_tip_dismiss')} size={20} onClick={dismissAiTip} />
+    </div>
   );
 }
 

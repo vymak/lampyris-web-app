@@ -70,3 +70,50 @@
 /* Test */
 .rules-test-summary { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 28px; background: var(--surface-container); margin-top: 8px; }
 .rules-dimmed { opacity: 0.5; transition: opacity 0.2s; }
+
+/* AI: "Navrhnout pravidla pomocí AI" card and tip in the list (Android: AiSuggestCard, AiRulesTip). */
+.rules-ai-card {
+  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 14px 12px 14px 16px; margin: 4px 0 12px;
+  border: var(--card-border); border-radius: var(--shape-xl); background: var(--surface-container); color: var(--on-surface);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.rules-ai-card:hover { background: color-mix(in srgb, var(--surface-container) 92%, var(--on-surface)); }
+.rules-ai-card > svg { color: var(--on-surface-variant); flex: 0 0 auto; }
+.rules-ai-tip {
+  display: flex; align-items: center; gap: 12px; padding: 0 4px 0 16px; margin: 4px 0 8px; border-radius: var(--shape-md);
+  background: var(--surface-container-low); color: var(--on-surface-variant); min-height: 48px;
+}
+.rules-ai-tip > svg { color: var(--primary); flex: 0 0 auto; }
+
+/* Rule suggestions (Android: RuleSuggestionsScreen.kt). */
+.rs-column { max-width: 760px; margin: 0 auto; padding: 8px 0 24px; }
+.rs-loading { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 64px 32px; text-align: center; }
+.rs-scroll-text { white-space: pre-line; max-height: 55dvh; overflow-y: auto; }
+.rs-card-head { display: flex; align-items: flex-start; gap: 4px; padding: 12px 16px 0 4px; }
+.rs-check { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex: 0 0 48px; }
+.rs-check .lp-checkbox { width: 20px; height: 20px; }
+.rs-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--shape-full); font-size: 12px; line-height: 16px; font-weight: 600; }
+.rs-chip.high { background: var(--income-container); color: var(--on-income-container); }
+.rs-chip.medium { background: var(--secondary-container); color: var(--on-secondary-container); }
+.rs-chip.low { background: var(--warning-container); color: var(--on-warning-container); }
+.rs-chip.status { background: var(--surface-container-highest); color: var(--on-surface-variant); }
+.rs-matches-none { padding: 12px 20px; }
+.rs-matches-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 20px; margin-top: 4px; border: 0;
+  background: transparent; color: var(--primary); font: inherit; text-align: left; cursor: pointer;
+}
+.rs-matches-toggle:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.rs-matches { display: flex; flex-direction: column; padding: 0 4px; }
+.rs-created-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px 8px 20px; border: 0;
+  background: transparent; color: var(--on-surface); font: inherit; text-align: left; cursor: pointer;
+}
+.rs-created-row:hover { background: color-mix(in srgb, var(--on-surface) 6%, transparent); }
+.rs-created-row > svg { color: var(--on-surface-variant); flex: 0 0 auto; }
+.lp-btn.rs-apply-button { background: var(--error-container); color: var(--on-error-container); }
+.rs-bottom-bar {
+  position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; background: var(--surface-container);
+  border-top: 1px solid var(--outline-variant); padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+}
+.rs-bottom-inner { max-width: 760px; margin: 0 auto; }
+.rs-progress { width: 100%; height: 4px; accent-color: var(--primary); }

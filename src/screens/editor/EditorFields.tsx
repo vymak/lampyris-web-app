@@ -26,6 +26,14 @@ import type { AccountPickerState, PickerTarget } from './useTransactionEditor';
 /** Background of the editor's section cards; fields inside put their floating label on it. */
 export const SECTION_BG = 'var(--surface-container-low)';
 
+/** Whether a mouse button or finger is down right now (the focus then moves on mousedown, before the click). */
+let pointerHeld = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => (pointerHeld = true), true);
+  window.addEventListener('pointerup', () => (pointerHeld = false), true);
+  window.addEventListener('pointercancel', () => (pointerHeld = false), true);
+}
+
 /** Calls [onLeave] when the focus leaves the wrapped element (not when it moves inside it). */
 export function useFocusWithin(onLeave?: () => void) {
   const [focused, setFocused] = useState(false);
@@ -34,9 +42,17 @@ export function useFocusWithin(onLeave?: () => void) {
     handlers: {
       onFocus: () => setFocused(true),
       onBlur: (e: FocusEvent<HTMLElement>) => {
-        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-        setFocused(false);
-        onLeave?.();
+        const host = e.currentTarget;
+        if (host.contains(e.relatedTarget as Node | null)) return;
+        const leave = () => {
+          if (host.contains(document.activeElement)) return;
+          setFocused(false);
+          onLeave?.();
+        };
+        // A press elsewhere took the focus: collapse (the operator keys, error texts) only once that press is over.
+        // Otherwise the layout shifts between mousedown and click and the click lands on whatever moved under it.
+        if (pointerHeld) window.addEventListener('pointerup', () => window.setTimeout(leave, 0), { once: true, capture: true });
+        else leave();
       },
     },
   };

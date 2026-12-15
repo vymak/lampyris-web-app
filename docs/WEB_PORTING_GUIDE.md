@@ -82,9 +82,11 @@ All icons the Android app uses are available (the type `IconName` lists them). D
   (or `Card`s as the Android screen does). On wide screens a dashboard may use 2 columns, but keep the Android order.
 - Accessibility: every `IconButton` has a `label`; amounts never colour-only (sign or icon too).
 
+## AI
+The AI features are on the web without any purchase: a key and a model unlock them (`src/domain/ai.ts`, `src/app/ai.ts`
+`useAiReady()`, implementation in `src/data/ai`). Every feature keeps its own consent as on Android.
+
 ## Not on the web (leave out, no dead buttons)
-- AI features (receipt scan, "Zadat větou", rule suggestions, the AI chat, AI settings): they need the Google Play
-  purchase, and the GitHub build of the Android app does not offer them either.
 - Android-only: home screen widget, Quick Settings tile, launcher shortcuts, sharing into the app, payments from
   notifications, notifications and their settings, the watch, app lock (biometrics), local network permission.
 - The editor's camera: on the web, attachments come from a file picker (`<input type="file">`, images and PDF).

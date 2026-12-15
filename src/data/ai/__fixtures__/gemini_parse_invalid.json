@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"type\":\"withdrawal\",\"amount\":\"1,250\",\"currency\":\"EUR\",\"date_phrase\":\"1. 3. 2019\",\"date\":\"2019-03-01\",\"description\":\"Nákup elekt"
+          },
+          {
+            "text": "roniky\",\"account\":\"Revolut\",\"to_account\":\"—\",\"counterparty\":\"Datart\",\"category\":\"Elektronika\",\"budget\":\"Zábava\",\"confidence\":0.3}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1480,
+    "candidatesTokenCount": 120,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1600
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

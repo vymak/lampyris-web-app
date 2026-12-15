@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"type\":\"transfer\",\"amount\":\"5000\",\"currency\":\"CZK\",\"date_phrase\":\"minulý pátek\",\"date\":\"2026-12-04\",\"description\":\"Převod na spořicí ú"
+          },
+          {
+            "text": "čet\",\"account\":\"ČSOB osobní\",\"to_account\":\"Spořicí účet\",\"counterparty\":\"Spořicí účet\",\"category\":\"—\",\"budget\":\"Jídlo\",\"confidence\":0.9}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1480,
+    "candidatesTokenCount": 120,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1600
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

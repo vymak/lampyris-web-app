@@ -71,6 +71,7 @@ export default function AboutScreen() {
           />
           <SettingsItem title={t('about_privacy_server_title')} icon="Dns" supporting={t('web_about_privacy_server_text')} />
           <SettingsItem title={t('about_privacy_token_title')} icon="EnhancedEncryption" supporting={t('web_about_privacy_token_text')} />
+          <SettingsItem title={t('about_privacy_ai_title')} icon="AutoAwesome" supporting={t('web_about_privacy_ai_text')} />
           <SettingsItem title={t('web_about_privacy_settings_title')} icon="Tune" supporting={t('web_about_privacy_settings_text')} />
         </SettingsSection>
 

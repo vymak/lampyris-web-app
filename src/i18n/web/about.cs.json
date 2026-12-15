@@ -1,5 +1,5 @@
 {
-  "web_about_privacy_server_text": "Webová aplikace komunikuje jen s vaším serverem Firefly III. Její požadavky jdou přes vlastní server této webové aplikace, který je předává vašemu Firefly III a token neukládá ani nezapisuje do logů. Nic dalšího se nekontaktuje: žádná analytika, reklamy ani sledování; písma a ikony jsou součástí aplikace.",
+  "web_about_privacy_server_text": "Webová aplikace komunikuje jen s vaším serverem Firefly III. Její požadavky jdou přes vlastní server této webové aplikace, který je předává vašemu Firefly III a token neukládá ani nezapisuje do logů. Výjimkou je volitelná AI (níže). Žádná analytika, reklamy ani sledování; písma a ikony jsou součástí aplikace.",
   "web_about_privacy_token_text": "Přístupový token i případné vlastní hlavičky pro bránu před vaším serverem jsou v tomto prohlížeči uložené šifrovaně klíčem WebCrypto, který prohlížeč drží jako neexportovatelný. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do zavření záložky. Hlavičky se posílají jen na váš server.",
   "web_about_privacy_settings_title": "Nastavení v prohlížeči",
   "web_about_privacy_settings_text": "Motiv, jazyk, Skrýt částky a výchozí účet jsou uložené jen v tomto prohlížeči. Odhlášení zapomene adresu serveru, token i vlastní hlavičky.",
@@ -14,5 +14,6 @@
   "web_about_lib_vite_name": "Vite",
   "web_about_lib_vite_text": "Sestavení",
   "web_about_license_mit": "Licence MIT",
-  "web_about_license_ofl": "SIL Open Font License 1.1"
+  "web_about_license_ofl": "SIL Open Font License 1.1",
+  "web_about_privacy_ai_text": "Jen když si nastavíte vlastní klíč Google AI Studio: prohlížeč pak posílá přímo do Google Gemini API (bez serveru této aplikace) fotku nebo PDF účtenky, zadanou větu s názvy vašich účtů, kategorií a rozpočtů, údaje pro návrhy pravidel a otázky z chatu s daty, která si chat přečte. Každá funkce se před prvním odesláním zeptá na souhlas. Klíč je v prohlížeči uložený šifrovaně a po uložení se už nezobrazí. Chat data jen čte, nikdy je nemění."
 }

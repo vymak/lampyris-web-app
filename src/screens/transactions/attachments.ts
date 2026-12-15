@@ -2,7 +2,7 @@
  * Pure helpers of the attachments card (Android: AttachmentFormat.kt), plus the web's rule which files may be shown
  * in a browser tab.
  */
-import type { Attachment, TransactionGroup } from '@/domain/models';
+import type { Attachment, TransactionGroup, TransactionType } from '@/domain/models';
 import type { IconName } from '@/ui/Icon';
 import { Big } from '@/lib/decimal';
 import { NBSP, formatNumber } from '@/format/money';
@@ -163,4 +163,17 @@ export function splitNumberOf(group: TransactionGroup, journalId: string | null 
 export function showAttachmentsCard(list: Attachment[] | null, busyOrFailed: boolean, anySplitHasAttachments: boolean): boolean {
   if (busyOrFailed) return true;
   return list ? list.length > 0 || anySplitHasAttachments : anySplitHasAttachments;
+}
+
+/**
+ * Whether "Vytěžit" is offered for [attachment] of a transaction of [type]: the AI is set up ([aiReady]), the attachment
+ * is an image or a PDF, and the editor can change the transaction (withdrawal, deposit or transfer), since the scan
+ * fills the edit form.
+ */
+export function canExtractAttachment(attachment: Attachment, type: TransactionType, aiReady: boolean): boolean {
+  if (!aiReady || (type !== 'WITHDRAWAL' && type !== 'DEPOSIT' && type !== 'TRANSFER')) return false;
+  const kind = attachmentKind(attachment.mime, attachment.filename);
+  if (kind === 'PDF') return true;
+  // SVG is an image the AI does not read (it is not converted to a JPEG).
+  return kind === 'IMAGE' && baseMime(attachment.mime) !== 'image/svg+xml' && extensionOf(attachment.filename) !== 'svg';
 }

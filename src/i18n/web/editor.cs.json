@@ -1,0 +1,6 @@
+{
+  "web_editor_receipt_file": "Vybrat soubor",
+  "web_editor_text_consent_voice": "Diktování zpracovává služba rozpoznávání řeči vašeho prohlížeče (například v Chromu služba Google), která zvuk může odeslat na své servery.",
+  "web_editor_voice_denied": "Prohlížeč nepovolil přístup k mikrofonu.",
+  "web_editor_voice_stop": "Zastavit diktování"
+}

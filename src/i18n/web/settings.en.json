@@ -1,4 +1,13 @@
 {
   "web_settings_language_browser": "Browser language (%1$s)",
-  "web_settings_demo_text": "You're viewing sample data kept only in this browser tab. Changes are lost when you reload or close it."
+  "web_settings_demo_text": "You're viewing sample data kept only in this browser tab. Changes are lost when you reload or close it.",
+  "web_settings_ai_key_saved_supporting": "It's stored encrypted in this browser. You can't view it, only change or remove it. Signing out of Firefly III keeps it.",
+  "web_settings_ai_error_storage": "Couldn't save or load the AI settings in this browser. Try again, or remove the key and enter it again. Private windows and blocked site data can prevent saving.",
+  "web_settings_ai_error_title_key": "Problem with the Google AI Studio key",
+  "web_settings_ai_error_title_quota": "Google AI limit reached",
+  "web_settings_ai_error_title_model": "Model not available",
+  "web_settings_ai_error_title_blocked": "Google didn't process the request",
+  "web_settings_ai_error_title_unreadable": "Unreadable answer",
+  "web_settings_ai_error_title_server": "Google AI service error",
+  "web_settings_ai_error_title_storage": "AI settings not saved"
 }

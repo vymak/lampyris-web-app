@@ -1,7 +1,8 @@
 /*
  * The "Přílohy" card of the transaction detail (Android: AttachmentsCard.kt and the attachment part of
  * TransactionDetailViewModel.kt): the attachments of all splits (open in a browser tab or download, delete after a
- * confirmation), a running or failed upload and "Přidat přílohu" (a file picker: images and PDF).
+ * confirmation), a running or failed upload and "Přidat přílohu" (a file picker: images and PDF). With the AI set up an
+ * image or PDF also offers "Vytěžit", which opens the edit of the transaction filled from it (TransactionDetailScreen).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Attachment, TransactionGroup } from '@/domain/models';
@@ -278,6 +279,7 @@ function AttachmentRow({
   onOpen,
   onDownload,
   onDelete,
+  onExtract,
 }: {
   attachment: Attachment;
   group: TransactionGroup;
@@ -287,6 +289,8 @@ function AttachmentRow({
   onOpen: () => void;
   onDownload: () => void;
   onDelete: () => void;
+  /** "Vytěžit" (null when not offered). */
+  onExtract: (() => void) | null;
 }) {
   const name = attachmentDisplayName(attachment, t('tx_attachment_unnamed'));
   const kind = attachmentKind(attachment.mime, attachment.filename);
@@ -320,6 +324,7 @@ function AttachmentRow({
       <OverflowMenu
         label={t('tx_attachment_options', name)}
         items={[
+          onExtract ? { label: t('editor_attachment_extract'), icon: 'AutoAwesome', onClick: onExtract, disabled: !enabled || deleting } : null,
           { label: t('web_transactions_attachment_download'), icon: 'FileDownload', onClick: onDownload, disabled: !enabled || deleting || opening },
           { label: t('common_delete'), icon: 'DeleteOutline', onClick: onDelete, danger: true, disabled: !enabled || deleting },
         ]}
@@ -346,9 +351,20 @@ function AttachmentSkeletonRows({ rows }: { rows: number }) {
 
 /**
  * The card below the split cards. Without any attachment only the add button is shown. [enabled] is false while the
- * transaction itself is being deleted.
+ * transaction itself is being deleted. [extractFor] gives "Vytěžit" per attachment.
  */
-export function AttachmentsSection({ group, controller: c, enabled }: { group: TransactionGroup; controller: AttachmentsController; enabled: boolean }) {
+export function AttachmentsSection({
+  group,
+  controller: c,
+  enabled,
+  extractFor,
+}: {
+  group: TransactionGroup;
+  controller: AttachmentsController;
+  enabled: boolean;
+  /** "Vytěžit" of [attachment], or null where it is not offered (no AI, not an image or PDF, ...). */
+  extractFor?: (attachment: Attachment) => (() => void) | null;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const flaggedSplits = group.splits.filter((s) => s.hasAttachments).length;
@@ -413,6 +429,7 @@ export function AttachmentsSection({ group, controller: c, enabled }: { group: T
                     onOpen={() => c.open(a)}
                     onDownload={() => c.download(a)}
                     onDelete={() => setConfirmDeleteId(a.id)}
+                    onExtract={extractFor?.(a) ?? null}
                   />
                 ))}
               </>

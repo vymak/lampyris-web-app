@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"type\":\"deposit\",\"amount\":45000,\"currency\":null,\"date_phrase\":\"před týdnem\",\"date\":\"2026-12-03\",\"description\":\"Výplata\","
+          },
+          {
+            "text": "\"account\":\"ČSOB osobní\",\"to_account\":\"—\",\"counterparty\":\"Zaměstnavatel\",\"category\":\"—\",\"budget\":\"Jídlo\",\"confidence\":0.8}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1480,
+    "candidatesTokenCount": 120,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1600
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

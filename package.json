@@ -9,6 +9,10 @@
     "build": "tsc -p . && vite build",
     "typecheck": "tsc -p .",
     "test": "vitest run",
+    "e2e": "vite build && playwright test",
+    "e2e:live": "vite build && FIREFLY_LIVE_TESTS=1 playwright test",
+    "e2e:docker": "tools/e2e-docker.sh",
+    "test:live": "FIREFLY_LIVE_TESTS=1 vitest run src/test/live",
     "strings": "node tools/import-strings.mjs",
     "start": "node server/server.mjs"
   },
@@ -21,6 +25,7 @@
   "devDependencies": {
     "@fontsource/roboto": "^5.3.1",
     "@material-design-icons/svg": "^0.14.15",
+    "@playwright/test": "^1.66.0",
     "@types/big.js": "^7.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

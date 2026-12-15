@@ -1,10 +1,11 @@
 /*
  * App settings (Android: ui/settings/SettingsScreen.kt + SettingsViewModel.kt): appearance (language, theme),
- * privacy (Hide amounts), the default account of new withdrawals, the connection (server, Firefly III version,
- * custom headers, the token page, sign out / leave the demo) and the app version.
+ * privacy (Hide amounts), the default account of new withdrawals, artificial intelligence (AiSettingsSection: the
+ * Google AI Studio key, the model and the consents), the connection (server, Firefly III version, custom headers, the
+ * token page, sign out / leave the demo) and the app version.
  *
  * Not on the web (see docs/WEB_PORTING_GUIDE.md): dynamic colour, the app lock, notifications, payments from
- * notifications, the watch and the AI section.
+ * notifications, the watch, and the Google Play purchase of the AI features (the web needs only the key).
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -24,6 +25,7 @@ import { MoneyText } from '@/ui/components/Money';
 import { errorMessage, errorTitle } from '@/ui/components/errors';
 import { accountIconOf } from '@/ui/components/labels';
 import { Icon } from '@/ui/Icon';
+import { AiSettingsSection } from './AiSettingsSection';
 import { CustomHeadersSheet } from './CustomHeadersSheet';
 import { RadioRow, SettingsItem, SettingsSection, SettingsSwitchItem } from './SettingsComponents';
 
@@ -111,6 +113,8 @@ export default function SettingsScreen() {
             }}
           />
         </SettingsSection>
+
+        <AiSettingsSection />
 
         <SettingsSection title={t('settings_section_connection')}>
           {server ? (

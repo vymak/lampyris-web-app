@@ -1,0 +1,35 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Reading the receipt: Albert, total at the bottom.",
+            "thought": true
+          },
+          {
+            "text": "{\"is_receipt\":true,\"merchant\":\"Albert\",\"date\":\"2026-12-08\",\"total\":1275.50,\"currency\":\"CZK\","
+          },
+          {
+            "text": "\"items\":[{\"name\":\"Rohlík tukový\",\"quantity\":2,\"amount\":7.80},{\"name\":\"Mléko polotučné 1,5 %\",\"quantity\":1,\"amount\":24.90},{\"name\":\"Banány\",\"quantity\":0.456,\"amount\":13.63},{\"name\":\"Víno Rulandské šedé\",\"quantity\":1,\"amount\":1234.50},{\"name\":\"Sleva Albert karta\",\"quantity\":null,\"amount\":-5.00},{\"name\":\"Zaokrouhlení\",\"quantity\":null,\"amount\":-0.33}],\"description\":\"Nákup potravin – Albert\",\"category\":\"Potraviny\",\"confidence\":0.93}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1650,
+    "candidatesTokenCount": 310,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1960
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

@@ -2,7 +2,9 @@
  * Full-screen editor of a transaction (Android: ui/editor/TransactionEditorScreen.kt): a new one
  * (/transactions/new?type=&account=&template=), a copy (?duplicate=id) or an existing one (/transactions/:id/edit).
  * The X closes (unsaved changes are confirmed, also for the browser's back and closing the tab), "Uložit" saves and
- * opens the saved transaction. The AI actions ("Z účtenky", "Zadat větou") and the camera are Android only.
+ * opens the saved transaction. With a Google AI Studio key the AI row ("Z účtenky", "Zadat větou", EditorAi.tsx) sits
+ * under the amount; ?start=RECEIPT|SENTENCE opens it right away, and "Vytěžit" in the transaction detail opens the
+ * edit with the attachment to read in the navigation state (extractRequest.ts).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -23,13 +25,20 @@ import { errorMessage } from '@/ui/components/errors';
 import { transactionTypeIcon, transactionTypeLabel } from '@/ui/components/labels';
 import { TemplateListRow } from '@/screens/templates/TemplateItems';
 import { dataSourceKey, useTemplates } from '@/screens/templates/templateStore';
+import { useAi, useAiSettings } from '@/app/ai';
+import { isAiReady } from '@/domain/ai';
 import { AttachmentsSection, UploadFailureDialog, UploadProgressBar } from './EditorAttachments';
+import { AiConsentDialog } from './AiConsentDialogs';
+import { AiBlock, parseAutoStart, type EditorAutoStart } from './EditorAi';
+import { extractRequestOf } from './extractRequest';
 import {
   AccountPickerField, AccountPickerSheet, BudgetField, CalculatorAmountField, CounterpartyField, DateTimeFields, EditorSection,
   ForeignAmountSection, HeroAmountField, SECTION_BG, SubscriptionChip, SuggestField, TagsField, TotalHero, useFocusWithin,
 } from './EditorFields';
 import { EDITABLE_TYPES, fieldKey, foreignRequired, formTotal, isFullyEditable, isSplitForm, type EditorField, type SplitForm } from './editorLogic';
-import { assetCurrencyOf, useTransactionEditor, type EditorParams, type EditorState, type TransactionEditor } from './useTransactionEditor';
+import {
+  assetCurrencyOf, isAiBusy, useTransactionEditor, type EditorParams, type EditorState, type TransactionEditor,
+} from './useTransactionEditor';
 import './editor.css';
 
 export default function TransactionEditorScreen() {
@@ -42,8 +51,9 @@ export default function TransactionEditorScreen() {
     duplicateOf: search.get('duplicate'),
     templateId: search.get('template'),
   };
+  const autoStart = parseAutoStart(search.get('start'));
   // Other parameters are another editor (like another ViewModel key on Android).
-  return <TransactionEditorContent key={JSON.stringify(params)} params={params} />;
+  return <TransactionEditorContent key={JSON.stringify(params)} params={params} autoStart={autoStart} />;
 }
 
 function editorTitle(state: EditorState): string {
@@ -66,9 +76,10 @@ function editorTitle(state: EditorState): string {
   }
 }
 
-function TransactionEditorContent({ params }: { params: EditorParams }) {
+function TransactionEditorContent({ params, autoStart }: { params: EditorParams; autoStart: EditorAutoStart | null }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const aiSettings = useAiSettings();
   const snackbar = useSnackbar();
   /** Set right before the editor navigates away on purpose (saved, discard confirmed): no confirmation then. */
   const leaving = useRef(false);
@@ -102,6 +113,19 @@ function TransactionEditorContent({ params }: { params: EditorParams }) {
     templateRequested.current = true;
     void editor.requestTemplate(params.templateId);
   }, [editor, params.templateId]);
+
+  // "Vytěžit" from the transaction detail (the receipt consent was given there): read once, then dropped from the
+  // history entry so a reload does not send the attachment again.
+  const extractRequest = useRef(extractRequestOf(location.state));
+  useEffect(() => {
+    const request = extractRequest.current;
+    if (!request) return;
+    extractRequest.current = null;
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    if (isAiReady(aiSettings) && aiSettings.consentGiven) editor.onScanStoredAttachment(request);
+    // Once per editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Focus the amount of a new transaction or of an added split.
   useEffect(() => {
@@ -170,7 +194,7 @@ function TransactionEditorContent({ params }: { params: EditorParams }) {
       ) : state.load === 'error' ? (
         <ErrorState error={state.loadError} onRetry={editor.retryLoad} />
       ) : (
-        <EditorForm editor={editor} />
+        <EditorForm editor={editor} autoStart={autoStart} />
       )}
 
       {state.picker ? (
@@ -204,8 +228,16 @@ function TransactionEditorContent({ params }: { params: EditorParams }) {
   );
 }
 
-function EditorForm({ editor }: { editor: TransactionEditor }) {
+function EditorForm({ editor, autoStart }: { editor: TransactionEditor; autoStart: EditorAutoStart | null }) {
   const { state } = editor;
+  const ai = useAi();
+  const aiReady = isAiReady(useAiSettings());
+  /** The attachment "Vytěžit" was clicked for while the receipt consent is open. */
+  const [extractConsentFor, setExtractConsentFor] = useState<number | null>(null);
+  const extract = (id: number) => {
+    if (ai.getSettings().consentGiven) editor.onScanAttachment(id);
+    else setExtractConsentFor(id);
+  };
   const form = state.form;
   const currency = assetCurrencyOf(state);
   const first = form.splits[0];
@@ -249,6 +281,8 @@ function EditorForm({ editor }: { editor: TransactionEditor }) {
         />
       )}
 
+      <AiBlock editor={editor} autoStart={autoStart} />
+
       <TemplateRow editor={editor} />
 
       <EditorSection>
@@ -291,7 +325,30 @@ function EditorForm({ editor }: { editor: TransactionEditor }) {
         </Button>
       ) : null}
 
-      <AttachmentsSection pending={state.pendingAttachments} existingCount={state.existingAttachments} enabled={!state.saving} onRemove={editor.onRemoveAttachment} onFiles={editor.onFilesPicked} />
+      <AttachmentsSection
+        pending={state.pendingAttachments}
+        existingCount={state.existingAttachments}
+        enabled={!state.saving}
+        onRemove={editor.onRemoveAttachment}
+        onFiles={editor.onFilesPicked}
+        attachReceipt={state.attachReceipt}
+        onAttachReceiptChange={editor.onAttachReceiptChange}
+        onExtract={aiReady && isFullyEditable(form) ? extract : null}
+        scanningId={state.scanningAttachmentId}
+        scanBusy={isAiBusy(state)}
+      />
+
+      {extractConsentFor !== null ? (
+        // The receipt consent covers attachments read with "Vytěžit" too (the notice names photos and PDFs).
+        <AiConsentDialog
+          onAgree={() => {
+            const id = extractConsentFor;
+            setExtractConsentFor(null);
+            void ai.setConsent(true).catch(() => undefined).then(() => editor.onScanAttachment(id));
+          }}
+          onDismiss={() => setExtractConsentFor(null)}
+        />
+      ) : null}
     </div>
   );
 }

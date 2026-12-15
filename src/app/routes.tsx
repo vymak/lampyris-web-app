@@ -42,6 +42,8 @@ const CashFlow = screen(() => import('@/screens/cashflow/CashFlowScreen'));
 const SpendingCalendar = screen(() => import('@/screens/spending/SpendingCalendarScreen'));
 const Templates = screen(() => import('@/screens/templates/TemplatesScreen'));
 const Export = screen(() => import('@/screens/export/ExportScreen'));
+const Chat = screen(() => import('@/screens/chat/ChatScreen'));
+const RuleSuggestions = screen(() => import('@/screens/rules/RuleSuggestionsScreen'));
 const Settings = screen(() => import('@/screens/settings/SettingsScreen'));
 const About = screen(() => import('@/screens/settings/AboutScreen'));
 
@@ -84,6 +86,8 @@ export const appRoutes: RouteObject[] = [
       { path: '/rules', element: el(Rules) },
       { path: '/rules/new', element: el(RuleEditor) },
       { path: '/rules/test', element: el(RuleTest) },
+      { path: '/rules/suggestions', element: el(RuleSuggestions) },
+      { path: '/chat', element: el(Chat) },
       { path: '/rules/:ruleId/edit', element: el(RuleEditor) },
       { path: '/recurrences', element: el(Recurrences) },
       { path: '/recurrences/new', element: el(RecurrenceEditor) },

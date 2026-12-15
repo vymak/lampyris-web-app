@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"suggestions\":[{\"example_transaction_ids\":[1,2],\"trigger_type\":\"notes_contains\",\"trigger_value\":\"ALBERT\",\"action_type\":\"set_category\",\"action_value\":\"Jídlo\",\"title\":\"Neznámý spouštěč\",\"confidence\":0.9},{\"example_transaction_ids\":[1,2],\"trigger_type\":\"description_contains\",\"trigger_value\":\"ALBERT\",\"action_type\":\"delete_transaction\",\"action_value\":\"Jídlo\",\"title\":\"Neznámá akce\",\"confidence\":0.9},{\"example_transaction_ids\":[3,4],\"trigger_type\":\"description_contains\",\"trigger_value\":\"SHELL\",\"action_type\":\"set_category\",\"action_value\":\"Elektronika\",\"title\":\"Neznámá kategorie\",\"confidence\":0.9},{\"example_transaction_ids\":[3,4],\"trigger_type\":\"description_contains\",\"trigger_value\":\"\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Prázdná hodnota\",\"confidence\":0.9},{\"example_transaction_ids\":[3,4],\"trigger_type\":\"description_contains\",\"trigger_value\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Příliš dlouhá hodnota\",\"confidence\":0.9},{\"example_transaction_ids\":[99],\"trigger_type\":\"description_contains\",\"trigger_value\":\"LIDL\",\"action_type\":\"set_category\",\"action_value\":\"Jídlo\",\"title\":\"Lidl → Jídlo\",\"confidence\":0.9},{\"example_transaction_ids\":[1,2],\"trigger_type\":\"description_contains\",\"trigger_value\":\"PLATBA KARTOU\",\"action_type\":\"set_category\",\"action_value\":\"Jídlo\",\"title\":\"Obecná slova\",\"confidence\":0.9},{\"example_transaction_id"
+          },
+          {
+            "text": "s\":[1,2],\"trigger_type\":\"description_contains\",\"trigger_value\":\"[číslo]\",\"action_type\":\"set_category\",\"action_value\":\"Jídlo\",\"title\":\"Zástupný text\",\"confidence\":0.9},{\"example_transaction_ids\":[3],\"trigger_type\":\"description_is\",\"trigger_value\":\"SHELL 2134 PRAHA\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Shell Praha\",\"confidence\":0.6},{\"example_transaction_ids\":[3],\"trigger_type\":\"description_contains\",\"trigger_value\":\"shell 2134 praha\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Shell Praha → Auto\",\"confidence\":0.8},{\"example_transaction_ids\":[3,4],\"trigger_type\":\"amount_more\",\"trigger_value\":\"1000\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Velké částky\",\"confidence\":0.9},{\"example_transaction_ids\":[5,7],\"trigger_type\":\"destination_account_is\",\"trigger_value\":\"ACME s.r.o.\",\"action_type\":\"set_category\",\"action_value\":\"Mzda\",\"title\":\"Špatný směr\",\"confidence\":0.9},{\"example_transaction_ids\":[5,7],\"trigger_type\":\"source_account_is\",\"trigger_value\":\"ACME s.r.o.\",\"action_type\":\"set_budget\",\"action_value\":\"Jídlo\",\"title\":\"Rozpočet u příjmu\",\"confidence\":0.9},{\"example_transaction_ids\":[1,2,99],\"trigger_type\":\"description_contains\",\"trigger_value\":\"ALBERT\",\"action_type\":\"set_category\",\"action_value\":\"Jídlo\",\"title\":\"Albert → Jídlo\",\"confidence\":0.9},{\"example_transaction_ids\":[3,4],\"trigger_type\":\"description_contains\",\"trigger_value\":\"2134\",\"action_type\":\"set_category\",\"action_value\":\"Auto\",\"title\":\"Jen číslice\",\"confidence\":0.9},{\"example_transaction_ids\":[6],\"trigger_type\":\"description_contains\",\"trigger_value\":\"nájem\",\"action_type\":\"set_category\",\"action_value\":\"Bydlení\",\"title\":\"\",\"confidence\":0.75}]}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1480,
+    "candidatesTokenCount": 120,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1600
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

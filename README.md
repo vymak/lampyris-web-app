@@ -47,7 +47,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 - The token (and optional custom headers for a gateway such as Cloudflare Access) is stored in your browser,
   encrypted with an AES key that the browser keeps non-extractable. Without "Remember on this device" it is kept only
   until the tab closes. Signing out removes it and the key.
-- Nothing else is contacted: fonts and icons are part of the app.
+- Nothing else is contacted (fonts and icons are part of the app), except the Google Gemini API once you set up the
+  optional AI.
 - Put the app behind HTTPS (a reverse proxy) when you use it outside your home network.
 
 ### Connecting to your server
@@ -57,10 +58,19 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 3. In Lampyris, enter the server address (unless `FIREFLY_URL` is set) and paste the token. The app checks the
    connection before it saves anything.
 
+## Artificial intelligence (optional)
+
+With your own [Google AI Studio](https://aistudio.google.com/app/apikey) key (**Settings → Artificial intelligence**)
+the web version reads receipts and invoices (a photo or PDF), turns a typed or dictated sentence into a transaction,
+suggests rules for uncategorised transactions and answers questions about your data in a chat. Unlike the Android
+app, no purchase is needed. Each feature asks for its own consent before anything is sent; the browser then talks to
+the Google Gemini API directly (the key never passes through the Lampyris container) and the chat can only read your
+data, never change it. The key is stored encrypted in the browser like the Firefly III token.
+
 ## Not in the web version
 
-The AI features (they need the Google Play purchase of the Android app) and everything that only exists on a phone:
-widget, notifications, payments from notifications, sharing into the app, the watch app and the biometric lock.
+Everything that only exists on a phone: widget, notifications, payments from notifications, sharing into the app,
+the watch app and the biometric lock.
 
 ## Development
 

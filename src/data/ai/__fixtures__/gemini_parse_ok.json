@@ -1,0 +1,35 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "The sentence mentions fuel, yesterday and a credit card.",
+            "thought": true
+          },
+          {
+            "text": "{\"type\":\"withdrawal\",\"amount\":\"1 250\",\"currency\":null,\"date_phrase\":\"včera\",\"date\":\"2026-12-09\",\"description\":\"Tankování – Shell\",\"a"
+          },
+          {
+            "text": "ccount\":\"ČSOB kreditní karta\",\"to_account\":\"—\",\"counterparty\":\"Shell\",\"category\":\"Auto\",\"budget\":\"Auto a doprava\",\"confidence\":0.86}",
+            "thoughtSignature": "c3ludGhldGlj"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1480,
+    "candidatesTokenCount": 120,
+    "thoughtsTokenCount": 0,
+    "totalTokenCount": 1600
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "synthetic-response-id",
+  "modelStatus": {
+    "modelStage": "STABLE"
+  }
+}

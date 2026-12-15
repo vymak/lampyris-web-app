@@ -6,7 +6,7 @@
 /* ---------------------------------------------------------------- App shell */
 .lp-shell { display: flex; min-height: 100dvh; }
 .lp-shell-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom)); }
-@media (min-width: 840px) {
+@media (min-width: 600px) {
   .lp-shell-main { padding-bottom: 0; margin-left: var(--rail-width); }
 }
 
@@ -38,17 +38,17 @@
 .lp-rail-logo { width: 44px; height: 44px; border-radius: 12px; margin-bottom: 8px; }
 .lp-rail-fab { margin-bottom: 16px; }
 .lp-rail-item { flex: 0 0 auto; padding: 4px 0; width: 100%; }
-@media (min-width: 840px) {
+@media (min-width: 600px) {
   .lp-navbar { display: none; }
   .lp-rail { display: flex; }
 }
 
-/* Details and editors: no bar, no rail (Android shows navigation only on the top-level screens). */
-.lp-shell.no-nav .lp-shell-main { padding-bottom: env(safe-area-inset-bottom); margin-left: 0; }
-.lp-navbar[hidden], .lp-rail[hidden] { display: none !important; }
-body.lp-no-nav .lp-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
-body.lp-no-nav .lp-snackbar-host { bottom: calc(16px + env(safe-area-inset-bottom)); padding-left: 16px; }
-@media (min-width: 840px) { body.lp-no-nav .lp-fab { right: max(24px, calc((100vw - var(--content-max)) / 2 - 80px)); } }
+/* Details and editors: no bottom bar on a phone (as on Android); from tablet width the rail stays everywhere. */
+@media (max-width: 599px) { .lp-shell.no-nav .lp-shell-main { padding-bottom: env(safe-area-inset-bottom); } }
+.lp-navbar[hidden] { display: none !important; }
+@media (max-width: 599px) { body.lp-no-nav .lp-fab { bottom: calc(16px + env(safe-area-inset-bottom)); } }
+@media (max-width: 599px) { body.lp-no-nav .lp-snackbar-host { bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
 
 /* ---------------------------------------------------------------- Screen + top app bar */
 .lp-screen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -68,7 +68,7 @@ body.lp-no-nav .lp-snackbar-host { bottom: calc(16px + env(safe-area-inset-botto
 .lp-content { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: 0 16px 112px; }
 .lp-content.wide { max-width: var(--content-wide); }
 .lp-content.flush { padding-left: 0; padding-right: 0; }
-@media (min-width: 840px) { .lp-content { padding-bottom: 48px; } }
+@media (min-width: 600px) { .lp-content { padding-bottom: 48px; } }
 
 /* ---------------------------------------------------------------- Buttons */
 .lp-btn {
@@ -117,7 +117,7 @@ body.lp-no-nav .lp-snackbar-host { bottom: calc(16px + env(safe-area-inset-botto
 .lp-fab.amber { background: var(--secondary); color: var(--on-secondary); }
 .lp-fab:hover { filter: brightness(1.05); }
 .lp-fab.small-only { padding: 0; width: 56px; justify-content: center; }
-@media (min-width: 840px) {
+@media (min-width: 600px) {
   .lp-fab { bottom: 24px; right: max(24px, calc((100vw - var(--rail-width) - var(--content-max)) / 2 - 80px)); }
 }
 
@@ -313,7 +313,7 @@ html[data-theme='light'] .lp-field input[type='time']::-webkit-calendar-picker-i
 }
 
 .lp-snackbar-host { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-height) + 16px + env(safe-area-inset-bottom)); z-index: 120; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
-@media (min-width: 840px) { .lp-snackbar-host { bottom: 24px; padding-left: calc(var(--rail-width) + 16px); } }
+@media (min-width: 600px) { .lp-snackbar-host { bottom: 24px; padding-left: calc(var(--rail-width) + 16px); } }
 .lp-snackbar {
   pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 48px; max-width: 600px; width: 100%;
   padding: 6px 8px 6px 16px; border-radius: var(--shape-xs); background: var(--inverse-surface); color: var(--inverse-on-surface);

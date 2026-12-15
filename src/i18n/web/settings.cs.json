@@ -1,4 +1,13 @@
 {
   "web_settings_language_browser": "Podle prohlížeče (%1$s)",
-  "web_settings_demo_text": "Prohlížíte ukázková data uložená jen v této záložce prohlížeče. Změny se po jejím obnovení nebo zavření ztratí."
+  "web_settings_demo_text": "Prohlížíte ukázková data uložená jen v této záložce prohlížeče. Změny se po jejím obnovení nebo zavření ztratí.",
+  "web_settings_ai_key_saved_supporting": "Je v tomto prohlížeči uložený šifrovaně. Zobrazit ho nelze, jen změnit nebo odebrat. Odhlášení z Firefly III ho ponechá.",
+  "web_settings_ai_error_storage": "Nastavení AI se v tomto prohlížeči nepodařilo uložit ani načíst. Zkuste to znovu, případně klíč odeberte a zadejte znovu. Ukládání může bránit anonymní okno nebo zablokovaná data webu.",
+  "web_settings_ai_error_title_key": "Problém s klíčem Google AI Studio",
+  "web_settings_ai_error_title_quota": "Vyčerpaný limit Google AI",
+  "web_settings_ai_error_title_model": "Model není dostupný",
+  "web_settings_ai_error_title_blocked": "Google požadavek nezpracoval",
+  "web_settings_ai_error_title_unreadable": "Odpověď nejde přečíst",
+  "web_settings_ai_error_title_server": "Chyba služby Google AI",
+  "web_settings_ai_error_title_storage": "Nastavení AI se neuložilo"
 }

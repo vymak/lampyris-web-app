@@ -47,7 +47,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 - Token (a případné vlastní hlavičky pro bránu typu Cloudflare Access) zůstává ve vašem prohlížeči, šifrovaný
   klíčem AES, který prohlížeč drží jako neexportovatelný. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do
   zavření karty. Odhlášení ho smaže i s klíčem.
-- Nic dalšího se nekontaktuje: písmo i ikony jsou součástí aplikace.
+- Nic dalšího se nekontaktuje (písmo i ikony jsou součástí aplikace), kromě Google Gemini API, pokud nastavíte
+  volitelnou AI.
 - Mimo domácí síť dejte aplikaci za HTTPS (reverzní proxy).
 
 ### Připojení k serveru
@@ -57,10 +58,19 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 3. V Lampyris zadejte adresu serveru (pokud není nastavené `FIREFLY_URL`) a vložte token. Aplikace spojení
    ověří dřív, než cokoli uloží.
 
+## Umělá inteligence (volitelně)
+
+S vlastním klíčem z [Google AI Studio](https://aistudio.google.com/app/apikey) (**Nastavení → Umělá inteligence**)
+webová verze přečte účtenku nebo fakturu (fotku i PDF), zapíše transakci z napsané nebo nadiktované věty, navrhne
+pravidla pro transakce bez kategorie a odpoví na otázky o vašich datech v chatu. Na rozdíl od aplikace pro Android
+není potřeba žádný nákup. Každá funkce si před prvním odesláním řekne o vlastní souhlas; prohlížeč pak komunikuje
+přímo s Google Gemini API (klíč kontejnerem Lampyris neprochází) a chat data jen čte, nikdy je nemění. Klíč je
+v prohlížeči uložený šifrovaně stejně jako token Firefly III.
+
 ## Co webová verze nemá
 
-Funkce AI (vyžadují nákup v aplikaci pro Android z Google Play) a vše, co existuje jen v telefonu: widget, oznámení,
-platby z oznámení, sdílení do aplikace, aplikaci pro hodinky a biometrický zámek.
+Vše, co existuje jen v telefonu: widget, oznámení, platby z oznámení, sdílení do aplikace, aplikaci pro hodinky
+a biometrický zámek.
 
 ## Vývoj
 

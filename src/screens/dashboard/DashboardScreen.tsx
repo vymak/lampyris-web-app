@@ -6,6 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { useAiReady } from '@/app/ai';
 import { useLoad, type LoadState } from '@/app/data';
 import { paths } from '@/app/paths';
 import { formatMonthYear } from '@/format/date';
@@ -46,6 +47,7 @@ export default function DashboardScreen() {
   const navigate = useNavigate();
   const snackbar = useSnackbar();
   const settings = useSettings();
+  const aiReady = useAiReady();
   const today = useToday();
   const month = monthOfDate(today);
   const start = monthStart(month);
@@ -165,13 +167,16 @@ export default function DashboardScreen() {
       subtitle={formatMonthYear(month, true)}
       wide
       actions={
-        <IconButton
-          icon={hide ? 'VisibilityOff' : 'Visibility'}
-          label={t(hide ? 'common_show_amounts' : 'common_hide_amounts')}
-          tone="on-surface"
-          aria-pressed={hide}
-          onClick={() => updateSettings({ hideAmounts: !hide })}
-        />
+        <>
+          {aiReady ? <IconButton icon="AutoAwesome" label={t('dashboard_open_chat')} tone="on-surface" onClick={() => navigate(paths.chat())} /> : null}
+          <IconButton
+            icon={hide ? 'VisibilityOff' : 'Visibility'}
+            label={t(hide ? 'common_show_amounts' : 'common_hide_amounts')}
+            tone="on-surface"
+            aria-pressed={hide}
+            onClick={() => updateSettings({ hideAmounts: !hide })}
+          />
+        </>
       }
       fab={<Fab amber label={nearTop ? t('common_add') : t('dashboard_add_transaction')} extended={nearTop} to={paths.newTransaction()} />}
     >

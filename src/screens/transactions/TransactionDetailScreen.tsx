@@ -2,19 +2,24 @@
  * One transaction group with all its splits (Android: ui/transactions/TransactionDetailScreen.kt +
  * TransactionDetailViewModel.kt): amount, type, title and date in the header, a card per split (asset, liability,
  * expense and revenue accounts, the category and the budget open their detail), below them the attachments of all
- * splits and the links to other transactions. The top bar edits, duplicates and deletes it.
+ * splits and the links to other transactions. The top bar edits, duplicates and deletes it. With a Google AI Studio key
+ * "Vytěžit" on an image or PDF attachment opens the edit of the transaction filled from it (after the receipt consent).
  */
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { useAi, useAiReady } from '@/app/ai';
 import { useData, useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
 import { isFireflyError } from '@/domain/errors';
+import type { Attachment } from '@/domain/models';
 import { displayTitle, groupType, isSplit } from '@/domain/transactions';
 import { Screen } from '@/ui/components/Screen';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { ConfirmDialog, OverflowMenu } from '@/ui/components/Dialogs';
 import { MAX_TEMPLATES_PER_SOURCE, addTemplate, dataSourceKey, templateOf } from '@/screens/templates/templateStore';
 import { TemplateNameDialog } from '@/screens/templates/TemplateItems';
+import { AiConsentDialog } from '@/screens/editor/AiConsentDialogs';
+import { extractNavigationState } from '@/screens/editor/extractRequest';
 import { EmptyState, ErrorState } from '@/ui/components/States';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { errorMessage } from '@/ui/components/errors';
@@ -22,6 +27,7 @@ import { t } from '@/i18n/i18n';
 import { canDuplicate, titleOf } from './detail';
 import { DetailHeader, DetailSkeleton, SplitCard, type DetailNavigation } from './DetailParts';
 import { AttachmentsSection, useAttachments } from './AttachmentsSection';
+import { canExtractAttachment } from './attachments';
 import { LinksSection, useTransactionLinks } from './LinksSection';
 import { LinkEditorDialog } from './LinkEditorDialog';
 
@@ -48,6 +54,10 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [linkEditorOpen, setLinkEditorOpen] = useState(false);
+  const ai = useAi();
+  const aiReady = useAiReady();
+  /** The attachment "Vytěžit" was clicked for while the receipt consent is open. */
+  const [extractConsentFor, setExtractConsentFor] = useState<Attachment | null>(null);
 
   // The title moves into the top bar once the header has scrolled away.
   const [titleInBar, setTitleInBar] = useState(false);
@@ -92,6 +102,20 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
         setDeleting(false);
         snackbar.show(errorMessage(e));
       });
+  };
+
+  /** Opens the edit of this transaction, which reads [attachment] with the AI and fills the form from it. */
+  const openExtract = (attachment: Attachment) => {
+    if (deleting || attachments.busy) return;
+    navigate(paths.editTransaction(transactionId), {
+      state: extractNavigationState({ id: attachment.id, name: attachment.filename, mime: attachment.mime }),
+    });
+  };
+
+  /** "Vytěžit": the receipt consent first (once), then the editor. */
+  const extract = (attachment: Attachment) => {
+    if (ai.getSettings().consentGiven) openExtract(attachment);
+    else setExtractConsentFor(attachment);
   };
 
   const navigation: DetailNavigation = {
@@ -169,7 +193,12 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
           {group.splits.map((split, index) => (
             <SplitCard key={split.journalId || index} split={split} index={index} count={group.splits.length} navigation={navigation} />
           ))}
-          <AttachmentsSection group={group} controller={attachments} enabled={!deleting} />
+          <AttachmentsSection
+            group={group}
+            controller={attachments}
+            enabled={!deleting}
+            extractFor={(a) => (canExtractAttachment(a, groupType(group), aiReady) ? () => extract(a) : null)}
+          />
           <LinksSection
             group={group}
             controller={links}
@@ -183,6 +212,19 @@ function TransactionDetail({ transactionId }: { transactionId: string }) {
             {t('tx_detail_id', group.id)}
           </p>
         </div>
+      ) : null}
+
+      {extractConsentFor && group ? (
+        // The receipt consent covers attachments read with "Vytěžit" (the notice names photos and PDFs).
+        <AiConsentDialog
+          onAgree={() => {
+            const attachment = extractConsentFor;
+            setExtractConsentFor(null);
+            // Stored before the editor opens: it reads the attachment only with the consent given.
+            void ai.setConsent(true).then(() => openExtract(attachment), () => undefined);
+          }}
+          onDismiss={() => setExtractConsentFor(null)}
+        />
       ) : null}
 
       {confirmDelete && group ? (

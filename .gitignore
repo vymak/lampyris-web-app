@@ -1,6 +1,10 @@
 node_modules/
 dist/
+dist-*/
 *.log
 .env
 .vite/
 coverage/
+test-results/
+test-results-*/
+playwright-report/

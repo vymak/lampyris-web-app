@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setLanguageForTests } from '@/i18n/i18n';
 import type { Attachment } from '@/domain/models';
 import {
-  attachmentDisplayName, attachmentKind, formatFileSize, inlineViewMime, sanitizeFileName, showAttachmentsCard, splitNumberOf,
+  attachmentDisplayName, attachmentKind, canExtractAttachment, formatFileSize, inlineViewMime, sanitizeFileName, showAttachmentsCard, splitNumberOf,
 } from './attachments';
 import { NBSP } from '@/format/money';
 import { group, split } from './testData';
@@ -102,5 +102,24 @@ describe('attachment rows', () => {
     expect(showAttachmentsCard(null, false, false)).toBe(false);
     expect(showAttachmentsCard(null, false, true)).toBe(true);
     expect(showAttachmentsCard([], true, false)).toBe(true);
+  });
+});
+
+describe('canExtractAttachment', () => {
+  const attachment = (mime: string | null, filename: string): Attachment => ({
+    id: '1', filename, title: null, mime, size: 100, journalId: '11', notes: null, createdAt: null,
+  });
+
+  it('offers images and PDFs of editable transactions when the AI is set up', () => {
+    expect(canExtractAttachment(attachment('image/jpeg', 'a.jpg'), 'WITHDRAWAL', true)).toBe(true);
+    expect(canExtractAttachment(attachment('application/octet-stream', 'faktura.pdf'), 'DEPOSIT', true)).toBe(true);
+    expect(canExtractAttachment(attachment('image/heic', 'IMG.HEIC'), 'TRANSFER', true)).toBe(true);
+  });
+
+  it('does not offer it without the AI, for other files or other types', () => {
+    expect(canExtractAttachment(attachment('image/jpeg', 'a.jpg'), 'WITHDRAWAL', false)).toBe(false);
+    expect(canExtractAttachment(attachment('text/plain', 'a.txt'), 'WITHDRAWAL', true)).toBe(false);
+    expect(canExtractAttachment(attachment('image/svg+xml', 'logo.svg'), 'WITHDRAWAL', true)).toBe(false);
+    expect(canExtractAttachment(attachment('image/png', 'a.png'), 'RECONCILIATION', true)).toBe(false);
   });
 });
