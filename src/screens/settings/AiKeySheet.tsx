@@ -4,6 +4,7 @@
  * saved key. It cannot be dismissed while saving. The typed key lives only in this component's state.
  */
 import { useEffect, useRef, useState } from 'react';
+import { canEncrypt } from '@/data/secretBox';
 import { useAi, useAiSettings } from '@/app/ai';
 import { aiErrorMessage } from '@/data/ai';
 import { isAiKeyProblem } from '@/data/ai/aiErrorMessages';
@@ -172,6 +173,7 @@ function KeyStep({ sheet, setSheet, onVerify, onCancel }: { sheet: AiSheetState;
         {t('ai_open_studio_button')}
         <Icon icon="OpenInNew" size={18} />
       </a>
+      {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" text={t('web_insecure_ai_key')} /> : null}
       <TextField
         label={t('ai_key_label')}
         value={sheet.key}

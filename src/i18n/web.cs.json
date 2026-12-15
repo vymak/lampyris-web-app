@@ -7,5 +7,9 @@
   "web_not_found_title": "Stránka nenalezena",
   "web_back_home": "Zpět na Přehled",
   "web_coming_soon": "Tato část webové verze ještě není hotová.",
-  "web_open_menu": "Menu"
+  "web_open_menu": "Menu",
+  "web_insecure_storage_title": "Bez HTTPS se token uloží nešifrovaně",
+  "web_insecure_storage_text": "Na adrese bez HTTPS prohlížeč nedovolí šifrování, proto se token uloží v tomto prohlížeči nešifrovaně. Pro šifrování otevřete aplikaci přes HTTPS (například přes reverzní proxy).",
+  "web_onboarding_token_unencrypted": "Uloží se jen v tomto prohlížeči, bez HTTPS nešifrovaně.",
+  "web_insecure_ai_key": "Na adrese bez HTTPS se klíč uloží v tomto prohlížeči nešifrovaně. Pro šifrování otevřete aplikaci přes HTTPS."
 }

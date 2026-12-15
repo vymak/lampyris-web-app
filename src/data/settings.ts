@@ -5,6 +5,7 @@
  * device" off, the ciphertext lives in sessionStorage and is gone when the tab closes.
  */
 import { useSyncExternalStore } from 'react';
+import { canEncrypt, unwrapPlain, wrapPlain } from './secretBox';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ConnectionMode = 'none' | 'server' | 'demo';
@@ -129,12 +130,18 @@ let cachedCredentials: Credentials | null | undefined;
 
 /** Saves a server connection and switches to SERVER mode. */
 export async function saveCredentials(credentials: Credentials, remember: boolean): Promise<void> {
-  const key = await cryptoKey(true);
-  if (!key) throw new Error('no key');
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plain = new TextEncoder().encode(JSON.stringify({ token: credentials.token, headers: credentials.headers }));
-  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
-  const payload = JSON.stringify({ iv: toB64(iv), data: toB64(cipher) });
+  const secret = JSON.stringify({ token: credentials.token, headers: credentials.headers });
+  let payload: string;
+  if (canEncrypt()) {
+    const key = await cryptoKey(true);
+    if (!key) throw new Error('no key');
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(secret)));
+    payload = JSON.stringify({ iv: toB64(iv), data: toB64(cipher) });
+  } else {
+    // No WebCrypto without HTTPS (plain http on a LAN address): stored unencrypted; onboarding says so.
+    payload = wrapPlain(secret);
+  }
   localStorage.removeItem(SECRET_KEY);
   sessionStorage.removeItem(SECRET_KEY);
   (remember ? localStorage : sessionStorage).setItem(SECRET_KEY, payload);
@@ -152,11 +159,15 @@ export async function loadCredentials(): Promise<Credentials | null> {
     return null;
   }
   try {
-    const key = await cryptoKey(false);
-    if (!key) throw new Error('no key');
-    const { iv, data } = JSON.parse(payload);
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, key, fromB64(data));
-    const { token, headers } = JSON.parse(new TextDecoder().decode(plain));
+    let text = unwrapPlain(payload);
+    if (text === null) {
+      if (!canEncrypt()) throw new Error('no WebCrypto');
+      const key = await cryptoKey(false);
+      if (!key) throw new Error('no key');
+      const { iv, data } = JSON.parse(payload);
+      text = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, key, fromB64(data)));
+    }
+    const { token, headers } = JSON.parse(text);
     cachedCredentials = { baseUrl: settings.serverUrl, token, headers: headers ?? [] };
   } catch {
     cachedCredentials = null;

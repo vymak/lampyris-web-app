@@ -45,7 +45,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   požadavky (`/proxy/api/v1/…`) předává vašemu Firefly III. Token jím jen prochází, kontejner nic neukládá
   ani neloguje.
 - Token (a případné vlastní hlavičky pro bránu typu Cloudflare Access) zůstává ve vašem prohlížeči, šifrovaný
-  klíčem AES, který prohlížeč drží jako neexportovatelný. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do
+  klíčem AES, který prohlížeč drží jako neexportovatelný. Prohlížeč to dovolí jen přes HTTPS (nebo na localhostu):
+  otevřená přes prosté http na adrese v síti uloží aplikace token nešifrovaně a upozorní na to. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do
   zavření karty. Odhlášení ho smaže i s klíčem.
 - Nic dalšího se nekontaktuje (písmo i ikony jsou součástí aplikace), kromě Google Gemini API, pokud nastavíte
   volitelnou AI.

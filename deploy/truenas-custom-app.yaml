@@ -1,0 +1,18 @@
+# Lampyris web on TrueNAS next to Firefly III: Apps → Discover → ⋮ → Install via YAML, name "lampyris-web".
+# The image is in the private Gitea registry; TrueNAS pulls it with the registry set up in Apps → Configuration.
+# Updates: bin/release.sh pushes :latest, then Stop → Start the app (pull_policy: always fetches the new image).
+services:
+  lampyris-web:
+    image: gitea.vymak.cz/vymak/lampyris-web-app:latest
+    pull_policy: always
+    restart: unless-stopped
+    ports:
+      - "30106:8080"
+    environment:
+      # Firefly III as the container reaches it. Users then enter only their token, and the app cannot be used to
+      # reach any other server.
+      FIREFLY_URL: http://192.168.0.107:30105
+      TZ: Europe/Prague
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

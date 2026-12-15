@@ -5,6 +5,7 @@
  * localStorage under "lampyris.ai". The AES key has its own id ("ai") in the shared "lampyris" database, so signing
  * out of Firefly III (which deletes the "credentials" key) keeps the AI setup, as on Android.
  */
+import { canEncrypt, unwrapPlain, wrapPlain } from '@/data/secretBox';
 
 /** What the repository persists. encryptedKey is the cipher's output, never the plain key. */
 export interface StoredAiSettings {
@@ -177,6 +178,8 @@ export class WebCryptoAiKeyCipher implements AiKeyCipher {
   }
 
   async encrypt(plain: string): Promise<string> {
+    // No WebCrypto without HTTPS (plain http on a LAN address): stored unencrypted; the key sheet says so.
+    if (!canEncrypt()) return wrapPlain(plain);
     const key = await this.key(true);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain)));
@@ -184,6 +187,9 @@ export class WebCryptoAiKeyCipher implements AiKeyCipher {
   }
 
   async decrypt(stored: string): Promise<string | null> {
+    const unencrypted = unwrapPlain(stored);
+    if (unencrypted !== null) return unencrypted;
+    if (!canEncrypt()) return null;
     try {
       const key = await this.key(false);
       if (!key) return null;

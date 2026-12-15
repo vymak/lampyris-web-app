@@ -7,5 +7,9 @@
   "web_not_found_title": "Page not found",
   "web_back_home": "Back to Overview",
   "web_coming_soon": "This part of the web version is not finished yet.",
-  "web_open_menu": "Menu"
+  "web_open_menu": "Menu",
+  "web_insecure_storage_title": "Without HTTPS the token is stored unencrypted",
+  "web_insecure_storage_text": "On an address without HTTPS the browser does not allow encryption, so the token is stored unencrypted in this browser. To encrypt it, open the app over HTTPS (for example through a reverse proxy).",
+  "web_onboarding_token_unencrypted": "Stored only in this browser, unencrypted without HTTPS.",
+  "web_insecure_ai_key": "On an address without HTTPS the key is stored unencrypted in this browser. To encrypt it, open the app over HTTPS."
 }

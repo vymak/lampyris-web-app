@@ -14,6 +14,7 @@ import { FireflyError } from '@/domain/errors';
 import { t, language, setLanguage, LANGUAGES } from '@/i18n/i18n';
 import { enableDemo, normalizeServerUrl, saveCredentials, type HttpHeader } from '@/data/settings';
 import { testServerConnection } from '@/data/dataSource';
+import { canEncrypt } from '@/data/secretBox';
 import { useWebConfig } from '@/app/App';
 import { type HeaderProblem, MAX_HEADERS, cleanHeaders, headerProblems } from '@/screens/settings/customHeaders';
 
@@ -152,6 +153,8 @@ export default function OnboardingScreen() {
               )
             ) : null}
 
+            {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} /> : null}
+
             <TextField
               label={t('onboarding_token_label')}
               value={token}
@@ -161,7 +164,7 @@ export default function OnboardingScreen() {
               autoComplete="off"
               spellCheck={false}
               error={touched && !token.trim() ? t('onboarding_token_required') : null}
-              supportingText={t('onboarding_token_supporting')}
+              supportingText={canEncrypt() ? t('onboarding_token_supporting') : t('web_onboarding_token_unencrypted')}
               labelBackground="var(--surface-container)"
               trailing={
                 <>

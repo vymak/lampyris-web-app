@@ -45,7 +45,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   its API calls (`/proxy/api/v1/…`) to your Firefly III. The token only passes through; the container stores and logs
   nothing.
 - The token (and optional custom headers for a gateway such as Cloudflare Access) is stored in your browser,
-  encrypted with an AES key that the browser keeps non-extractable. Without "Remember on this device" it is kept only
+  encrypted with an AES key that the browser keeps non-extractable. Browsers allow that only over HTTPS (or on
+  localhost): opened as plain http on a LAN address, the app stores the token unencrypted and says so. Without "Remember on this device" it is kept only
   until the tab closes. Signing out removes it and the key.
 - Nothing else is contacted (fonts and icons are part of the app), except the Google Gemini API once you set up the
   optional AI.

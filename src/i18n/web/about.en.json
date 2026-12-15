@@ -1,6 +1,6 @@
 {
   "web_about_privacy_server_text": "The web app talks only to your Firefly III server. Its requests go through this web app's own server, which passes them to your Firefly III and neither stores nor logs the token. The optional AI (below) is the only exception. No analytics, ads or tracking; fonts and icons are part of the app.",
-  "web_about_privacy_token_text": "The access token, and any custom headers for a gateway in front of your server, are stored in this browser encrypted with a WebCrypto key that the browser keeps non-extractable. Without “Remember on this device” they are kept only until you close the tab. The headers are sent only to your server.",
+  "web_about_privacy_token_text": "The access token and any custom headers for a gateway in front of your server are stored in this browser, encrypted with a WebCrypto key the browser keeps non-extractable. Browsers allow encryption only over HTTPS (or localhost); on an address without HTTPS they are stored unencrypted. Without “Remember on this device” they last only until the tab is closed. The headers are sent only to your server.",
   "web_about_privacy_settings_title": "Settings in the browser",
   "web_about_privacy_settings_text": "The theme, the language, Hide amounts and the default account are stored only in this browser. Signing out forgets the server address, the token and the custom headers.",
   "web_about_lib_react_name": "React, React DOM",

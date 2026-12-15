@@ -19,7 +19,8 @@ export default defineConfig({
     baseURL: 'http://localhost:8095',
     locale: 'cs-CZ',
     timezoneId: 'Europe/Prague',
-    trace: 'retain-on-failure',
+    // No traces in live runs: they would record the Authorization header of every request.
+    trace: process.env.FIREFLY_LIVE_TESTS === '1' ? 'off' : 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [
