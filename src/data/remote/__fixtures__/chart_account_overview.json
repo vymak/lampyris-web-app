@@ -1,0 +1,40 @@
+[
+ {
+  "label": "Běžný účet",
+  "currency_id": "31",
+  "currency_name": "Czech koruna",
+  "currency_code": "CZK",
+  "currency_symbol": "Kč",
+  "currency_decimal_places": 2,
+  "primary_currency_id": "31",
+  "date": "2026-11-10T00:00:00+01:00",
+  "start_date": "2026-11-10T00:00:00+01:00",
+  "end_date": "2026-12-10T23:59:59+01:00",
+  "type": "line",
+  "yAxisID": 0,
+  "period": "1D",
+  "entries": {
+   "2026-12-10T00:00:00+01:00": "15230.400000000000",
+   "2026-12-08T00:00:00+01:00": "15106.954000000000",
+   "2026-12-09T00:00:00+01:00": "-20.005000000000"
+  },
+  "pc_entries": []
+ },
+ {
+  "label": "Spořicí účet",
+  "currency_id": "31",
+  "currency_name": "Czech koruna",
+  "currency_code": "CZK",
+  "currency_symbol": "Kč",
+  "currency_decimal_places": 2,
+  "primary_currency_id": "31",
+  "date": "2026-11-10T00:00:00+01:00",
+  "start_date": "2026-11-10T00:00:00+01:00",
+  "end_date": "2026-12-10T23:59:59+01:00",
+  "type": "line",
+  "yAxisID": 0,
+  "period": "1D",
+  "entries": [],
+  "pc_entries": []
+ }
+]

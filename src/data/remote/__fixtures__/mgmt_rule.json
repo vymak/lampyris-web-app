@@ -1,0 +1,83 @@
+{
+ "data": {
+  "type": "rules",
+  "id": "5",
+  "attributes": {
+   "created_at": "2025-01-05T10:00:00+01:00",
+   "updated_at": "2026-12-01T08:00:00+01:00",
+   "rule_group_id": "2",
+   "rule_group_title": "Nákupy",
+   "title": "Testovací pravidlo",
+   "description": "Nákup &amp; &quot;test&quot; &lt;3 &#039;x&#039; &amp;lt;",
+   "order": 3,
+   "active": true,
+   "strict": false,
+   "stop_processing": true,
+   "trigger": "update-journal",
+   "triggers": [
+    {
+     "id": "52",
+     "created_at": "2025-01-05T10:00:00+01:00",
+     "updated_at": "2026-12-01T08:00:00+01:00",
+     "type": "amount_more",
+     "value": "100",
+     "prohibited": true,
+     "order": 2,
+     "active": true,
+     "stop_processing": false
+    },
+    {
+     "id": "51",
+     "created_at": "2025-01-05T10:00:00+01:00",
+     "updated_at": "2026-12-01T08:00:00+01:00",
+     "type": "description_contains",
+     "value": "Albert",
+     "prohibited": false,
+     "order": 1,
+     "active": true,
+     "stop_processing": false
+    },
+    {
+     "id": "53",
+     "created_at": "2025-01-05T10:00:00+01:00",
+     "updated_at": "2026-12-01T08:00:00+01:00",
+     "type": "has_any_tag",
+     "value": "true",
+     "prohibited": false,
+     "order": 3,
+     "active": false,
+     "stop_processing": false
+    }
+   ],
+   "actions": [
+    {
+     "id": "62",
+     "created_at": "2025-01-05T10:00:00+01:00",
+     "updated_at": "2026-12-01T08:00:00+01:00",
+     "type": "clear_budget",
+     "value": "",
+     "order": 2,
+     "active": true,
+     "stop_processing": false
+    },
+    {
+     "id": "61",
+     "created_at": "2025-01-05T10:00:00+01:00",
+     "updated_at": "2026-12-01T08:00:00+01:00",
+     "type": "set_category",
+     "value": "Potraviny",
+     "order": 1,
+     "active": true,
+     "stop_processing": true
+    }
+   ]
+  },
+  "links": {
+   "0": {
+    "rel": "self",
+    "uri": "/rules/5"
+   },
+   "self": "http://firefly.test/api/v1/rules/5"
+  }
+ }
+}

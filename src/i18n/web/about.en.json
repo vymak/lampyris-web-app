@@ -1,0 +1,18 @@
+{
+  "web_about_privacy_server_text": "The web app talks only to your Firefly III server. Its requests go through this web app's own server, which forwards them to your Firefly III and does not store or log the token. Nothing else is contacted: no analytics, ads or tracking, and the fonts and icons are part of the app.",
+  "web_about_privacy_token_text": "The access token, and any custom headers for a gateway in front of your server, are stored in this browser encrypted with a WebCrypto key that the browser keeps non-extractable. Without “Remember on this device” they are kept only until you close the tab. The headers are sent only to your server.",
+  "web_about_privacy_settings_title": "Settings in the browser",
+  "web_about_privacy_settings_text": "The theme, the language, Hide amounts and the default account are stored only in this browser. Signing out forgets the server address, the token and the custom headers.",
+  "web_about_lib_react_name": "React, React DOM",
+  "web_about_lib_react_text": "User interface",
+  "web_about_lib_router_name": "React Router",
+  "web_about_lib_router_text": "Navigation",
+  "web_about_lib_big_name": "big.js",
+  "web_about_lib_big_text": "Exact amounts",
+  "web_about_lib_roboto_name": "Roboto",
+  "web_about_lib_roboto_text": "Font",
+  "web_about_lib_vite_name": "Vite",
+  "web_about_lib_vite_text": "Build",
+  "web_about_license_mit": "MIT License",
+  "web_about_license_ofl": "SIL Open Font License 1.1"
+}

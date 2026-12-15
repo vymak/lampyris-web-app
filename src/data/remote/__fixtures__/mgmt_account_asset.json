@@ -1,0 +1,63 @@
+{
+ "data": {
+  "type": "accounts",
+  "id": "5",
+  "attributes": {
+   "created_at": "2025-01-05T10:00:00+01:00",
+   "updated_at": "2026-12-01T08:00:00+01:00",
+   "active": true,
+   "order": 1,
+   "name": "Testovací účet",
+   "type": "asset",
+   "account_role": "defaultAsset",
+   "object_group_id": "3",
+   "object_group_order": 1,
+   "object_group_title": "Rodina",
+   "object_has_currency_setting": true,
+   "currency_id": "31",
+   "currency_name": "Czech koruna",
+   "currency_code": "CZK",
+   "currency_symbol": "Kč",
+   "currency_decimal_places": 2,
+   "primary_currency_id": "31",
+   "primary_currency_name": "Czech koruna",
+   "primary_currency_code": "CZK",
+   "primary_currency_symbol": "Kč",
+   "primary_currency_decimal_places": 2,
+   "current_balance": "2500.00",
+   "pc_current_balance": null,
+   "opening_balance": "1000.00",
+   "pc_opening_balance": null,
+   "virtual_balance": "0.00",
+   "pc_virtual_balance": null,
+   "debt_amount": null,
+   "pc_debt_amount": null,
+   "balance_difference": null,
+   "pc_balance_difference": null,
+   "current_balance_date": "2026-12-10T23:59:59+01:00",
+   "notes": "Stará poznámka",
+   "monthly_payment_date": null,
+   "credit_card_type": null,
+   "account_number": "123456789",
+   "iban": "CZ6508000000192000145399",
+   "bic": null,
+   "opening_balance_date": "2025-01-01T00:00:00+01:00",
+   "liability_type": null,
+   "liability_direction": null,
+   "interest": null,
+   "interest_period": null,
+   "include_net_worth": true,
+   "longitude": null,
+   "latitude": null,
+   "zoom_level": null,
+   "last_activity": "2026-12-09T00:00:00+01:00"
+  },
+  "links": {
+   "0": {
+    "rel": "self",
+    "uri": "/accounts/5"
+   },
+   "self": "http://firefly.test/api/v1/accounts/5"
+  }
+ }
+}

@@ -1,0 +1,147 @@
+{
+ "data": [
+  {
+   "type": "budget_limits",
+   "id": "102",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-11-15T00:00:00+01:00",
+    "end": "2026-12-14T23:59:59+01:00",
+    "budget_id": "7",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "800.00",
+    "pc_amount": null,
+    "period": "monthly",
+    "spent": [],
+    "pc_spent": [],
+    "notes": null
+   },
+   "relationships": {
+    "budget": {
+     "data": {
+      "type": "budgets",
+      "id": "7"
+     }
+    }
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/102"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/102"
+   }
+  },
+  {
+   "type": "budget_limits",
+   "id": "103",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-12-01T00:00:00+01:00",
+    "end": "2026-12-31T23:59:59+01:00",
+    "budget_id": "7",
+    "object_has_currency_setting": true,
+    "currency_id": "2",
+    "currency_name": "Euro",
+    "currency_code": "EUR",
+    "currency_symbol": "€",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "100.00",
+    "pc_amount": null,
+    "period": "monthly",
+    "spent": [],
+    "pc_spent": [],
+    "notes": null
+   },
+   "relationships": {
+    "budget": {
+     "data": {
+      "type": "budgets",
+      "id": "7"
+     }
+    }
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/103"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/103"
+   }
+  },
+  {
+   "type": "budget_limits",
+   "id": "101",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-12-01T00:00:00+01:00",
+    "end": "2026-12-31T23:59:59+01:00",
+    "budget_id": "7",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "4000.00",
+    "pc_amount": null,
+    "period": "monthly",
+    "spent": [],
+    "pc_spent": [],
+    "notes": null
+   },
+   "relationships": {
+    "budget": {
+     "data": {
+      "type": "budgets",
+      "id": "7"
+     }
+    }
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/101"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/101"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 3,
+   "count": 3,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/x?page=1",
+  "first": "http://firefly.test/api/v1/x?page=1",
+  "last": "http://firefly.test/api/v1/x?page=1"
+ }
+}

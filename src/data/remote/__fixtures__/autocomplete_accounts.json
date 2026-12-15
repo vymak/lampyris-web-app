@@ -1,0 +1,36 @@
+[
+ {
+  "id": "1",
+  "name": "Běžný účet",
+  "name_with_balance": "Běžný účet (15 230,40 Kč)",
+  "active": true,
+  "type": "Asset account",
+  "currency_id": "31",
+  "currency_name": "Czech koruna",
+  "currency_code": "CZK",
+  "currency_symbol": "Kč",
+  "currency_decimal_places": 2,
+  "account_currency_id": "31",
+  "account_currency_name": "Czech koruna",
+  "account_currency_code": "CZK",
+  "account_currency_symbol": "Kč",
+  "account_currency_decimal_places": 2
+ },
+ {
+  "id": "10",
+  "name": "Pekárna U Rohu",
+  "name_with_balance": "Pekárna U Rohu (1 250,00 Kč)",
+  "active": true,
+  "type": "Expense account",
+  "currency_id": "31",
+  "currency_name": "Czech koruna",
+  "currency_code": "CZK",
+  "currency_symbol": "Kč",
+  "currency_decimal_places": 2,
+  "account_currency_id": "31",
+  "account_currency_name": "Czech koruna",
+  "account_currency_code": "CZK",
+  "account_currency_symbol": "Kč",
+  "account_currency_decimal_places": 2
+ }
+]

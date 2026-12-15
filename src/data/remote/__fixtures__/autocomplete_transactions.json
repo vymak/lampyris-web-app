@@ -1,0 +1,20 @@
+[
+ {
+  "id": "901",
+  "transaction_group_id": "501",
+  "name": "Rohlíky",
+  "description": "Rohlíky"
+ },
+ {
+  "id": "899",
+  "transaction_group_id": "499",
+  "name": "Rohlíky",
+  "description": "Rohlíky"
+ },
+ {
+  "id": "850",
+  "transaction_group_id": "450",
+  "name": "Nájem",
+  "description": "Nájem"
+ }
+]

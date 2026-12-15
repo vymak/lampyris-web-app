@@ -1,0 +1,185 @@
+{
+ "data": [
+  {
+   "type": "bills",
+   "id": "8",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Kávové předplatné",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount_min": "499.00",
+    "pc_amount_min": null,
+    "amount_max": "499.00",
+    "pc_amount_max": null,
+    "amount_avg": "499.00",
+    "pc_amount_avg": null,
+    "date": "2025-01-15T00:00:00+01:00",
+    "end_date": null,
+    "extension_date": null,
+    "repeat_freq": "monthly",
+    "skip": 0,
+    "active": true,
+    "order": 8,
+    "notes": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "paid_dates": [],
+    "pay_dates": [
+     "2026-12-15T00:00:00+01:00"
+    ],
+    "next_expected_match": "2026-12-15T00:00:00+01:00",
+    "next_expected_match_diff": "Očekáváme za 1 týden"
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/bills/8"
+    },
+    "self": "http://firefly.test/api/v1/bills/8"
+   }
+  },
+  {
+   "type": "bills",
+   "id": "9",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Internet",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount_min": "450.00",
+    "pc_amount_min": null,
+    "amount_max": "550.00",
+    "pc_amount_max": null,
+    "amount_avg": "499.00",
+    "pc_amount_avg": null,
+    "date": "2025-02-03T00:00:00+01:00",
+    "end_date": null,
+    "extension_date": null,
+    "repeat_freq": "monthly",
+    "skip": 0,
+    "active": true,
+    "order": 9,
+    "notes": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "paid_dates": [
+     {
+      "transaction_group_id": "480",
+      "transaction_journal_id": "880",
+      "date": "2026-12-03T00:00:00+01:00",
+      "subscription_id": "9",
+      "currency_id": "31",
+      "currency_code": "CZK",
+      "currency_symbol": "Kč",
+      "currency_decimal_places": 2,
+      "primary_currency_id": "31",
+      "primary_currency_code": "CZK",
+      "primary_currency_symbol": "Kč",
+      "primary_currency_decimal_places": 2,
+      "amount": "499.000000000000",
+      "pc_amount": null,
+      "foreign_amount": null,
+      "pc_foreign_amount": null
+     }
+    ],
+    "pay_dates": [
+     "2027-01-03T00:00:00+01:00"
+    ],
+    "next_expected_match": null,
+    "next_expected_match_diff": "Očekáváme za 1 týden"
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/bills/9"
+    },
+    "self": "http://firefly.test/api/v1/bills/9"
+   }
+  },
+  {
+   "type": "bills",
+   "id": "10",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Pojištění",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount_min": "499.00",
+    "pc_amount_min": null,
+    "amount_max": "499.00",
+    "pc_amount_max": null,
+    "amount_avg": "499.00",
+    "pc_amount_avg": null,
+    "date": "2025-06-20T00:00:00+02:00",
+    "end_date": null,
+    "extension_date": null,
+    "repeat_freq": "half-year",
+    "skip": 0,
+    "active": false,
+    "order": 10,
+    "notes": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "paid_dates": [],
+    "pay_dates": [],
+    "next_expected_match": null,
+    "next_expected_match_diff": "Očekáváme za 1 týden"
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/bills/10"
+    },
+    "self": "http://firefly.test/api/v1/bills/10"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 3,
+   "count": 3,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "/?page=1",
+  "first": "/?page=1",
+  "last": "/?page=1"
+ }
+}

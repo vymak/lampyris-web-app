@@ -1,0 +1,23 @@
+{
+ "data": {
+  "type": "tags",
+  "id": 12,
+  "attributes": {
+   "created_at": "2025-01-05T10:00:00+01:00",
+   "updated_at": "2026-12-01T08:00:00+01:00",
+   "tag": "dvanáctka",
+   "date": "2026-07-01",
+   "description": "Testovací štítek",
+   "longitude": null,
+   "latitude": null,
+   "zoom_level": null
+  },
+  "links": {
+   "0": {
+    "rel": "self",
+    "uri": "/tags/12"
+   },
+   "self": "http://firefly.test/api/v1/tags/12"
+  }
+ }
+}

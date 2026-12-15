@@ -1,0 +1,21 @@
+{
+ "data": {
+  "type": "rule_groups",
+  "id": "15",
+  "attributes": {
+   "created_at": "2025-01-05T10:00:00+01:00",
+   "updated_at": "2026-12-01T08:00:00+01:00",
+   "title": "Nová skupina",
+   "description": "Popis skupiny",
+   "order": 31337,
+   "active": true
+  },
+  "links": {
+   "0": {
+    "rel": "self",
+    "uri": "/rule_groups/15"
+   },
+   "self": "http://firefly.test/api/v1/rule_groups/15"
+  }
+ }
+}

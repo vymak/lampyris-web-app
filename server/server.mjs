@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/*
+ * Lampyris web server: serves the built app (dist/) and forwards the app's API calls to Firefly III.
+ *
+ * Browsers cannot call Firefly III directly (it sends no CORS headers), so the app calls
+ *   /proxy/api/v1/<path>
+ * on this server, which forwards the request to <Firefly III>/api/v1/<path> with the user's own token. The token
+ * stays in the user's browser and only passes through; it is never stored or logged here.
+ *
+ * Environment:
+ *   PORT              port to listen on (default 8080)
+ *   FIREFLY_URL       fixed Firefly III address (e.g. http://firefly:8080). When set, the app does not ask for an
+ *                     address and every request goes there. Recommended whenever the app is reachable from the
+ *                     internet, so this server cannot be used to reach other hosts.
+ *   ALLOWED_SERVERS   without FIREFLY_URL: comma-separated list of allowed server origins
+ *                     (e.g. https://money.example.com,http://192.168.0.10:8080). Unset = any http(s) server.
+ *   UPSTREAM_TIMEOUT  seconds to wait for Firefly III (default 60)
+ *
+ * No dependencies: Node 22+ (global fetch, web streams).
+ */
+import { createServer } from 'node:http';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize, resolve, dirname } from 'node:path';
+import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = resolve(process.env.DIST_DIR ?? join(ROOT, 'dist'));
+const PORT = Number(process.env.PORT ?? 8080);
+const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT ?? 60) * 1000;
+const VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+  } catch {
+    return 'dev';
+  }
+})();
+
+/** "https://host:port/base" without a trailing slash, or null when not an http(s) URL. */
+function normalizeServer(value) {
+  if (!value) return null;
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  let path = url.pathname.replace(/\/+$/, '');
+  if (path.endsWith('/api/v1')) path = path.slice(0, -'/api/v1'.length);
+  return `${url.protocol}//${url.host}${path}`;
+}
+
+const FIXED_SERVER = normalizeServer(process.env.FIREFLY_URL);
+if (process.env.FIREFLY_URL && !FIXED_SERVER) {
+  console.error('FIREFLY_URL is not a valid http(s) address');
+  process.exit(1);
+}
+const ALLOWED = (process.env.ALLOWED_SERVERS ?? '')
+  .split(',')
+  .map((s) => normalizeServer(s))
+  .filter(Boolean);
+
+function serverAllowed(server) {
+  if (FIXED_SERVER) return server === FIXED_SERVER;
+  if (ALLOWED.length === 0) return true;
+  return ALLOWED.some((a) => server === a || server.startsWith(a + '/'));
+}
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
+    "connect-src 'self'; object-src 'none'; frame-src 'self' blob:; base-uri 'none'; form-action 'self'; " +
+    "frame-ancestors 'none'",
+};
+
+function sendJson(res, status, body, extra = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extra });
+  res.end(JSON.stringify(body));
+}
+
+/** A failure of the proxy itself: the app maps X-Lampyris-Error to its own messages. */
+function proxyError(res, status, error, upstreamStatus = 0) {
+  sendJson(res, status, { message: error }, {
+    'X-Lampyris-Error': error,
+    'X-Lampyris-Upstream-Status': String(upstreamStatus),
+  });
+}
+
+// Request headers passed to Firefly III as they are. Extra headers the user set up for a proxy in front of their
+// server (Cloudflare Access and the like) come as X-Lampyris-Fwd-<Name> and are passed as <Name>.
+const PASS_REQUEST_HEADERS = ['authorization', 'accept', 'content-type', 'content-length', 'content-disposition'];
+const FWD_PREFIX = 'x-lampyris-fwd-';
+const RESERVED = new Set(['host', 'authorization', 'accept', 'content-type', 'content-length', 'connection', 'cookie', 'transfer-encoding']);
+const PASS_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'date', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
+
+async function proxy(req, res, apiPath) {
+  const server = FIXED_SERVER ?? normalizeServer(req.headers['x-lampyris-server']);
+  if (!server) return proxyError(res, 400, 'no-server');
+  if (!serverAllowed(server)) return proxyError(res, 403, 'server-not-allowed');
+
+  const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  const target = `${server}/api/v1/${apiPath}${query}`;
+
+  const headers = {};
+  for (const name of PASS_REQUEST_HEADERS) {
+    const value = req.headers[name];
+    if (value !== undefined) headers[name] = value;
+  }
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (!name.startsWith(FWD_PREFIX)) continue;
+    const real = name.slice(FWD_PREFIX.length);
+    if (real && !RESERVED.has(real) && typeof value === 'string') headers[real] = value;
+  }
+  headers['user-agent'] = `Lampyris-Web/${VERSION}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  req.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+  let upstream;
+  try {
+    upstream = await fetch(target, {
+      method: req.method,
+      headers,
+      body: hasBody ? Readable.toWeb(req) : undefined,
+      duplex: hasBody ? 'half' : undefined,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (res.headersSent) return res.destroy();
+    return proxyError(res, 502, controller.signal.aborted ? 'timeout' : 'network');
+  }
+
+  // A redirect means a wrong address (http vs https) or a login page of a proxy in front of the server. Never pass
+  // it on: the browser would follow it.
+  if (upstream.status >= 300 && upstream.status < 400) {
+    clearTimeout(timer);
+    return proxyError(res, 502, 'redirect', upstream.status);
+  }
+
+  const out = { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' };
+  for (const name of PASS_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value !== null) out[name] = value;
+  }
+  out['X-Lampyris-Upstream-Status'] = String(upstream.status);
+  res.writeHead(upstream.status, out);
+  if (!upstream.body) {
+    clearTimeout(timer);
+    return res.end();
+  }
+  try {
+    for await (const chunk of upstream.body) res.write(chunk);
+    res.end();
+  } catch {
+    res.destroy();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function serveFile(req, res, file, cache) {
+  const stat = statSync(file);
+  const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': cache, ...SECURITY_HEADERS });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file).pipe(res);
+}
+
+function serveStatic(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { message: 'method not allowed' });
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return sendJson(res, 400, { message: 'bad path' });
+  }
+  const file = normalize(join(DIST, decoded));
+  if (file.startsWith(DIST) && existsSync(file) && statSync(file).isFile()) {
+    // Vite puts content-hashed files into /assets: cache them for a year.
+    const cache = decoded.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    return serveFile(req, res, file, cache);
+  }
+  if (decoded.startsWith('/assets/')) return sendJson(res, 404, { message: 'not found' });
+  // Client-side routes: every other path gets the app.
+  const index = join(DIST, 'index.html');
+  if (!existsSync(index)) return sendJson(res, 503, { message: 'app not built (npm run build)' });
+  return serveFile(req, res, index, 'no-cache');
+}
+
+const server = createServer((req, res) => {
+  const pathname = (req.url ?? '/').split('?')[0];
+  if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+  if (pathname === '/config.json') {
+    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION });
+  }
+  const m = pathname.match(/^\/proxy\/api\/v1\/(.*)$/);
+  if (m) {
+    proxy(req, res, m[1]).catch(() => {
+      if (!res.headersSent) proxyError(res, 502, 'network');
+      else res.destroy();
+    });
+    return;
+  }
+  serveStatic(req, res, pathname);
+});
+
+server.requestTimeout = 0; // uploads and exports may take long; upstream has its own timeout
+server.listen(PORT, () => {
+  const mode = FIXED_SERVER ? `fixed server ${FIXED_SERVER}` : ALLOWED.length ? `allowed: ${ALLOWED.join(', ')}` : 'any server';
+  console.log(`Lampyris web ${VERSION} on port ${PORT} (${mode})`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => process.exit(0)));

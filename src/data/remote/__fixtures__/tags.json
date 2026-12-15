@@ -1,0 +1,60 @@
+{
+ "data": [
+  {
+   "type": "tags",
+   "id": "1",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "tag": "dovolená",
+    "date": "2026-07-01",
+    "description": "Léto u moře",
+    "longitude": 16.4,
+    "latitude": 43.5,
+    "zoom_level": 6
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/tags/1"
+    },
+    "self": "http://firefly.test/api/v1/tags/1"
+   }
+  },
+  {
+   "type": "tags",
+   "id": "2",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "tag": "víkend",
+    "date": null,
+    "description": null,
+    "longitude": null,
+    "latitude": null,
+    "zoom_level": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/tags/2"
+    },
+    "self": "http://firefly.test/api/v1/tags/2"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 2,
+   "count": 2,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/tags?limit=50&page=1",
+  "first": "http://firefly.test/api/v1/tags?limit=50&page=1",
+  "last": "http://firefly.test/api/v1/tags?limit=50&page=1"
+ }
+}

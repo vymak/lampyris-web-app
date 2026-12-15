@@ -1,0 +1,217 @@
+/*
+ * App settings (Android: SettingsRepository + DataStore). Plain preferences live in localStorage. The Personal Access
+ * Token and the extra headers are encrypted with an AES-GCM key that the browser keeps non-extractable in IndexedDB
+ * (the web counterpart of the Android Keystore): the stored ciphertext alone is useless. With "Remember on this
+ * device" off, the ciphertext lives in sessionStorage and is gone when the tab closes.
+ */
+import { useSyncExternalStore } from 'react';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type ConnectionMode = 'none' | 'server' | 'demo';
+
+export interface AppSettings {
+  connectionMode: ConnectionMode;
+  /** Normalized base URL, e.g. "https://firefly.example.com" (no trailing slash, no /api/v1). */
+  serverUrl: string | null;
+  /** Lampyris is dark first. */
+  themeMode: ThemeMode;
+  /** Asset account preselected as the source of a new withdrawal. */
+  defaultAccountId: string | null;
+  /** Hide amounts until shown (privacy in public). */
+  hideAmounts: boolean;
+  /** The spending pace card leaves out payments linked to a subscription. */
+  paceExcludesSubscriptions: boolean;
+}
+
+export interface HttpHeader {
+  name: string;
+  value: string;
+}
+
+export interface Credentials {
+  baseUrl: string;
+  token: string;
+  headers: HttpHeader[];
+}
+
+const DEFAULTS: AppSettings = {
+  connectionMode: 'none',
+  serverUrl: null,
+  themeMode: 'dark',
+  defaultAccountId: null,
+  hideAmounts: false,
+  paceExcludesSubscriptions: false,
+};
+
+const SETTINGS_KEY = 'lampyris.settings';
+const SECRET_KEY = 'lampyris.secret';
+
+function load(): AppSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS;
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+let current: AppSettings = typeof window === 'undefined' ? DEFAULTS : load();
+const listeners = new Set<() => void>();
+
+function save(next: AppSettings): void {
+  current = next;
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // storage full or blocked: keep in memory
+  }
+  for (const l of [...listeners]) l();
+}
+
+export function getSettings(): AppSettings {
+  return current;
+}
+
+export function updateSettings(patch: Partial<AppSettings>): void {
+  save({ ...current, ...patch });
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The settings as React state. */
+export function useSettings(): AppSettings {
+  return useSyncExternalStore(subscribe, getSettings, getSettings);
+}
+
+// ---- Encrypted credentials ----
+
+const DB_NAME = 'lampyris';
+const STORE = 'keys';
+const KEY_ID = 'credentials';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const req = run(db.transaction(STORE, mode).objectStore(STORE));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function cryptoKey(create: boolean): Promise<CryptoKey | null> {
+  const existing = await idb<CryptoKey | undefined>('readonly', (s) => s.get(KEY_ID));
+  if (existing || !create) return existing ?? null;
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  await idb('readwrite', (s) => s.put(key, KEY_ID));
+  return key;
+}
+
+const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const fromB64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+let cachedCredentials: Credentials | null | undefined;
+
+/** Saves a server connection and switches to SERVER mode. */
+export async function saveCredentials(credentials: Credentials, remember: boolean): Promise<void> {
+  const key = await cryptoKey(true);
+  if (!key) throw new Error('no key');
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify({ token: credentials.token, headers: credentials.headers }));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
+  const payload = JSON.stringify({ iv: toB64(iv), data: toB64(cipher) });
+  localStorage.removeItem(SECRET_KEY);
+  sessionStorage.removeItem(SECRET_KEY);
+  (remember ? localStorage : sessionStorage).setItem(SECRET_KEY, payload);
+  cachedCredentials = credentials;
+  updateSettings({ connectionMode: 'server', serverUrl: credentials.baseUrl });
+}
+
+/** The stored connection, or null (not connected, or the tab-only token is gone). */
+export async function loadCredentials(): Promise<Credentials | null> {
+  if (cachedCredentials !== undefined) return cachedCredentials;
+  const settings = getSettings();
+  const payload = localStorage.getItem(SECRET_KEY) ?? sessionStorage.getItem(SECRET_KEY);
+  if (settings.connectionMode !== 'server' || !settings.serverUrl || !payload) {
+    cachedCredentials = null;
+    return null;
+  }
+  try {
+    const key = await cryptoKey(false);
+    if (!key) throw new Error('no key');
+    const { iv, data } = JSON.parse(payload);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, key, fromB64(data));
+    const { token, headers } = JSON.parse(new TextDecoder().decode(plain));
+    cachedCredentials = { baseUrl: settings.serverUrl, token, headers: headers ?? [] };
+  } catch {
+    cachedCredentials = null;
+  }
+  return cachedCredentials;
+}
+
+/** Whether the token is kept on this device (localStorage) rather than only for this tab. */
+export function isRemembered(): boolean {
+  try {
+    return localStorage.getItem(SECRET_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Replaces the custom headers of the stored connection, keeping the token and the remember choice. */
+export async function updateHeaders(headers: HttpHeader[]): Promise<void> {
+  const credentials = await loadCredentials();
+  if (!credentials) throw new Error('not connected');
+  await saveCredentials({ ...credentials, headers }, isRemembered());
+}
+
+/** Switches to the offline demo data. */
+export function enableDemo(): void {
+  cachedCredentials = null;
+  updateSettings({ connectionMode: 'demo', serverUrl: null });
+}
+
+/** Forgets the server and the token (and the key) and returns to onboarding. Other preferences stay. */
+export async function signOut(): Promise<void> {
+  cachedCredentials = null;
+  localStorage.removeItem(SECRET_KEY);
+  sessionStorage.removeItem(SECRET_KEY);
+  try {
+    await idb('readwrite', (s) => s.delete(KEY_ID));
+  } catch {
+    // nothing stored
+  }
+  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null });
+}
+
+/** Normalizes a typed address: adds https://, drops a trailing slash and /api/v1. Null when not a valid URL. */
+export function normalizeServerUrl(input: string): string | null {
+  let text = input.trim();
+  if (!text) return null;
+  if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  let path = url.pathname.replace(/\/+$/, '');
+  if (path.endsWith('/api/v1')) path = path.slice(0, -'/api/v1'.length);
+  return `${url.protocol}//${url.host}${path}`;
+}

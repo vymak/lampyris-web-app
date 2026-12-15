@@ -1,0 +1,81 @@
+/* Recurring transactions: list, detail and editor (Android: ui/recurrences). */
+
+.recur-list { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; max-width: 720px; margin: 0 auto; }
+.recur-summary { display: flex; flex-direction: column; padding: 20px; border-radius: var(--shape-lg); background: var(--surface-container); border: var(--card-border); }
+.recur-summary-figures { display: flex; gap: 16px; margin-top: 16px; }
+.recur-summary-figures > div { flex: 1; min-width: 0; }
+.recur-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
+.recur-divider { height: 1px; background: var(--outline-variant); margin: 14px 0; border: 0; }
+
+.recur-row {
+  display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: var(--shape-lg); background: var(--surface-container-low);
+  border: 0; width: 100%; text-align: left; font: inherit; color: var(--on-surface); cursor: pointer;
+}
+.recur-row:hover { background: color-mix(in srgb, var(--surface-container-low) 92%, var(--on-surface)); }
+.recur-row-content { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+.recur-row.dimmed .recur-row-content { opacity: 0.6; }
+.recur-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.recur-status { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); min-width: 0; }
+.recur-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Detail */
+.recur-detail { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; max-width: 720px; margin: 0 auto; }
+.recur-busy { height: 4px; }
+.recur-header { display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: var(--shape-xl); }
+.recur-header.withdrawal { background: var(--expense-container); color: var(--on-expense-container); }
+.recur-header.deposit { background: var(--income-container); color: var(--on-income-container); }
+.recur-header.transfer { background: var(--transfer-container); color: var(--on-transfer-container); }
+.recur-header.other { background: var(--neutral-container); color: var(--on-neutral-container); }
+.recur-accounts { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; }
+.recur-accounts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recur-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--shape-sm); font-size: 12px; line-height: 16px;
+  font-weight: 600; background: var(--surface-container-highest); color: var(--on-surface-variant); white-space: nowrap; max-width: 100%;
+}
+.recur-pill.on-header { background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--on-surface); }
+.recur-pill.secondary { background: var(--secondary-container); color: var(--on-secondary-container); }
+.recur-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--shape-lg); background: var(--surface-container-low); }
+.recur-card-title { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface-variant); }
+.recur-labeled { display: flex; align-items: center; gap: 16px; min-height: 48px; }
+.recur-labeled > svg { color: var(--on-surface-variant); flex: 0 0 auto; }
+.recur-occurrence { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.recur-created-header { margin: 8px 4px 0; }
+.recur-footer { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 72px; padding: 16px; text-align: center; }
+
+/* Editor */
+.recur-editor { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; max-width: 640px; margin: 0 auto; }
+.recur-editor-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--shape-lg); background: var(--surface-container-low); }
+.recur-editor-card-title { margin: 0; min-height: 24px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface-variant); }
+.recur-amount { display: flex; flex-direction: column; align-items: center; padding: 22px 20px; border-radius: var(--shape-xl); transition: background-color 0.2s, color 0.2s; }
+.recur-amount.withdrawal { background: var(--expense-container); color: var(--on-expense-container); }
+.recur-amount.deposit { background: var(--income-container); color: var(--on-income-container); }
+.recur-amount.transfer { background: var(--transfer-container); color: var(--on-transfer-container); }
+.recur-amount-row { display: flex; align-items: flex-end; justify-content: center; max-width: 100%; }
+.recur-amount input {
+  font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -0.5px; font-feature-settings: var(--tnum); text-align: center;
+  background: transparent; border: 0; outline: 0; color: inherit; width: 100%; max-width: 360px; min-width: 0; padding: 0;
+}
+.recur-amount input::placeholder { color: inherit; opacity: 0.38; }
+.recur-amount input:disabled { opacity: 0.6; }
+.recur-amount-symbol { font-size: 22px; line-height: 28px; opacity: 0.72; padding: 0 0 6px 4px; white-space: nowrap; }
+.recur-amount-error { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--error); font-size: 14px; }
+.recur-swap { display: flex; justify-content: center; }
+.recur-field-label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface-variant); }
+.recur-field-support { font-size: 12px; line-height: 16px; color: var(--on-surface-variant); padding-left: 4px; }
+.recur-field-support.error { color: var(--error); }
+.recur-preview { display: flex; gap: 16px; padding: 16px; border-radius: var(--shape-lg); background: var(--secondary-container); color: var(--on-secondary-container); }
+.recur-preview > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+/* Picker field: an outlined, read-only field that opens a sheet */
+.recur-picker-field { width: 100%; text-align: left; cursor: pointer; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; }
+.recur-picker-field:disabled { cursor: default; }
+.recur-picker-list { margin: 8px -24px 0; max-height: 60dvh; overflow-y: auto; padding-bottom: 8px; }
+.recur-picker-item {
+  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 8px 24px; border: 0; background: transparent;
+  color: var(--on-surface); font: inherit; text-align: left; cursor: pointer;
+}
+.recur-picker-item:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.recur-picker-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 24px; color: var(--on-surface-variant); text-align: center; }
+
+.recur-trigger-date { display: flex; align-items: center; gap: 16px; }
+.recur-issue { display: flex; gap: 12px; padding: 10px 12px; border-radius: var(--shape-md); background: var(--warning-container); color: var(--on-warning-container); }

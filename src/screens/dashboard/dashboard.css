@@ -1,0 +1,104 @@
+/* Dashboard, statistics and spending calendar (screens/dashboard, insights, spending). */
+
+/* ---- Layout: one column like the phone; two columns on wide screens, in the Android order row by row. */
+.dash-grid { display: flex; flex-direction: column; gap: 4px; padding-bottom: 96px; }
+.dash-grid > .dash-kpi { margin-top: 8px; }
+.dash-section { min-width: 0; }
+@media (min-width: 1100px) {
+  .dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 4px; align-items: start; }
+  .dash-grid > .dash-span { grid-column: 1 / -1; }
+  .dash-grid > .dash-kpi { margin-top: 0; }
+}
+
+/* ---- Hero */
+.dash-hero .dash-muted, .dash-muted { opacity: 0.78; }
+.dash-trend-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px 4px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--on-primary-container) 10%, transparent);
+}
+
+/* ---- KPI tiles */
+.dash-kpi { gap: 12px; align-items: stretch; }
+.dash-kpi > .lp-card { height: 100%; }
+
+/* ---- Accounts row */
+.dash-accounts {
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px;
+  scrollbar-width: thin; scrollbar-color: var(--outline-variant) transparent;
+}
+.dash-accounts > * { scroll-snap-align: start; }
+.dash-accounts > .lp-card.dash-account { flex: 0 0 172px; width: 172px; padding: 16px; display: flex; flex-direction: column; }
+
+/* ---- Cards with lists */
+.dash-card.dash-list-card { padding: 8px 0; }
+.dash-card .lp-list-item { background: transparent; border-radius: 0; }
+.dash-card button.lp-list-item:hover, .dash-row[role='button']:hover, .dash-budget-row:hover {
+  background: color-mix(in srgb, var(--surface-container) 92%, var(--on-surface));
+}
+.dash-row[role='button'] { cursor: pointer; }
+.dash-message { padding: 4px 0; }
+.dash-more { padding: 4px 16px 8px 72px; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.dash-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.dash-note { display: flex; align-items: center; justify-content: center; gap: 6px; padding-top: 12px; color: var(--on-surface-variant); font-size: 12px; line-height: 16px; text-align: center; }
+
+.dash-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0 8px; }
+.dash-legend-item { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface-variant); }
+.dash-legend-dot { width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; }
+
+.dash-share-bar { height: 6px; border-radius: 3px; background: var(--surface-container-highest); overflow: hidden; }
+.dash-share-bar > div { height: 100%; border-radius: inherit; transition: width 0.4s ease-out; }
+
+.dash-rank {
+  width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--secondary-container); color: var(--on-secondary-container); font-size: 14px; font-weight: 600; font-feature-settings: var(--tnum);
+}
+
+/* ---- Budgets */
+.dash-budget-row { padding: 4px 16px 12px; cursor: pointer; outline-offset: -2px; }
+.dash-budget-row .lp-progress { margin-top: 0; }
+
+/* ---- Budget limit sheet */
+.dash-limit-figure { background: var(--surface-container-high); border-radius: var(--shape-lg); padding: 12px 16px; min-width: 0; }
+.dash-limit-field input { font-size: 22px; font-feature-settings: var(--tnum); }
+.dash-chip-danger .lp-chip { color: var(--error); }
+
+/* ---- Statistics */
+.ins-controls { display: flex; flex-direction: column; gap: 4px; }
+.ins-content { transition: opacity 0.2s; }
+.ins-content.dimmed { opacity: 0.5; }
+.ins-donut-card { padding: 24px 12px 12px; display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.ins-rows-header { display: flex; align-items: center; gap: 12px; padding: 24px 4px 8px; }
+.ins-rows-header h2 { margin: 0; flex: 1; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-rows { display: flex; flex-direction: column; gap: 3px; }
+.ins-row {
+  display: flex; align-items: center; gap: 16px; padding: 14px 20px 14px 16px; background: var(--surface-container); color: var(--on-surface);
+  border: 0; border-radius: 6px; width: 100%; text-align: left; font: inherit;
+}
+.ins-rows > .ins-row:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+.ins-rows > .ins-row:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+.ins-row.single { border-radius: 24px; margin-top: 16px; }
+button.ins-row { cursor: pointer; }
+button.ins-row:hover { background: color-mix(in srgb, var(--surface-container) 92%, var(--on-surface)); }
+.ins-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 600;
+}
+
+/* ---- Spending calendar */
+.cal-switcher { display: flex; align-items: center; padding: 4px 0; }
+.cal-switcher h2 { flex: 1; margin: 0; text-align: center; font-size: 16px; line-height: 24px; font-weight: 600; }
+.cal-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 8px 4px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-weekday { text-align: center; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--on-surface-variant); padding-bottom: 2px; }
+.cal-day {
+  aspect-ratio: 0.85; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 2px;
+  border-radius: var(--shape-sm); border: 2px solid transparent; font: inherit; cursor: pointer; min-width: 0; overflow: hidden;
+}
+.cal-day[aria-pressed='true'] { border-color: var(--primary); }
+.cal-day-number { font-size: 14px; line-height: 20px; }
+.cal-day-number.today { font-weight: 700; }
+.cal-day-amount { font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; max-width: 100%; font-feature-settings: var(--tnum); }
+.cal-note { padding: 8px 4px; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.cal-day-header { margin: 0; padding: 16px 4px 4px; font-size: 14px; line-height: 20px; font-weight: 600; }
+@media (max-width: 420px) { .cal-day-amount { font-size: 10px; } }

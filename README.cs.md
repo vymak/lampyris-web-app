@@ -1,0 +1,86 @@
+# Lampyris web
+
+[English](README.md) | **Čeština**
+
+Webová verze aplikace [Lampyris](https://www.lampyris.app), neoficiálního klienta pro váš vlastní server
+[Firefly III](https://firefly-iii.org). Má stejné obrazovky jako aplikace pro Android: přehled s grafy, transakce
+(hledání, filtry, rozdělené transakce, cizí měny, přílohy, propojení), účty, rozpočty, kategorie, štítky, skupiny,
+pokladničky, pravidelné platby, opakované transakce, pravidla, statistiky, peněžní tok, kalendář výdajů, šablony
+a export do CSV. Je česky i anglicky a v motivu Lampyris Dark (světlý motiv je volitelný). Režim **Demo** ukáže
+aplikaci na ukázkových datech bez serveru.
+
+Běží jako jeden malý kontejner Dockeru. Stejně jako aplikace pro Android je ověřená proti REST API v1 Firefly III
+ve verzi v6.7.15.
+
+Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s jeho autorem.
+
+## Instalace přes Docker
+
+```bash
+git clone <tento repozitář> lampyris-web && cd lampyris-web
+docker compose up -d --build
+```
+
+Otevřete `http://<server>:8090`, zadejte adresu Firefly III a Personal Access Token, nebo vyzkoušejte demo.
+
+Bez compose:
+
+```bash
+docker build -t lampyris-web .
+docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii:8080 --read-only lampyris-web
+```
+
+### Nastavení
+
+| Proměnná | Výchozí | Význam |
+|---|---|---|
+| `FIREFLY_URL` | – | Adresa vašeho Firefly III **tak, jak ji vidí kontejner** (např. `http://firefly-iii:8080` ve stejné síti Dockeru). Uživatelé pak zadávají jen token a kontejner nekomunikuje s žádným jiným serverem. **Doporučené, kdykoli je aplikace dostupná z internetu.** |
+| `ALLOWED_SERVERS` | jakýkoli | Bez `FIREFLY_URL`: adresy serverů oddělené čárkou, ke kterým se uživatelé smějí připojit. |
+| `PORT` | `8080` | Port uvnitř kontejneru. |
+| `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
+
+### Jak to funguje a co kde zůstává
+
+- Prohlížeč nemůže volat Firefly III přímo (neposílá hlavičky CORS), proto kontejner aplikaci servíruje a její
+  požadavky (`/proxy/api/v1/…`) předává vašemu Firefly III. Token jím jen prochází, kontejner nic neukládá
+  ani neloguje.
+- Token (a případné vlastní hlavičky pro bránu typu Cloudflare Access) zůstává ve vašem prohlížeči, šifrovaný
+  klíčem AES, který prohlížeč drží jako neexportovatelný. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do
+  zavření karty. Odhlášení ho smaže i s klíčem.
+- Nic dalšího se nekontaktuje: písmo i ikony jsou součástí aplikace.
+- Mimo domácí síť dejte aplikaci za HTTPS (reverzní proxy).
+
+### Připojení k serveru
+
+1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny**.
+2. V části **Personal Access Tokens** vytvořte nový token, třeba „Lampyris web“, a zkopírujte ho.
+3. V Lampyris zadejte adresu serveru (pokud není nastavené `FIREFLY_URL`) a vložte token. Aplikace spojení
+   ověří dřív, než cokoli uloží.
+
+## Co webová verze nemá
+
+Funkce AI (vyžadují nákup v aplikaci pro Android z Google Play) a vše, co existuje jen v telefonu: widget, oznámení,
+platby z oznámení, sdílení do aplikace, aplikaci pro hodinky a biometrický zámek.
+
+## Vývoj
+
+Node 24.
+
+```bash
+npm install
+npm run dev:server   # proxy server na :8080 (terminál 1)
+npm run dev          # Vite na :5173 (terminál 2)
+npm test             # vitest
+npm run typecheck
+npm run build        # dist/, servíruje `npm start`
+npm run strings      # znovu převzít texty z řetězců aplikace pro Android
+```
+
+- [docs/WEB_PORTING_GUIDE.md](docs/WEB_PORTING_GUIDE.md): struktura, komponenty a konvence.
+- Texty pocházejí z aplikace pro Android (`tools/import-strings.mjs` → `src/i18n/strings.*.json`), texty jen pro web
+  jsou v `src/i18n/web*.json`.
+- Ikony jsou Material Icons z aplikace pro Android (`tools/icons.txt` → `node tools/gen-icons.mjs`).
+
+## Licence
+
+[PolyForm Strict License 1.0.0](LICENSE.md), stejně jako aplikace pro Android: zdarma pro nekomerční použití.

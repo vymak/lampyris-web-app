@@ -1,0 +1,11 @@
+{
+  "balance-in-CZK":{"key":"balance-in-CZK","title":"Bilance (Kč)","monetary_value":"-1250.500000000000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"-1 250,50 Kč","sub_title":"-3 250,50 Kč + 2 000,00 Kč"},
+  "spent-in-CZK":{"key":"spent-in-CZK","title":"Utraceno (Kč)","monetary_value":"-3250.500000000000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"-3 250,50 Kč","sub_title":""},
+  "earned-in-CZK":{"key":"earned-in-CZK","title":"Vyděláno (Kč)","monetary_value":"2000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"2 000,00 Kč","sub_title":""},
+  "bills-paid-in-CZK":{"key":"bills-paid-in-CZK","title":"Zaplacené (Kč)","monetary_value":"499.000000000000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"499,00 Kč","sub_title":""},
+  "bills-unpaid-in-CZK":{"key":"bills-unpaid-in-CZK","title":"Nezaplacené (Kč)","monetary_value":"-1200.000000000000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"-1 200,00 Kč","sub_title":""},
+  "left-to-spend-in-CZK":{"key":"left-to-spend-in-CZK","title":"Zbývá (Kč)","no_available_budgets":false,"monetary_value":"4100.250000000000","currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"4 100,25 Kč","sub_title":"205,01 Kč"},
+  "net-worth-in-CZK":{"key":"net-worth-in-CZK","title":"Čisté jmění (Kč)","monetary_value":125000.75,"currency_id":31,"currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"value_parsed":"125 000,75 Kč","sub_title":""},
+  "spent-in-EUR":{"key":"spent-in-EUR","title":"Utraceno (€)","monetary_value":"-12.340000000000","currency_id":"2","currency_code":"EUR","currency_symbol":"€","currency_decimal_places":2,"value_parsed":"-12,34 €","sub_title":""},
+  "something-new-in-CZK":{"key":"something-new-in-CZK","monetary_value":"1"}
+}

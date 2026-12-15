@@ -1,0 +1,90 @@
+/* Transaction editor (Android: ui/editor). Classes ed-*; colours only from the theme's custom properties. */
+
+/* "Uložit": not ready yet = outlined with onSurfaceVariant text (readable, unlike the 38 % disabled look). */
+.lp-btn.ed-save:disabled { opacity: 1; }
+.lp-btn.ed-save.outlined:disabled { color: var(--on-surface-variant); }
+
+.ed-form { display: flex; flex-direction: column; gap: 16px; max-width: 640px; margin: 0 auto; padding-top: 8px; }
+
+/* A rounded card grouping related fields (EditorSection: surfaceContainerLow, large shape). */
+.ed-section { background: var(--surface-container-low); border-radius: var(--shape-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ed-section-head { display: flex; align-items: center; min-height: 40px; gap: 4px; }
+.ed-section-head h2 { flex: 1; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px; color: var(--on-surface-variant); }
+
+/* The big amount on a container tinted by the transaction type. */
+.ed-hero { border-radius: 28px; padding: 24px 20px; display: flex; flex-direction: column; align-items: center; transition: background-color 0.2s, color 0.2s; }
+.ed-hero-row { display: flex; align-items: baseline; justify-content: center; max-width: 100%; cursor: text; }
+.ed-hero-wrap { display: inline-grid; min-width: 0; max-width: 100%; }
+.ed-hero-wrap > * { grid-area: 1 / 1; font: inherit; letter-spacing: inherit; }
+.ed-hero-mirror { visibility: hidden; white-space: pre; overflow: hidden; padding: 0 2px; }
+.ed-hero input {
+  width: 100%; min-width: 0.6ch; border: 0; outline: 0; background: transparent; color: inherit; padding: 0 2px; text-align: center;
+  caret-color: currentColor;
+}
+.ed-hero input::placeholder { color: currentColor; opacity: 0.38; }
+.ed-hero-text { font-size: 45px; line-height: 52px; font-weight: 700; letter-spacing: -0.5px; font-feature-settings: var(--tnum); }
+.ed-hero-suffix { font-size: 22px; font-weight: 700; margin-left: 4px; opacity: 0.72; white-space: nowrap; }
+.ed-hero-suffix.empty { opacity: 0.38; }
+.ed-hero-preview { margin-top: 4px; font-size: 16px; line-height: 22px; font-weight: 600; opacity: 0.8; font-feature-settings: var(--tnum); }
+.ed-hero-label { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.ed-hero-count { margin-top: 4px; font-size: 14px; line-height: 20px; opacity: 0.8; }
+.ed-hero-error { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--error); font-size: 14px; line-height: 20px; }
+.ed-hero .amount-hero { text-align: center; margin-top: 8px; }
+
+/* The calculator keys + − × ÷ = under a focused amount field. */
+.ed-keys { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.ed-key {
+  height: 40px; min-width: 52px; padding: 0 12px; border-radius: var(--shape-full); border: 0; cursor: pointer;
+  background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; font-size: 22px; line-height: 28px;
+}
+.ed-key:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.ed-key:disabled { opacity: 0.38; cursor: default; }
+.ed-key-host { color: var(--on-surface-variant); }
+
+/* A read-only field that opens a picker or dialog (accounts, date, time). */
+.ed-click { width: 100%; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ed-click:disabled { cursor: default; }
+.ed-click-value { flex: 1; min-width: 0; padding: 16px; font-size: 16px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface); }
+.lp-field.has-leading .ed-click-value { padding-left: 16px; }
+
+.ed-datetime { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; }
+.ed-swap { display: flex; justify-content: center; margin: -4px 0; }
+
+/* Tags as input chips. */
+.ed-tag-chip { padding: 0 8px; gap: 6px; color: var(--on-surface); }
+.ed-tag-chip .ed-chip-label { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.ed-subscription-chip { align-self: flex-start; background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; padding: 0 8px; gap: 6px; max-width: 100%; }
+.ed-subscription-chip .ed-chip-label { overflow: hidden; text-overflow: ellipsis; }
+
+/* "Cizí měna" expander. */
+.ed-expander {
+  display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 0 12px; width: 100%; border: 0; border-radius: var(--shape-md);
+  background: transparent; color: var(--on-surface); font-size: 16px; line-height: 24px; text-align: left; cursor: pointer;
+}
+.ed-expander:hover { background: color-mix(in srgb, var(--on-surface) 6%, transparent); }
+.ed-expander > svg { color: var(--on-surface-variant); }
+.ed-foreign-row { display: flex; gap: 12px; align-items: flex-start; }
+.ed-foreign-row > :first-child { flex: 1; min-width: 0; }
+.ed-foreign-code { width: 112px; flex: 0 0 112px; }
+
+/* Account picker sheet. */
+.ed-picker-progress { height: 4px; margin: 4px 16px 0; }
+.ed-picker-list { display: flex; flex-direction: column; margin: 8px -16px 0; }
+.ed-picker-row {
+  display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 8px 16px; border: 0; border-radius: var(--shape-md);
+  background: transparent; color: var(--on-surface); text-align: left; cursor: pointer; width: 100%; font: inherit;
+}
+.ed-picker-row:hover { background: color-mix(in srgb, var(--on-surface) 6%, transparent); }
+.ed-picker-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 24px; color: var(--on-surface-variant); text-align: center; }
+
+/* Attachments. */
+.ed-attachment { display: flex; align-items: center; gap: 16px; min-height: 48px; }
+.ed-attachment > svg { color: var(--on-surface-variant); }
+.ed-upload-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface-container); box-shadow: var(--elevation-3);
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
+}
+.ed-upload-bar > * { width: 100%; max-width: 640px; margin: 0 auto; }
+
+/* Templates sheet. */
+.ed-template-list { display: flex; flex-direction: column; margin: 0 -16px; }

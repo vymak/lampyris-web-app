@@ -1,0 +1,248 @@
+{
+ "data": [
+  {
+   "type": "budget_limits",
+   "id": "21",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-12-01T00:00:00+01:00",
+    "end": "2026-12-31T23:59:59+01:00",
+    "budget_id": "3",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "6000.00",
+    "pc_amount": null,
+    "period": "monthly",
+    "spent": [
+     {
+      "sum": "-2350.750000000000",
+      "currency_id": "31",
+      "currency_name": "Czech koruna",
+      "currency_symbol": "Kč",
+      "currency_code": "CZK",
+      "currency_decimal_places": 2
+     }
+    ],
+    "pc_spent": [],
+    "notes": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/21"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/21"
+   },
+   "relationships": {
+    "budget": {
+     "links": {
+      "self": "http://firefly.test/api/v1/budget_limits/21/relationships/budget",
+      "related": "http://firefly.test/api/v1/budget_limits/21/budget"
+     },
+     "data": {
+      "type": "budgets",
+      "id": "3"
+     }
+    }
+   }
+  },
+  {
+   "type": "budget_limits",
+   "id": "20",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-11-01T00:00:00+01:00",
+    "end": "2026-11-30T23:59:59+01:00",
+    "budget_id": "3",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "6000.00",
+    "pc_amount": null,
+    "period": "",
+    "spent": [],
+    "pc_spent": [],
+    "notes": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/20"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/20"
+   },
+   "relationships": {
+    "budget": {
+     "links": {
+      "self": "http://firefly.test/api/v1/budget_limits/20/relationships/budget",
+      "related": "http://firefly.test/api/v1/budget_limits/20/budget"
+     },
+     "data": {
+      "type": "budgets",
+      "id": "3"
+     }
+    }
+   }
+  },
+  {
+   "type": "budget_limits",
+   "id": "22",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "start": "2026-12-01T00:00:00+01:00",
+    "end": "2026-12-31T23:59:59+01:00",
+    "budget_id": "4",
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "amount": "1500.00",
+    "pc_amount": null,
+    "period": "monthly",
+    "spent": [],
+    "pc_spent": [],
+    "notes": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budget_limits/22"
+    },
+    "self": "http://firefly.test/api/v1/budget_limits/22"
+   },
+   "relationships": {
+    "budget": {
+     "links": {
+      "self": "http://firefly.test/api/v1/budget_limits/22/relationships/budget",
+      "related": "http://firefly.test/api/v1/budget_limits/22/budget"
+     },
+     "data": {
+      "type": "budgets",
+      "id": "4"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "type": "budgets",
+   "id": "3",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "active": true,
+    "name": "Domácnost",
+    "order": 3,
+    "notes": null,
+    "auto_budget_type": null,
+    "auto_budget_period": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "object_has_currency_setting": false,
+    "currency_id": null,
+    "currency_code": null,
+    "currency_name": null,
+    "currency_symbol": null,
+    "currency_decimal_places": null,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "auto_budget_amount": null,
+    "pc_auto_budget_amount": null,
+    "spent": [],
+    "pc_spent": []
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budgets/3"
+    },
+    "self": "http://firefly.test/api/v1/budgets/3"
+   }
+  },
+  {
+   "type": "budgets",
+   "id": "4",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "active": true,
+    "name": "Zábava",
+    "order": 4,
+    "notes": null,
+    "auto_budget_type": null,
+    "auto_budget_period": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "object_has_currency_setting": false,
+    "currency_id": null,
+    "currency_code": null,
+    "currency_name": null,
+    "currency_symbol": null,
+    "currency_decimal_places": null,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "auto_budget_amount": null,
+    "pc_auto_budget_amount": null,
+    "spent": [],
+    "pc_spent": []
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/budgets/4"
+    },
+    "self": "http://firefly.test/api/v1/budgets/4"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 3,
+   "count": 3,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/budget-limits?limit=50&page=1",
+  "first": "http://firefly.test/api/v1/budget-limits?limit=50&page=1",
+  "last": "http://firefly.test/api/v1/budget-limits?limit=50&page=1"
+ }
+}

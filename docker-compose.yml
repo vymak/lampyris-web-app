@@ -1,0 +1,20 @@
+# Lampyris web next to Firefly III. Start with: docker compose up -d --build
+# Then open http://localhost:8090 and enter your Personal Access Token.
+services:
+  lampyris:
+    build: .
+    image: lampyris-web:latest
+    container_name: lampyris-web
+    ports:
+      - "8090:8080"
+    environment:
+      # Recommended: the address of your Firefly III as this container reaches it. Users then only enter a token,
+      # and the container cannot be used to reach any other server.
+      # FIREFLY_URL: http://firefly-iii:8080
+      # Without FIREFLY_URL users type the address; limit the allowed servers when the app is reachable from outside:
+      # ALLOWED_SERVERS: https://money.example.com,http://192.168.0.10:8080
+      TZ: Europe/Prague
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

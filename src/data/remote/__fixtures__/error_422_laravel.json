@@ -1,0 +1,1 @@
+{"message":"The amount must be more than zero. (and 1 more error)","errors":{"transactions.0.amount":["The amount must be more than zero."],"group_title":["A group title is mandatory when there is more than one transaction."]}}

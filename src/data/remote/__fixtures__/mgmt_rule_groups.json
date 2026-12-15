@@ -1,0 +1,56 @@
+{
+ "data": [
+  {
+   "type": "rule_groups",
+   "id": "1",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "title": "Příjmy",
+    "description": "Popis skupiny",
+    "order": 2,
+    "active": true
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/rule_groups/1"
+    },
+    "self": "http://firefly.test/api/v1/rule_groups/1"
+   }
+  },
+  {
+   "type": "rule_groups",
+   "id": "2",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "title": "Nákupy",
+    "description": "Popis skupiny",
+    "order": 1,
+    "active": true
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/rule_groups/2"
+    },
+    "self": "http://firefly.test/api/v1/rule_groups/2"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 2,
+   "count": 2,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/x?page=1",
+  "first": "http://firefly.test/api/v1/x?page=1",
+  "last": "http://firefly.test/api/v1/x?page=1"
+ }
+}

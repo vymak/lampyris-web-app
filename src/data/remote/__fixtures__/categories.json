@@ -1,0 +1,147 @@
+{
+ "data": [
+  {
+   "type": "categories",
+   "id": "7",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Potraviny",
+    "color": "",
+    "notes": null,
+    "last_activity": "2026-12-08T13:35:00.000000Z",
+    "object_group_id": null,
+    "object_group_title": null,
+    "object_group_order": null,
+    "object_has_currency_setting": false,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "spent": [
+     {
+      "sum": "-1360.000000000000",
+      "currency_id": 31,
+      "currency_name": "Czech koruna",
+      "currency_symbol": "Kč",
+      "currency_code": "CZK",
+      "currency_decimal_places": 2
+     }
+    ],
+    "pc_spent": [
+     {
+      "sum": "-1360.000000000000",
+      "currency_id": 31,
+      "currency_name": "Czech koruna",
+      "currency_symbol": "Kč",
+      "currency_code": "CZK",
+      "currency_decimal_places": 2
+     }
+    ],
+    "earned": [],
+    "pc_earned": [],
+    "transferred": [],
+    "pc_transferred": []
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/categories/7"
+    },
+    "self": "http://firefly.test/api/v1/categories/7"
+   }
+  },
+  {
+   "type": "categories",
+   "id": "8",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Mzda",
+    "color": null,
+    "notes": "Výplata",
+    "last_activity": null,
+    "object_group_id": null,
+    "object_group_title": null,
+    "object_group_order": null,
+    "object_has_currency_setting": false,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "spent": [],
+    "pc_spent": [],
+    "earned": [
+     {
+      "sum": "45000.000000000000",
+      "currency_id": 31,
+      "currency_name": "Czech koruna",
+      "currency_symbol": "Kč",
+      "currency_code": "CZK",
+      "currency_decimal_places": 2
+     }
+    ],
+    "pc_earned": [],
+    "transferred": [],
+    "pc_transferred": []
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/categories/8"
+    },
+    "self": "http://firefly.test/api/v1/categories/8"
+   }
+  },
+  {
+   "type": "categories",
+   "id": "9",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Bez pohybu",
+    "color": null,
+    "notes": null,
+    "last_activity": null,
+    "object_group_id": null,
+    "object_group_title": null,
+    "object_group_order": null,
+    "object_has_currency_setting": false,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "spent": null,
+    "pc_spent": [],
+    "earned": null,
+    "pc_earned": [],
+    "transferred": [],
+    "pc_transferred": []
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/categories/9"
+    },
+    "self": "http://firefly.test/api/v1/categories/9"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 3,
+   "count": 3,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/categories?limit=50&page=1",
+  "first": "http://firefly.test/api/v1/categories?limit=50&page=1",
+  "last": "http://firefly.test/api/v1/categories?limit=50&page=1"
+ }
+}

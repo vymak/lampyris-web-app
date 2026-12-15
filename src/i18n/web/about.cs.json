@@ -1,0 +1,18 @@
+{
+  "web_about_privacy_server_text": "Webová aplikace komunikuje jen s vaším serverem Firefly III. Její požadavky jdou přes vlastní server této webové aplikace, který je předává vašemu Firefly III a token neukládá ani nezapisuje do logů. Nic dalšího se nekontaktuje: žádná analytika, reklamy ani sledování; písma a ikony jsou součástí aplikace.",
+  "web_about_privacy_token_text": "Přístupový token i případné vlastní hlavičky pro bránu před vaším serverem jsou v tomto prohlížeči uložené šifrovaně klíčem WebCrypto, který prohlížeč drží jako neexportovatelný. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do zavření záložky. Hlavičky se posílají jen na váš server.",
+  "web_about_privacy_settings_title": "Nastavení v prohlížeči",
+  "web_about_privacy_settings_text": "Motiv, jazyk, Skrýt částky a výchozí účet jsou uložené jen v tomto prohlížeči. Odhlášení zapomene adresu serveru, token i vlastní hlavičky.",
+  "web_about_lib_react_name": "React, React DOM",
+  "web_about_lib_react_text": "Uživatelské rozhraní",
+  "web_about_lib_router_name": "React Router",
+  "web_about_lib_router_text": "Navigace",
+  "web_about_lib_big_name": "big.js",
+  "web_about_lib_big_text": "Přesné částky",
+  "web_about_lib_roboto_name": "Roboto",
+  "web_about_lib_roboto_text": "Písmo",
+  "web_about_lib_vite_name": "Vite",
+  "web_about_lib_vite_text": "Sestavení",
+  "web_about_license_mit": "Licence MIT",
+  "web_about_license_ofl": "SIL Open Font License 1.1"
+}

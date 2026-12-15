@@ -1,0 +1,128 @@
+{
+ "data": [
+  {
+   "type": "piggy-banks",
+   "id": "1",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Dovolená",
+    "percentage": 35,
+    "start_date": "2026-01-01T00:00:00+01:00",
+    "target_date": "2027-06-30T00:00:00+02:00",
+    "order": 1,
+    "active": true,
+    "notes": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "accounts": [
+     {
+      "account_id": "1",
+      "name": "Běžný účet",
+      "current_amount": "2000.00",
+      "pc_current_amount": "2000.00"
+     },
+     {
+      "account_id": "2",
+      "name": "Spořicí účet",
+      "current_amount": "5000.00",
+      "pc_current_amount": "5000.00"
+     }
+    ],
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "target_amount": "20000.00",
+    "pc_target_amount": null,
+    "current_amount": "7000.00",
+    "pc_current_amount": "0.00",
+    "left_to_save": "13000.000000000000",
+    "pc_left_to_save": null,
+    "save_per_month": "2166.67",
+    "pc_save_per_month": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/piggy-banks/1"
+    },
+    "self": "http://firefly.test/api/v1/piggy-banks/1"
+   }
+  },
+  {
+   "type": "piggy-banks",
+   "id": "2",
+   "attributes": {
+    "created_at": "2025-01-05T10:00:00+01:00",
+    "updated_at": "2026-12-01T08:00:00+01:00",
+    "name": "Rezerva",
+    "percentage": null,
+    "start_date": "2026-01-01T00:00:00+01:00",
+    "target_date": null,
+    "order": 2,
+    "active": true,
+    "notes": null,
+    "object_group_id": null,
+    "object_group_order": null,
+    "object_group_title": null,
+    "accounts": [
+     {
+      "account_id": 2,
+      "name": "Spořicí účet",
+      "current_amount": "0.00",
+      "pc_current_amount": "0.00"
+     }
+    ],
+    "object_has_currency_setting": true,
+    "currency_id": "31",
+    "currency_name": "Czech koruna",
+    "currency_code": "CZK",
+    "currency_symbol": "Kč",
+    "currency_decimal_places": 2,
+    "primary_currency_id": "31",
+    "primary_currency_name": "Czech koruna",
+    "primary_currency_code": "CZK",
+    "primary_currency_symbol": "Kč",
+    "primary_currency_decimal_places": 2,
+    "target_amount": null,
+    "pc_target_amount": null,
+    "current_amount": "0.00",
+    "pc_current_amount": "0.00",
+    "left_to_save": null,
+    "pc_left_to_save": null,
+    "save_per_month": "0.00",
+    "pc_save_per_month": null
+   },
+   "links": {
+    "0": {
+     "rel": "self",
+     "uri": "/piggy-banks/2"
+    },
+    "self": "http://firefly.test/api/v1/piggy-banks/2"
+   }
+  }
+ ],
+ "meta": {
+  "pagination": {
+   "total": 2,
+   "count": 2,
+   "per_page": 50,
+   "current_page": 1,
+   "total_pages": 1
+  }
+ },
+ "links": {
+  "self": "http://firefly.test/api/v1/piggy-banks?limit=50&page=1",
+  "first": "http://firefly.test/api/v1/piggy-banks?limit=50&page=1",
+  "last": "http://firefly.test/api/v1/piggy-banks?limit=50&page=1"
+ }
+}

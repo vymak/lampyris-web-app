@@ -1,0 +1,36 @@
+{
+ "data": {
+  "type": "categories",
+  "id": "11",
+  "attributes": {
+   "created_at": "2025-01-05T10:00:00+01:00",
+   "updated_at": "2026-12-01T08:00:00+01:00",
+   "name": "Testovací kategorie",
+   "color": null,
+   "notes": null,
+   "last_activity": "2026-12-01T09:30:00.000000Z",
+   "object_group_id": "3",
+   "object_group_title": "Rodina",
+   "object_group_order": 1,
+   "object_has_currency_setting": false,
+   "primary_currency_id": "31",
+   "primary_currency_name": "Czech koruna",
+   "primary_currency_code": "CZK",
+   "primary_currency_symbol": "Kč",
+   "primary_currency_decimal_places": 2,
+   "spent": null,
+   "pc_spent": null,
+   "earned": null,
+   "pc_earned": null,
+   "transferred": null,
+   "pc_transferred": null
+  },
+  "links": {
+   "0": {
+    "rel": "self",
+    "uri": "/categories/11"
+   },
+   "self": "http://firefly.test/api/v1/categories/11"
+  }
+ }
+}

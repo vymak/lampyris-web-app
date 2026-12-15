@@ -1,0 +1,97 @@
+# Lampyris web: porting guide
+
+The web app is a port of the Android app Lampyris (Kotlin, Jetpack Compose) to React + TypeScript. **The Android app
+is the source of truth** for behaviour, texts, layout and colours. The goal is the same interface: a user of the
+Android app should find every screen, card, button and text at the same place.
+
+Android repository (Windows): `C:\Users\vymet\AndroidStudio\firefly-iii`, from WSL `/mnt/c/Users/vymet/AndroidStudio/firefly-iii`.
+- Screens: `app/src/main/java/cz/vymak/lampyris/ui/<feature>/` (Screen, ViewModel, UiState, sections)
+- Texts: `app/src/main/res/values/strings_<feature>.xml` (English) and `values-cs/` (Czech)
+- Docs: `docs/ARCHITECTURE.md` (screen contracts, conventions), `docs/UI_KIT.md`, `docs/API_NOTES.md`
+- Screenshots of the Android app (Czech, demo data, dark theme): `/home/vymak/project/lampyris/source/screens/cs/*.png`
+  (Windows: `\\wsl.localhost\ubuntu-24.04\home\vymak\project\lampyris\source\screens\cs\`) — look at them.
+
+Web app: `/home/vymak/project/app-lampyris` (Windows: `\\wsl.localhost\ubuntu-24.04\home\vymak\project\app-lampyris`).
+
+## Stack
+React 19, react-router 8 (`useNavigate`, `useParams`, `useSearchParams`, `Link`), TypeScript (strict), Vite, big.js for
+amounts. No UI library: own components in `src/ui`. No other npm packages.
+
+## Layers (read these files before writing a screen)
+| Android | Web |
+|---|---|
+| `domain/model/*`, `FireflyRepository`, `ManagementRepository`, `ExtrasRepository`, `AttachmentRepository` | `src/domain/models.ts`, `src/domain/repository.ts` (`DataSource` = `{ firefly, management, extras, attachments, changes }`) |
+| `TransactionGroup` properties, `mergePage`, `signedAmount`, `counterpartyText` | `src/domain/transactions.ts` |
+| `ui/common/Period` | `src/domain/period.ts` |
+| `FireflyException` | `src/domain/errors.ts` (`FireflyError`, `kind`) |
+| `ui/format/*` | `src/format/money.ts`, `date.ts`, `amountExpression.ts` |
+| `R.string.x`, `pluralStringResource`, `AppTexts.pick` | `t('x', ...args)`, `tp('x', count, ...args)`, `pick(cs, en)` from `src/i18n/i18n.ts` |
+| ViewModel + LoadState + ChangeGate | `useLoad(source => ..., deps)` and `usePagedTransactions(...)` from `src/app/data.tsx` (reload after every write automatically) |
+| `LocalAppContainer.current.repository` | `useData()` from `src/app/data.tsx` |
+| `ui/navigation/Routes.kt` | `src/app/paths.ts` (`paths.transaction(id)` …), routes in `src/app/routes.tsx` |
+| `ui/theme` | CSS custom properties in `src/theme/theme.css`, component classes in `src/theme/components.css` |
+| `ui/components/*` | `src/ui/components/*` (see below), icons `src/ui/Icon.tsx` |
+| `ui/charts/*` | `src/ui/charts/Charts.tsx` (`LineChart`, `BarChart`, `DonutChart`, `ChartLegend`, `Sparkline`, `CHART_PALETTE`), `Progress.tsx` (`BudgetProgressBar`, `ProgressRing`, `budgetProgressColor`), `chartMath.ts` |
+| Settings (DataStore) | `src/data/settings.ts` (`useSettings()`, `updateSettings()`) |
+
+## Components (src/ui/components)
+- `Screen` — the screen with its top app bar: `title`, `subtitle`, `onBack` (arrow) or `onClose` (X of editors),
+  `actions` (IconButtons, `OverflowMenu`), `fab`, `wide`. Every screen renders exactly one `Screen`.
+- `Buttons`: `Button` (variant filled | tonal | outlined | text | danger | danger-text, `icon`, `busy`), `IconButton`
+  (`icon`, `label` required), `Fab` (the amber "Přidat" FAB, `to` or `onClick`).
+- `Cards`: `Card` (`onClick`, `padding`), `HeroCard`, `StatCard`, `CircleIcon`, `SectionHeader` (title + "Vše ›"),
+  `InfoBanner` (tone info | success | warning | error), `Badge`, `SplitBadge`.
+- `Money`: `MoneyText` (`type` = transaction type colours and sign, `colorBySign`, `showPlusSign`), `MoneyOf`,
+  `MoneyList`, `useMoneyString()`, `colorForType`, `containerForType`. Hide amounts is handled inside.
+- `States`: `LoadingState` (`skeleton`), `SkeletonList`, `Skeleton`, `ErrorState` (`error`, `onRetry`), `EmptyState`.
+- `errors.ts`: `errorMessage(e)`, `errorTitle(e)`, `errorIcon(e)`.
+- `TransactionList`: `TransactionListItem`, `TransactionTypeIcon`, `DayHeader`, `DayGroupedTransactions`.
+- `Fields`: `TextField` (`leadingIcon`, `suffix`, `trailing`, `error`, `supportingText`, `labelBackground` = the colour
+  behind the field, e.g. `var(--surface-container)` inside a card), `TextArea`, `SelectField`, `AutocompleteField`,
+  `Switch`, `SwitchRow`, `Chip`, `SegmentedButtons`, `SearchField`.
+- `Dialogs`: `Dialog`, `ConfirmDialog` (`destructive`, `busy`), `BottomSheet`, `OverflowMenu`. Like on Android, dialogs
+  never close themselves: keep an `open` state and clear it in `onDismiss`/`onConfirm`.
+- `Snackbar`: `useSnackbar().show(text, { actionLabel, onAction })`.
+- `PeriodSelector` (`value`, `onChange`), `DateRangeDialog`.
+- `labels.ts`: `transactionTypeLabel`, `transactionTypeIcon`, `accountTypeLabel`, `accountListTypeLabel`,
+  `accountRoleLabel`, `liabilityTypeLabel`, `accountSubtitle`, `repeatFrequencyLabel`, `accountIcon`, `accountIconOf`,
+  `maskedAccountNumber`.
+- CSS helpers: `stack`, `row`, `grow`, `gap-8|12|16|24`, `grid-2`, `mt-8|16|24`, `ellipsis`, type scale classes
+  (`title-medium`, `body-medium`, `label-medium`, `amount-hero|large|medium|list|small`…), colour classes
+  (`on-surface-variant`, `c-income`, `c-expense`…), `lp-list` + `lp-list-item` for list rows.
+
+Icons: `<Icon icon="ReceiptLong" />` = `Icons.Rounded.ReceiptLong`, `"Outlined.Dashboard"` = `Icons.Outlined.Dashboard`.
+All icons the Android app uses are available (the type `IconName` lists them). Do not edit `tools/icons.txt`.
+
+## Conventions
+- One folder per feature: `src/screens/<feature>/`. The screen file is the default export named in
+  `src/app/routes.tsx`; put helpers, sections, dialogs and pure logic (with `*.test.ts` vitest tests) next to it.
+  Do not edit files outside your folders unless your brief says so. Need a shared component that is missing? Build
+  it in your folder and mention it in your report.
+- Texts: reuse the Android keys (`t('dashboard_title')`). A text the web needs and Android does not have goes into
+  `src/i18n/web/<feature>.en.json` and `<feature>.cs.json` (flat object, keys prefixed `web_<feature>_`, both
+  languages, same placeholders). Never hard-code UI text.
+- Amounts are `Big`; format only with `src/format/money.ts` or `MoneyText`. Number only for chart geometry
+  (`toChartNumber`).
+- Dates: `LocalDate` strings and helpers from `src/lib/dates.ts`; display only via `src/format/date.ts`.
+- Navigation: `const navigate = useNavigate()`; `navigate(paths.x(...))`; back = `navigate(-1)`. Detail screens
+  read ids with `useParams()`.
+- Errors: catch, show `errorMessage(e)` (snackbar or `ErrorState`/`InfoBanner`). Writes are never retried automatically.
+  Deletes and irreversible actions always go through `ConfirmDialog` like on Android.
+- Layout: the content column is max 760 px (`Screen wide` = 1180 px). Lists use `lp-list` with `lp-list-item` rows
+  (or `Card`s as the Android screen does). On wide screens a dashboard may use 2 columns, but keep the Android order.
+- Accessibility: every `IconButton` has a `label`; amounts never colour-only (sign or icon too).
+
+## Not on the web (leave out, no dead buttons)
+- AI features (receipt scan, "Zadat větou", rule suggestions, the AI chat, AI settings): they need the Google Play
+  purchase, and the GitHub build of the Android app does not offer them either.
+- Android-only: home screen widget, Quick Settings tile, launcher shortcuts, sharing into the app, payments from
+  notifications, notifications and their settings, the watch, app lock (biometrics), local network permission.
+- The editor's camera: on the web, attachments come from a file picker (`<input type="file">`, images and PDF).
+
+## Verify
+From WSL in the web folder (`source ~/.nvm/nvm.sh` first):
+- `npx tsc -p . --noEmit` — zero errors in your files (others are working in parallel; ignore their errors).
+- `npx vitest run src/screens/<feature>` — your tests pass.
+From Git Bash: `MSYS_NO_PATHCONV=1 wsl -d ubuntu-24.04 --cd /home/vymak/project/app-lampyris -- bash -lc "source ~/.nvm/nvm.sh && ..."`.
+Do not start dev servers or browsers; the lead checks the screens visually at the end.

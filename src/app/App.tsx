@@ -1,0 +1,109 @@
+/*
+ * The app root (Android: ui/AppRoot.kt): theme, the onboarding gate, the data source and the router.
+ */
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { appRoutes } from './routes';
+import { DataProvider } from './data';
+import { SnackbarProvider } from '@/ui/components/Snackbar';
+import { LoadingState } from '@/ui/components/States';
+import { useSettings, loadCredentials, signOut, type Credentials, type ThemeMode } from '@/data/settings';
+import { fetchServerConfig, type ApiConfig } from '@/data/api/http';
+import { demoDataSource, serverDataSource } from '@/data/dataSource';
+import type { DataSource } from '@/domain/repository';
+import OnboardingScreen from '@/screens/onboarding/OnboardingScreen';
+import { language } from '@/i18n/i18n';
+
+export interface WebConfig extends ApiConfig {
+  version: string;
+}
+
+const ConfigContext = createContext<WebConfig>({ fixedServer: null, version: 'dev' });
+
+/** The web server's configuration (/config.json): fixed Firefly III address, version. */
+export function useWebConfig(): WebConfig {
+  return useContext(ConfigContext);
+}
+
+function useApplyTheme(mode: ThemeMode) {
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = mode === 'dark' || (mode === 'system' && media.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#081e26' : '#f4fafb');
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [mode]);
+}
+
+function ConnectedApp({ source }: { source: DataSource }) {
+  const router = useMemo(() => createBrowserRouter(appRoutes), []);
+  return (
+    <DataProvider source={source}>
+      <RouterProvider router={router} />
+    </DataProvider>
+  );
+}
+
+export function App() {
+  const settings = useSettings();
+  useApplyTheme(settings.themeMode);
+  const [config, setConfig] = useState<WebConfig | null>(null);
+  const [credentials, setCredentials] = useState<Credentials | null | undefined>(undefined);
+
+  useEffect(() => {
+    document.documentElement.lang = language();
+    void fetchServerConfig().then(setConfig);
+  }, []);
+
+  useEffect(() => {
+    if (settings.connectionMode !== 'server') {
+      setCredentials(null);
+      return;
+    }
+    let cancelled = false;
+    void loadCredentials().then(async (c) => {
+      if (cancelled) return;
+      // The tab-only token is gone (tab closed) or the key was lost: back to onboarding.
+      if (!c) await signOut();
+      setCredentials(c);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.connectionMode, settings.serverUrl]);
+
+  // undefined = still being created; null = not connected (onboarding).
+  const [source, setSource] = useState<DataSource | null | undefined>(undefined);
+  useEffect(() => {
+    if (!config) return;
+    let cancelled = false;
+    let pending: Promise<DataSource | null>;
+    if (settings.connectionMode === 'demo') pending = demoDataSource();
+    else if (settings.connectionMode === 'server' && credentials) pending = serverDataSource(credentials, config);
+    else if (settings.connectionMode === 'server' && credentials === undefined) return;
+    else pending = Promise.resolve(null);
+    setSource(undefined);
+    void pending.then((s) => {
+      if (!cancelled) setSource(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // A new language reloads the page, so the demo data is seeded again in it.
+  }, [config, settings.connectionMode, credentials]);
+
+  let content;
+  if (!config || source === undefined) content = <LoadingState />;
+  else if (!source) content = <OnboardingScreen />;
+  else content = <ConnectedApp key={`${settings.connectionMode}:${settings.serverUrl ?? ''}`} source={source} />;
+
+  return (
+    <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev' }}>
+      <SnackbarProvider>{content}</SnackbarProvider>
+    </ConfigContext.Provider>
+  );
+}

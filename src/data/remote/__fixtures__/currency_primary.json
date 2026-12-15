@@ -1,0 +1,1 @@
+{"data":{"type":"currencies","id":"31","attributes":{"created_at":"2025-01-05T10:00:00+01:00","updated_at":"2025-01-05T10:00:00+01:00","native":true,"default":true,"primary":true,"enabled":true,"name":"Czech koruna","code":"CZK","symbol":"Kč","decimal_places":2},"links":{"0":{"rel":"self","uri":"/currencies/31"},"self":"http://firefly.test/api/v1/currencies/31"}}}

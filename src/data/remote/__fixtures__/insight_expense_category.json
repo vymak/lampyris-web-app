@@ -1,0 +1,34 @@
+[
+ {
+  "id": "7",
+  "name": "Potraviny",
+  "difference": "-1360.000000000000",
+  "difference_float": -1360,
+  "currency_id": "31",
+  "currency_code": "CZK"
+ },
+ {
+  "id": "9",
+  "name": "Bydlení",
+  "difference": "-8500.500000000000",
+  "difference_float": -8500.5,
+  "currency_id": "31",
+  "currency_code": "CZK"
+ },
+ {
+  "id": "12",
+  "name": "Prázdná",
+  "difference": "0",
+  "difference_float": 0,
+  "currency_id": "31",
+  "currency_code": "CZK"
+ },
+ {
+  "id": "7",
+  "name": "Potraviny",
+  "difference": "-12.340000000000",
+  "difference_float": -12.34,
+  "currency_id": "2",
+  "currency_code": "EUR"
+ }
+]

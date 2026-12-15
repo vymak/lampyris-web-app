@@ -1,0 +1,11 @@
+{
+  "web_onboarding_server_hint": "The address of your Firefly III server as this web app's server reaches it.",
+  "web_onboarding_remember": "Remember on this device",
+  "web_onboarding_remember_hint": "Without it, the token is kept only until you close this browser tab.",
+  "web_onboarding_server_fixed": "This installation connects to %1$s.",
+  "web_proxy_forbidden": "This installation does not allow connecting to that server.",
+  "web_not_found_title": "Page not found",
+  "web_back_home": "Back to Overview",
+  "web_coming_soon": "This part of the web version is not finished yet.",
+  "web_open_menu": "Menu"
+}
