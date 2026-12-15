@@ -31,6 +31,8 @@ import { AttachmentsSection, UploadFailureDialog, UploadProgressBar } from './Ed
 import { AiConsentDialog } from './AiConsentDialogs';
 import { AiBlock, parseAutoStart, type EditorAutoStart } from './EditorAi';
 import { extractRequestOf } from './extractRequest';
+import { scannableKind } from './receiptLogic';
+import { useFileDrop, usePasteFiles } from '@/screens/receipts/fileDrop';
 import {
   AccountPickerField, AccountPickerSheet, BudgetField, CalculatorAmountField, CounterpartyField, DateTimeFields, EditorSection,
   ForeignAmountSection, HeroAmountField, SECTION_BG, SubscriptionChip, SuggestField, TagsField, TotalHero, useFocusWithin,
@@ -183,7 +185,8 @@ function TransactionEditorContent({ params, autoStart }: { params: EditorParams;
   );
 
   return (
-    <Screen title={editorTitle(state)} onClose={close} actions={saveButton}>
+    // Keyboard shortcuts (src/screens/palette): Ctrl+Enter saves like the Save button, only while it is enabled.
+    <Screen title={editorTitle(state)} onClose={close} actions={saveButton} onSaveShortcut={state.canSave ? editor.onSave : undefined}>
       {state.load === 'loading' ? (
         <div className="ed-form" aria-busy="true" aria-label={t('common_loading')}>
           <Skeleton height={48} radius={24} />
@@ -238,6 +241,20 @@ function EditorForm({ editor, autoStart }: { editor: TransactionEditor; autoStar
     if (ai.getSettings().consentGiven) editor.onScanAttachment(id);
     else setExtractConsentFor(id);
   };
+  // Files dropped on the editor or pasted (Ctrl+V) become pending attachments; with the AI set up, an image or a PDF
+  // offers "Vytěžit" right away (the same reading as the attachment's own button, consent first).
+  const snackbar = useSnackbar();
+  const dropAnchor = useRef<HTMLDivElement>(null);
+  const takeFiles = (files: File[]) => {
+    const added = editor.onFilesPicked(files);
+    if (added.length === 0) return;
+    const scannable = aiReady && isFullyEditable(editor.stateRef.current.form) ? added.find((a) => scannableKind(a.mime, a.name)) : undefined;
+    const text = added.length === 1 ? t('web_receipts_added', added[0].name) : t('web_receipts_added_many', added.length);
+    if (scannable) snackbar.show(text, { actionLabel: t('editor_attachment_extract'), onAction: () => extract(scannable.id), durationMs: 10000 });
+    else snackbar.show(text);
+  };
+  const dropOverlay = useFileDrop(dropAnchor, { enabled: !state.saving, text: t('web_receipts_drop_editor'), onFiles: takeFiles });
+  usePasteFiles(!state.saving, takeFiles);
   const form = state.form;
   const currency = assetCurrencyOf(state);
   const first = form.splits[0];
@@ -245,7 +262,7 @@ function EditorForm({ editor, autoStart }: { editor: TransactionEditor; autoStar
   const error = (field: EditorField, splitKey?: number) => state.errors.get(fieldKey(field, splitKey)) ?? null;
 
   return (
-    <div className="ed-form">
+    <div className="ed-form" ref={dropAnchor}>
       {isFullyEditable(form) ? (
         <SegmentedButtons<TransactionType>
           value={form.type}
@@ -349,6 +366,7 @@ function EditorForm({ editor, autoStart }: { editor: TransactionEditor; autoStar
           onDismiss={() => setExtractConsentFor(null)}
         />
       ) : null}
+      {dropOverlay}
     </div>
   );
 }

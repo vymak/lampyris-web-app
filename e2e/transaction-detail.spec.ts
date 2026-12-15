@@ -1,5 +1,5 @@
 /* Transaction detail: attachments (upload, delete), links between transactions, delete. */
-import { test, expect, openDemo, go, txRow, snackbar, createWithdrawal, tinyPng, accountBalance, topBar } from './demo';
+import { test, expect, openDemo, go, txRow, snackbar, createWithdrawal, tinyPng, accountBalance, topBar, isDesktop } from './demo';
 
 test('the detail shows the transaction and its sections', async ({ page }) => {
   await openDemo(page, '/transactions');
@@ -63,13 +63,16 @@ test('two transactions can be linked and unlinked', async ({ page }) => {
   await expect(main.getByRole('button', { name: /^Možnosti propojení/ })).toHaveCount(0);
 });
 
-test('deleting a transaction removes it and restores the balance', async ({ page }) => {
+test('deleting a transaction removes it and restores the balance', async ({ page }, info) => {
   await openDemo(page, '/transactions');
   const before = await accountBalance(page, 'Běžný účet');
   await createWithdrawal(page, { amount: '999', description: 'E2E ke smazání' });
   expect(await accountBalance(page, 'Běžný účet')).toBeCloseTo(before - 999, 2);
   await go(page, '/transactions');
   await txRow(page, 'E2E ke smazání').click();
+  // Wait for the detail (on desktop it opens beside the list: two top bars), so the menu is the detail's.
+  await expect(page).toHaveURL(/\/transactions\/\d+$/);
+  await expect(page.getByRole('banner')).toHaveCount(isDesktop(info) ? 2 : 1);
 
   await topBar(page).getByRole('button', { name: 'Další možnosti' }).click();
   await page.getByRole('menuitem', { name: 'Smazat' }).click();

@@ -6,8 +6,10 @@
  * the list of a master-detail layout, its detail pane or the editor's side sheet. A pane or sheet is its own scroll
  * container: the top bar sticks inside it, the FAB sits at its bottom and its title wins the document title.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconButton } from './Buttons';
+import { useHotkeys } from '../useHotkeys';
+import { isTypingTarget } from '../hotkeys';
 import { t } from '@/i18n/i18n';
 
 export type ScreenFrameKind = 'page' | 'master' | 'pane' | 'sheet';
@@ -101,11 +103,25 @@ export interface ScreenProps {
   wide?: boolean;
   /** Content without the side padding (full-width lists). */
   flush?: boolean;
+  /**
+   * Ctrl+Enter (⌘+Enter) in an editor: its save, the same as its Save button. Pass it only while saving is possible
+   * (undefined while the button is disabled). Web only.
+   */
+  onSaveShortcut?: () => void;
   children: ReactNode;
 }
 
-export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, flush, children }: ScreenProps) {
+/** A menu or a non-modal popup (an inline editor of the table) is open: its own Esc closes it first. */
+function popupOpen(root: HTMLElement | null): boolean {
+  for (const el of document.querySelectorAll('[role="menu"], [role="dialog"]:not([aria-modal="true"])')) {
+    if (el !== root && !el.contains(root)) return true;
+  }
+  return false;
+}
+
+export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, flush, onSaveShortcut, children }: ScreenProps) {
   const frame = useScreenFrame();
+  const rootRef = useRef<HTMLDivElement>(null);
   const scrolled = useScrolledPast(4);
   useDocumentTitle(typeof title === 'string' ? title : null);
 
@@ -119,8 +135,40 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
   const Heading = besideDetail ? 'h2' : 'h1';
   const contentClass = `lp-content${wide ? ' wide' : ''}${flush ? ' flush' : ''}`;
 
+  // Keyboard (web only): Esc closes a pane or the editor's side sheet like its X (a text field is left first, so a
+  // second Esc closes); Ctrl+Enter saves an editor. Both only while no dialog covers the screen.
+  const escClose = isEmbedded(frame) ? (onClose ?? closePane) : undefined;
+  useHotkeys(
+    [
+      escClose && {
+        keys: 'escape',
+        allowInInputs: true,
+        scope: () => rootRef.current,
+        when: (e) => {
+          if (e.defaultPrevented || popupOpen(rootRef.current)) return false;
+          const target = e.target as HTMLElement | null;
+          // A field elsewhere (the list's search beside the pane) keeps its own Esc; an open suggestion list closes first.
+          if (target && isTypingTarget(target)) return !!rootRef.current?.contains(target) && target.getAttribute('aria-expanded') !== 'true';
+          return true;
+        },
+        handler: (e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && isTypingTarget(target)) target.blur();
+          else escClose();
+        },
+      },
+      onSaveShortcut && {
+        keys: 'mod+enter',
+        allowInInputs: true,
+        scope: () => rootRef.current,
+        handler: () => onSaveShortcut(),
+      },
+    ],
+    [!!escClose, !!onSaveShortcut],
+  );
+
   return (
-    <div className={`lp-screen${isEmbedded(frame) ? ' embedded' : ''}`}>
+    <div ref={rootRef} className={`lp-screen${isEmbedded(frame) ? ' embedded' : ''}`}>
       <header className={`lp-topbar${scrolled ? ' scrolled' : ''}${wide ? ' wide' : ''}`}>
         <div className="lp-topbar-inner">
           {back ? <IconButton className="lp-topbar-nav" icon="ArrowBack" label={t('common_back')} tone="on-surface" onClick={back} /> : null}

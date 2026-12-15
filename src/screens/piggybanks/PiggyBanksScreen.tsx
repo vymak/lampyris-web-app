@@ -1,7 +1,8 @@
 /*
  * Piggy banks ("Pokladničky", Android: ui/piggybanks/PiggyBanksScreen.kt + PiggyBanksViewModel.kt): a summary of the
  * savings, the piggy banks grouped by their object group and a sheet to add or withdraw money. The FAB creates a new
- * piggy bank; the edit button of a card opens its editor.
+ * piggy bank; the edit button of a card opens its editor. On desktop (web only) the editor opens in the pane beside the
+ * list (MasterDetail), also by a click on the card; adding and withdrawing money stay dialogs.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -15,6 +16,7 @@ import { t } from '@/i18n/i18n';
 import { Button, Fab } from '@/ui/components/Buttons';
 import { SectionHeader } from '@/ui/components/Cards';
 import { useMoneyString } from '@/ui/components/Money';
+import { useMasterDetail, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
@@ -42,6 +44,8 @@ export default function PiggyBanksScreen() {
   const source = useData();
   const snackbar = useSnackbar();
   const money = useMoneyString();
+  const split = !!useMasterDetail()?.split;
+  const selected = useSelectedDetail();
   const loaded = useLoad(async (s) => {
     // The primary currency only decides which currency the summary shows, so a failure is not fatal.
     const [primary, piggyBanks] = await Promise.all([s.firefly.primaryCurrency().catch(() => null), s.firefly.piggyBanks()]);
@@ -150,6 +154,8 @@ export default function PiggyBanksScreen() {
                   onAdd={() => openSheet(item.piggyBank.id, 'add')}
                   onWithdraw={() => openSheet(item.piggyBank.id, 'withdraw')}
                   onEdit={() => navigate(paths.editPiggyBank(item.piggyBank.id))}
+                  onOpen={split ? () => navigate(paths.editPiggyBank(item.piggyBank.id)) : undefined}
+                  selected={item.piggyBank.id === selected}
                 />
               ))}
             </section>

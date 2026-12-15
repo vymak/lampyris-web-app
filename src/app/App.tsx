@@ -13,6 +13,7 @@ import { demoDataSource, serverDataSource } from '@/data/dataSource';
 import type { DataSource } from '@/domain/repository';
 import OnboardingScreen from '@/screens/onboarding/OnboardingScreen';
 import { language } from '@/i18n/i18n';
+import { PwaUpdates } from '@/pwa/PwaUi';
 
 export interface WebConfig extends ApiConfig {
   version: string;
@@ -108,7 +109,10 @@ export function App() {
 
   return (
     <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev', demo: true, imap: false }}>
-      <SnackbarProvider>{content}</SnackbarProvider>
+      <SnackbarProvider>
+        {content}
+        <PwaUpdates />
+      </SnackbarProvider>
     </ConfigContext.Provider>
   );
 }

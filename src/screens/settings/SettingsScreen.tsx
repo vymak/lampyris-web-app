@@ -28,6 +28,8 @@ import { Icon } from '@/ui/Icon';
 import { AiSettingsSection } from './AiSettingsSection';
 import { CustomHeadersSheet } from './CustomHeadersSheet';
 import { EmailSettingsSection } from './EmailSettingsSection';
+import { PwaSettingsSection } from '@/pwa/PwaUi';
+import { forgetRecent, openShortcutsHelp } from '@/screens/palette/paletteStore';
 import { RadioRow, SettingsItem, SettingsSection, SettingsSwitchItem } from './SettingsComponents';
 
 /** Options of the theme dialog: dark (the default) first. */
@@ -67,7 +69,11 @@ export default function SettingsScreen() {
     window.history.replaceState(null, '', paths.dashboard());
     // Templates belong to the server (Android deletes them on sign out too).
     const key = dataSourceKey();
-    if (key) removeTemplateSource(key);
+    if (key) {
+      removeTemplateSource(key);
+      // So do the quick search's recent items.
+      forgetRecent(key);
+    }
     await signOut();
   };
 
@@ -91,6 +97,8 @@ export default function SettingsScreen() {
             onClick={() => setDialog('language')}
           />
           <SettingsItem title={t('settings_theme')} icon={THEME_ICON[settings.themeMode]} supporting={t(THEME_LABEL[settings.themeMode])} onClick={() => setDialog('theme')} />
+          {/* Web only: the keyboard shortcuts (src/screens/palette). */}
+          <SettingsItem title={t('web_palette_shortcuts')} icon="Keyboard" supporting={t('web_palette_shortcuts_supporting')} onClick={openShortcutsHelp} />
         </SettingsSection>
 
         <SettingsSection title={t('settings_section_privacy')}>
@@ -196,6 +204,8 @@ export default function SettingsScreen() {
             </>
           )}
         </SettingsSection>
+
+        <PwaSettingsSection />
 
         <SettingsSection title={t('settings_section_about')}>
           <SettingsItem title={t('settings_app_version')} icon="Info" supporting={`${t('app_name')} ${config.version}`} />

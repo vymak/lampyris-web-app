@@ -111,6 +111,10 @@
   background: var(--secondary-container); color: var(--on-secondary-container);
 }
 .lp-list-item[aria-current='true'] .lp-list-item-supporting, .lp-list-item.selected .rules-row-summary { color: var(--on-secondary-container); }
+.lp-list-item.selected .lp-list-item-supporting { color: var(--on-secondary-container); }
+.recur-row[aria-current='true'], .recur-row[aria-current='true']:hover { background: var(--secondary-container); color: var(--on-secondary-container); }
+/* Cards with more inside (piggy banks, subscriptions) keep their colours and get a primary outline. */
+.lp-card[aria-current='true'] { box-shadow: 0 0 0 2px var(--primary); }
 
 /* The transaction editor over another screen: a modal side sheet from the right. */
 .lp-side-sheet-scrim {

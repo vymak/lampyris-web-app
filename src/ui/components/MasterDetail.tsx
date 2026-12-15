@@ -8,6 +8,9 @@
  *
  * While a child is open the URL no longer carries the list's filters (?q=, ?tab= …), so the list reads them through
  * useMasterSearchParams(), which remembers the last ones the list had.
+ *
+ * Every detail and every editor of an object opens this way (also "Nový …"); usePaneExit() gives them the same way
+ * out: after a save the saved object's detail (or the pane clears), after a delete the pane clears.
  */
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createSearchParams, useLocation, useNavigate, useOutlet, useSearchParams, type SetURLSearchParams } from 'react-router';
@@ -68,6 +71,67 @@ export function useMasterSearchParams(): [URLSearchParams, SetURLSearchParams] {
     [childOpen, setParams, pinned, navigate, base],
   );
   return [childOpen ? pinned : params, set];
+}
+
+/** Goes back one entry when the app's history has one, else replaces the page with [fallback]. */
+function backOr(navigate: ReturnType<typeof useNavigate>, fallback: string): void {
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  if (idx > 0) void navigate(-1);
+  else void navigate(fallback, { replace: true });
+}
+
+export interface PaneExit {
+  /** Beside the list (desktop). */
+  split: boolean;
+  /** The editor was opened from the object's detail (navigation state { fromDetail: true }). */
+  fromDetail: boolean;
+  /**
+   * Leaving without saving (the X, Esc, Zrušit): back to the detail it was opened from; beside the list otherwise the
+   * pane clears; elsewhere back (or [fallback] when the app was opened on the editor's URL).
+   */
+  close: (fallback: string) => void;
+  /**
+   * After a save: the saved object's [detail] (back to it when the editor came from it); an object without a detail
+   * (null) closes the editor like close().
+   */
+  saved: (detail: string | null, fallback: string) => void;
+  /** After a delete: beside the list the pane clears; elsewhere back (or [fallback]). */
+  deleted: (fallback: string) => void;
+}
+
+/**
+ * How a detail or editor leaves, the same in every list (web only): see docs/WEB_PORTING_GUIDE.md, desktop layout.
+ * Outside a master-detail layout it simply goes back.
+ */
+export function usePaneExit(): PaneExit {
+  const md = useMasterDetail();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const split = !!md?.split;
+  const fromDetail = (location.state as { fromDetail?: boolean } | null)?.fromDetail === true;
+  const close = md?.close;
+  return useMemo<PaneExit>(
+    () => ({
+      split,
+      fromDetail,
+      close: (fallback) => {
+        if (split && !fromDetail && close) close();
+        else backOr(navigate, fallback);
+      },
+      saved: (detail, fallback) => {
+        if (detail === null) {
+          if (split && close) close();
+          else backOr(navigate, fallback);
+        } else if (fromDetail) backOr(navigate, detail);
+        else void navigate(detail, { replace: true });
+      },
+      deleted: (fallback) => {
+        if (split && close) close();
+        else backOr(navigate, fallback);
+      },
+    }),
+    [split, fromDetail, close, navigate],
+  );
 }
 
 export interface MasterDetailProps {

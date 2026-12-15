@@ -9,7 +9,7 @@ import { formatPercent } from '@/format/money';
 import { t, tp } from '@/i18n/i18n';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, IconButton } from '@/ui/components/Buttons';
-import { Card, CircleIcon, HeroCard } from '@/ui/components/Cards';
+import { CircleIcon, HeroCard } from '@/ui/components/Cards';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
 import { BudgetProgressBar, ProgressRing } from '@/ui/charts/Progress';
 import type { PiggyBankUi, PiggyBanksSummary } from './piggyBanks';
@@ -162,14 +162,30 @@ function Details({ item, today, currency }: { item: PiggyBankUi; today: LocalDat
 /**
  * One piggy bank: progress ring (or a savings icon without a target), name, saved of target, target date with the
  * monthly amount needed, linked accounts, notes and the add/withdraw actions (only those that can succeed).
+ *
+ * Desktop (web only): [onOpen] makes a click anywhere on the card (outside its buttons) open the editor beside the
+ * list, like the edit button does for the keyboard; [selected] highlights the card whose editor is open.
  */
-export function PiggyBankCard({ item, today, onAdd, onWithdraw, onEdit }: { item: PiggyBankUi; today: LocalDate; onAdd: () => void; onWithdraw: () => void; onEdit?: () => void }) {
+export function PiggyBankCard({
+  item, today, onAdd, onWithdraw, onEdit, onOpen, selected,
+}: { item: PiggyBankUi; today: LocalDate; onAdd: () => void; onWithdraw: () => void; onEdit?: () => void; onOpen?: () => void; selected?: boolean }) {
   const piggy = item.piggyBank;
   const currency = piggy.currency;
   const target = piggy.targetAmount && piggy.targetAmount.gt(0) ? piggy.targetAmount : null;
   const variant = 'var(--on-surface-variant)';
   return (
-    <Card padding="none">
+    <div
+      className={`lp-card${onOpen ? ' clickable' : ''}`}
+      aria-current={selected ? 'true' : undefined}
+      onClick={
+        onOpen
+          ? (e) => {
+              // The card's own buttons (add, withdraw, edit) keep their action.
+              if (!(e.target as HTMLElement).closest('button, a')) onOpen();
+            }
+          : undefined
+      }
+    >
       <div style={{ padding: 20 }}>
         <div className="row" style={{ gap: 16 }}>
           <ProgressIndicator item={item} />
@@ -216,6 +232,6 @@ export function PiggyBankCard({ item, today, onAdd, onWithdraw, onEdit }: { item
           </div>
         ) : null}
       </div>
-    </Card>
+    </div>
   );
 }

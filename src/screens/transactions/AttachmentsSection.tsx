@@ -20,6 +20,8 @@ import type { IconName } from '@/ui/Icon';
 import { formatDate } from '@/format/date';
 import { dateOf } from '@/lib/dates';
 import { t, tp } from '@/i18n/i18n';
+import { useFileDrop, usePasteFiles } from '@/screens/receipts/fileDrop';
+import { intakeAttachments } from '@/screens/receipts/fileIntake';
 import {
   ATTACHMENT_ACCEPT, MAX_ATTACHMENT_BYTES, attachmentDisplayName, attachmentKind, attachmentKindIcon, formatFileSize,
   inlineViewMime, sanitizeFileName, showAttachmentsCard, splitNumberOf, uploadFileName,
@@ -59,6 +61,8 @@ export interface AttachmentsController {
   download: (a: Attachment) => void;
   remove: (id: string) => void;
   pick: (file: File) => void;
+  /** Several files (dropped or pasted): uploaded one after another. */
+  pickFiles: (files: File[]) => void;
   chooseSplit: (journalId: string) => void;
   cancelPending: () => void;
   retryUpload: () => void;
@@ -79,6 +83,12 @@ export function useAttachments(transactionId: string, group: TransactionGroup | 
   const groupRef = useRef(group);
   groupRef.current = group;
   const uploadingRef = useRef(false);
+  /** Dropped or pasted files waiting for the current upload (or split choice) to finish. */
+  const queue = useRef<File[]>([]);
+  const nextQueued = () => {
+    const next = queue.current.shift();
+    if (next) pick(next);
+  };
 
   // Downloaded files as object URLs (Android: the cached download), released a while after leaving the screen so
   // a tab that has just been opened can still finish loading.
@@ -188,6 +198,7 @@ export function useAttachments(transactionId: string, group: TransactionGroup | 
       .finally(() => {
         uploadingRef.current = false;
         setUploading(null);
+        nextQueued();
       });
   };
 
@@ -208,6 +219,16 @@ export function useAttachments(transactionId: string, group: TransactionGroup | 
       return;
     }
     offer({ file, name: uploadFileName(file.name), journalId: null });
+  };
+
+  const pickFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    if (uploadingRef.current || pending) {
+      queue.current.push(...files);
+      return;
+    }
+    queue.current.push(...files.slice(1));
+    pick(files[0]);
   };
 
   const retryUpload = () => {
@@ -235,10 +256,14 @@ export function useAttachments(transactionId: string, group: TransactionGroup | 
     download,
     remove,
     pick,
+    pickFiles,
     chooseSplit: (journalId) => {
       if (pending) upload({ ...pending, journalId });
     },
-    cancelPending: () => setPending(null),
+    cancelPending: () => {
+      setPending(null);
+      nextQueued();
+    },
     retryUpload,
     discardFailed: () => setFailed(null),
   };
@@ -367,6 +392,19 @@ export function AttachmentsSection({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Files dropped anywhere on the detail or pasted (Ctrl+V) are uploaded like picked ones.
+  const snackbar = useSnackbar();
+  const dropAnchor = useRef<HTMLDivElement>(null);
+  const takeFiles = (files: File[]) => {
+    const { accepted, rejected } = intakeAttachments(files);
+    if (rejected.length > 0) {
+      const tooLarge = rejected.some((r) => r.reason === 'size');
+      snackbar.show(tooLarge ? t('tx_attachment_too_large', formatFileSize(MAX_ATTACHMENT_BYTES)) : t('editor_attachment_type_not_allowed'), { durationMs: 8000 });
+    }
+    c.pickFiles(accepted);
+  };
+  const dropOverlay = useFileDrop(dropAnchor, { enabled, text: t('web_receipts_drop_detail'), onFiles: takeFiles });
+  usePasteFiles(enabled, takeFiles);
   const flaggedSplits = group.splits.filter((s) => s.hasAttachments).length;
   const addEnabled = enabled && !c.busy;
   const items = c.items;
@@ -396,6 +434,8 @@ export function AttachmentsSection({
 
   return (
     <>
+      <div ref={dropAnchor} hidden />
+      {dropOverlay}
       {picker}
       {!showCard ? (
         <AddAttachmentButton enabled={addEnabled} outlined onClick={choose} />

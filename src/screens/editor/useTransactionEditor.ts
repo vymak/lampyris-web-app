@@ -653,8 +653,9 @@ export function useTransactionEditor(params: EditorParams, events: EditorEvents)
 
   // ---- Attachments ----
 
-  const onFilesPicked = (files: FileList | File[]) => {
-    if (stateRef.current.saving) return;
+  /** Adds picked, dropped or pasted files as pending attachments; returns the ones that were taken. */
+  const onFilesPicked = (files: FileList | File[]): PendingAttachment[] => {
+    if (stateRef.current.saving) return [];
     const added: PendingAttachment[] = [];
     for (const file of Array.from(files)) {
       if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -668,6 +669,7 @@ export function useTransactionEditor(params: EditorParams, events: EditorEvents)
       added.push({ id: ++attachmentCounter.current, file, name: file.name, mime: file.type || null, size: file.size });
     }
     if (added.length) setState((s) => ({ ...s, pendingAttachments: [...s.pendingAttachments, ...added] }));
+    return added;
   };
 
   const onRemoveAttachment = (id: number) => {

@@ -1,0 +1,272 @@
+/*
+ * Pure logic of the receipts batch (web only, /receipts): one row per receipt file, filled by the AI (applyScan) or
+ * by hand, checked against existing transactions (findDuplicate: the same amount, the date ±2 days, a similar
+ * counterparty) and against the other rows (batchDuplicates), and turned into a withdrawal (rowDraft) whose receipt
+ * file is uploaded as its attachment (rowAttachment).
+ */
+import type { ReceiptScan } from '@/domain/ai';
+import type { Account, AccountSuggestion, TransactionDraft, TransactionGroup } from '@/domain/models';
+import { formatAmountPlain, parseAmount } from '@/format/money';
+import { Big } from '@/lib/decimal';
+import { addDays, daysBetween, dateOf, isValidLocalDate, makeDateTime, type LocalDate } from '@/lib/dates';
+import { appendNotes, cleanWarnings, receiptAttachmentName, receiptCurrencyMismatch, type ScannableKind } from '@/screens/editor/receiptLogic';
+import { sameParty } from '@/screens/import/suggestions';
+
+/** Days a receipt may be away from a stored transaction and still be the same purchase. */
+export const DUPLICATE_DAYS = 2;
+/** Receipts the AI reads at the same time. */
+export const SCAN_CONCURRENCY = 2;
+
+/** idle: not read (no AI, no consent yet, or stopped); queued/reading: waiting for or at the AI. */
+export type ScanState = 'idle' | 'queued' | 'reading' | 'done' | 'error';
+
+export interface ReceiptRow {
+  key: string;
+  /** The file as it came in. */
+  file: Blob;
+  name: string;
+  kind: ScannableKind;
+  /** The photo downscaled to a JPEG (what the AI reads and what is attached); null for PDFs or until prepared. */
+  jpeg: Blob | null;
+  scan: ScanState;
+  /** Why the AI could not read it (shown on the row). */
+  scanError: string | null;
+  /** The AI's warnings, in the UI language. */
+  warnings: string[];
+  date: LocalDate;
+  /** In the currency of the account, as typed ("1275,50"). */
+  amount: string;
+  /** The receipt total when the receipt is in another currency than the account. */
+  foreignAmount: string;
+  foreignCurrency: string | null;
+  /** Counterparty (expense account) name. */
+  merchant: string;
+  /** The existing expense account the merchant matched, sent by id. */
+  merchantId: string | null;
+  description: string;
+  category: string;
+  budgetId: string;
+  accountId: string;
+  notes: string;
+  /** null = the default (selected once it can be saved and is no duplicate); true/false = the user's choice. */
+  selected: boolean | null;
+  /** Saved as this transaction group; attachmentFailed = the file could not be attached. */
+  saved: { groupId: string; attachmentFailed: boolean } | null;
+  saveError: string | null;
+}
+
+export function newRow(key: string, file: Blob, name: string, kind: ScannableKind, date: LocalDate, accountId: string, notes = ''): ReceiptRow {
+  return {
+    key,
+    file,
+    name,
+    kind,
+    jpeg: null,
+    scan: 'idle',
+    scanError: null,
+    warnings: [],
+    date,
+    amount: '',
+    foreignAmount: '',
+    foreignCurrency: null,
+    merchant: '',
+    merchantId: null,
+    description: '',
+    category: '',
+    budgetId: '',
+    accountId,
+    notes,
+    selected: null,
+    saved: null,
+    saveError: null,
+  };
+}
+
+/**
+ * [row] filled from what the AI read. Values the receipt does not have keep what the row had. A receipt in another
+ * currency than the account ([accountCurrency]) puts its total into the foreign amount and leaves the amount to the
+ * user (it is not converted). [match] is an existing expense account named like the merchant.
+ */
+export function applyScan(row: ReceiptRow, scan: ReceiptScan, match: AccountSuggestion | null, accountCurrency: string | null, decimals = 2): ReceiptRow {
+  const total = scan.total ? scan.total.abs() : null;
+  const amount = total !== null && total.gt(0) ? total : null;
+  const foreign = receiptCurrencyMismatch(scan.currencyCode, accountCurrency);
+  const merchant = match?.name ?? scan.merchant?.trim() ?? '';
+  return {
+    ...row,
+    scan: 'done',
+    scanError: null,
+    warnings: cleanWarnings(scan.warnings),
+    date: scan.date ?? row.date,
+    amount: amount !== null && foreign === null ? formatAmountPlain(amount, decimals) : foreign !== null ? '' : row.amount,
+    foreignAmount: amount !== null && foreign !== null ? formatAmountPlain(amount, 2) : foreign !== null ? '' : row.foreignAmount,
+    foreignCurrency: foreign ?? null,
+    merchant: merchant || row.merchant,
+    merchantId: merchant ? (match?.id ?? null) : row.merchantId,
+    description: scan.description?.trim() || merchant || row.description,
+    category: scan.categoryName?.trim() || row.category,
+    notes: appendNotes(row.notes, scan.notes),
+  };
+}
+
+/** The amount in the account's currency, or null when it is empty or not a positive number. */
+export function rowAmount(row: Pick<ReceiptRow, 'amount'>): Big | null {
+  const value = parseAmount(row.amount.trim(), 12);
+  return value !== null && value.gt(0) ? value : null;
+}
+
+/** The receipt total in its own currency (only for a receipt in another currency). */
+export function rowForeignAmount(row: Pick<ReceiptRow, 'foreignAmount' | 'foreignCurrency'>): Big | null {
+  if (!row.foreignCurrency) return null;
+  const value = parseAmount(row.foreignAmount.trim(), 12);
+  return value !== null && value.gt(0) ? value : null;
+}
+
+/** What is missing before the row can be saved. */
+export type RowProblem = 'amount' | 'description' | 'account' | 'date';
+
+export function rowProblems(row: ReceiptRow): RowProblem[] {
+  const problems: RowProblem[] = [];
+  if (rowAmount(row) === null) problems.push('amount');
+  if (!row.description.trim() && !row.merchant.trim()) problems.push('description');
+  if (!row.accountId) problems.push('account');
+  if (!isValidLocalDate(row.date)) problems.push('date');
+  return problems;
+}
+
+/** Not saved yet, not being read, and complete. */
+export const canSaveRow = (row: ReceiptRow) => row.saved === null && row.scan !== 'queued' && row.scan !== 'reading' && rowProblems(row).length === 0;
+
+/** Whether the row goes into "Uložit vybrané": the user's choice, else complete and no duplicate. */
+export function isRowSelected(row: ReceiptRow, flagged: boolean): boolean {
+  if (!canSaveRow(row)) return false;
+  return row.selected ?? !flagged;
+}
+
+/** The withdrawal of a row: from its own account to the merchant (an existing account by id, else by name). */
+export function rowDraft(row: ReceiptRow): TransactionDraft {
+  const amount = rowAmount(row);
+  if (amount === null) throw new Error('The row has no amount');
+  const description = row.description.trim() || row.merchant.trim();
+  const merchant = row.merchant.trim();
+  const destination = row.merchantId && merchant ? { destinationId: row.merchantId } : { destinationName: merchant || description };
+  const foreign = rowForeignAmount(row);
+  return {
+    type: 'WITHDRAWAL',
+    splits: [
+      {
+        // A receipt says the day, not the time: midnight of that day, as a date-only import stores it.
+        date: makeDateTime(row.date, 0, 0),
+        amount,
+        description,
+        sourceId: row.accountId,
+        ...destination,
+        categoryName: row.category.trim() || null,
+        budgetId: row.budgetId || null,
+        notes: row.notes.trim() || null,
+        ...(foreign !== null && row.foreignCurrency ? { foreignAmount: foreign, foreignCurrencyCode: row.foreignCurrency } : {}),
+      },
+    ],
+  };
+}
+
+/** The file attached to the saved transaction: the downscaled photo ("uctenka-20261210.jpg"), else the file itself. */
+export function rowAttachment(row: Pick<ReceiptRow, 'jpeg' | 'file' | 'name' | 'date'>): { file: Blob; name: string } {
+  if (row.jpeg) return { file: row.jpeg, name: receiptAttachmentName(row.date) };
+  return { file: row.file, name: row.name.trim() || receiptAttachmentName(row.date).replace(/\.jpg$/, '.pdf') };
+}
+
+// ---- Duplicates ----
+
+/** What a receipt looks like for the duplicate check. */
+export interface DuplicateProbe {
+  date: LocalDate;
+  amount: Big | null;
+  /** The receipt total in its own currency (a foreign receipt). */
+  foreignAmount?: Big | null;
+  merchant: string;
+  description: string;
+}
+
+export const probeOf = (row: ReceiptRow): DuplicateProbe => ({
+  date: row.date,
+  amount: rowAmount(row),
+  foreignAmount: rowForeignAmount(row),
+  merchant: row.merchant,
+  description: row.description,
+});
+
+const similarParty = (probe: DuplicateProbe, names: (string | null | undefined)[]) => {
+  const own = [probe.merchant, probe.description].filter((x) => x.trim() !== '');
+  // Without a merchant or a description only the amount and the date can tell.
+  if (own.length === 0) return true;
+  return own.some((x) => names.some((n) => sameParty(x, n)));
+};
+
+/**
+ * A stored withdrawal that looks like the same purchase: the same amount (or foreign amount), at most
+ * [DUPLICATE_DAYS] away, and a similar counterparty or description. The closest date wins; [ignore] lists groups
+ * that must not match (saved from this batch).
+ */
+export function findDuplicate(probe: DuplicateProbe, groups: readonly TransactionGroup[], ignore: ReadonlySet<string> = new Set()): TransactionGroup | null {
+  if (!isValidLocalDate(probe.date) || (probe.amount === null && !probe.foreignAmount)) return null;
+  let best: { group: TransactionGroup; days: number } | null = null;
+  for (const group of groups) {
+    if (ignore.has(group.id)) continue;
+    for (const split of group.splits) {
+      if (split.type !== 'WITHDRAWAL') continue;
+      const sameAmount =
+        (probe.amount !== null && split.amount.eq(probe.amount)) ||
+        (!!probe.foreignAmount && split.foreignAmount !== null && split.foreignAmount.eq(probe.foreignAmount));
+      if (!sameAmount) continue;
+      const days = Math.abs(daysBetween(probe.date, dateOf(split.date)));
+      if (days > DUPLICATE_DAYS) continue;
+      if (!similarParty(probe, [split.destinationName, split.description, group.title])) continue;
+      if (!best || days < best.days) best = { group, days };
+    }
+  }
+  return best?.group ?? null;
+}
+
+/** Rows that repeat an earlier row of the batch (the same receipt twice): row key -> key of the earlier row. */
+export function batchDuplicates(rows: readonly ReceiptRow[]): Map<string, string> {
+  const out = new Map<string, string>();
+  rows.forEach((row, index) => {
+    const probe = probeOf(row);
+    if (probe.amount === null) return;
+    for (const earlier of rows.slice(0, index)) {
+      const other = probeOf(earlier);
+      if (other.amount === null || !other.amount.eq(probe.amount)) continue;
+      if (!isValidLocalDate(other.date) || !isValidLocalDate(probe.date) || Math.abs(daysBetween(other.date, probe.date)) > DUPLICATE_DAYS) continue;
+      const names = [other.merchant, other.description].filter((x) => x.trim() !== '');
+      if (names.length > 0 && !similarParty(probe, names)) continue;
+      out.set(row.key, earlier.key);
+      return;
+    }
+  });
+  return out;
+}
+
+/** The dates the duplicate check needs stored transactions for (every dated row ± DUPLICATE_DAYS), or null. */
+export function duplicateRange(rows: readonly ReceiptRow[]): { from: LocalDate; to: LocalDate } | null {
+  const dates = rows.filter((r) => r.saved === null && isValidLocalDate(r.date)).map((r) => r.date).sort();
+  if (dates.length === 0) return null;
+  return { from: addDays(dates[0], -DUPLICATE_DAYS), to: addDays(dates[dates.length - 1], DUPLICATE_DAYS) };
+}
+
+/** Whether a loaded range covers [needed]. */
+export const rangeCovers = (loaded: { from: LocalDate; to: LocalDate } | null, needed: { from: LocalDate; to: LocalDate }) =>
+  loaded !== null && loaded.from <= needed.from && loaded.to >= needed.to;
+
+// ---- Accounts ----
+
+/** The account new rows start with: the default account of the settings when it is an active asset account, else the first one. */
+export function defaultAccountId(accounts: readonly Account[], settingsDefault: string | null | undefined): string {
+  const usable = accounts.filter((a) => a.active && a.type === 'ASSET');
+  return usable.find((a) => a.id === settingsDefault)?.id ?? usable[0]?.id ?? '';
+}
+
+/** The total of the rows in one currency per account (for the confirmation). */
+export function totalOf(rows: readonly ReceiptRow[]): Big {
+  return rows.reduce((sum, r) => sum.plus(rowAmount(r) ?? 0), new Big(0));
+}

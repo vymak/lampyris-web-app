@@ -1,0 +1,6 @@
+/* PWA parts of the UI (src/pwa/PwaUi.tsx). */
+.lp-offline-banner {
+  width: 100%; max-width: var(--content-max); margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top)) 16px 0;
+}
+.lp-install-hint { margin-bottom: 16px; }

@@ -7,5 +7,17 @@
   "web_layout_select_budget_text": "The budget's spending and its transactions appear here.",
   "web_layout_select_rule": "Select a rule",
   "web_layout_select_rule_text": "The rule opens here for editing.",
+  "web_layout_select_category": "Select a category",
+  "web_layout_select_category_text": "The category's expenses, income and transactions appear here.",
+  "web_layout_select_tag": "Select a tag",
+  "web_layout_select_tag_text": "The tag's transactions appear here.",
+  "web_layout_select_group": "Select a group",
+  "web_layout_select_group_text": "The accounts, categories, piggy banks and subscriptions in the group appear here.",
+  "web_layout_select_piggy_bank": "Select a piggy bank",
+  "web_layout_select_piggy_bank_text": "The piggy bank opens here for editing. Adding and withdrawing money stays on its card.",
+  "web_layout_select_subscription": "Select a subscription",
+  "web_layout_select_subscription_text": "The subscription opens here for editing; its payments stay on its card.",
+  "web_layout_select_recurrence": "Select a recurring transaction",
+  "web_layout_select_recurrence_text": "Its schedule, next dates and created transactions appear here.",
   "web_layout_editor_panel": "Transaction editor"
 }

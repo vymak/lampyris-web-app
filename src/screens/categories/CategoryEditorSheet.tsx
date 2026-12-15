@@ -1,7 +1,8 @@
 /*
  * Creating and editing a category in a bottom sheet (name, notes, object group), shared by the category overview and
  * the category detail (Android: ui/categories/CategoryEditor.kt). Unsaved changes are confirmed before the sheet
- * closes; while saving it cannot be closed.
+ * closes; while saving it cannot be closed. On desktop the same form opens in the pane beside the list
+ * (CategoryEditorScreen, web only).
  */
 import { useState } from 'react';
 import type { Category } from '@/domain/models';
@@ -34,38 +35,41 @@ function inputErrorText(error: CategoryInputError): string {
 
 const SHEET_BG = 'var(--surface-container-low)';
 
-/**
- * The sheet for [category] (null = a new category). [onSaved] gets the stored category and whether it was created;
- * the caller closes the sheet then. [onDismiss] closes it without saving.
- */
-export function CategoryEditorSheet({
-  category,
-  onSaved,
-  onDismiss,
-}: {
-  category: Category | null;
-  onSaved: (saved: Category, created: boolean) => void;
-  onDismiss: () => void;
-}) {
+/** The form of the category editor, shared by the bottom sheet (phones, tablets) and the pane screen (desktop). */
+export interface CategoryForm {
+  isNew: boolean;
+  name: string;
+  notes: string;
+  group: string;
+  setName: (v: string) => void;
+  setNotes: (v: string) => void;
+  setGroup: (v: string) => void;
+  dirty: boolean;
+  saving: boolean;
+  failure: unknown;
+  nameError: string | null;
+  notesError: string | null;
+  groupError: string | null;
+  /** Validates and stores the category; [onSaved] gets the stored one and whether it was created. */
+  submit: () => Promise<void>;
+}
+
+export function useCategoryForm(category: Category | null, onSaved: (saved: Category, created: boolean) => void): CategoryForm {
   const { management } = useData();
   const isNew = category === null;
   const [initial] = useState<CategoryInput>(() => ({ name: category?.name ?? '', notes: category?.notes ?? '', groupTitle: category?.groupTitle ?? '' }));
-  const [name, setName] = useState(initial.name);
-  const [notes, setNotes] = useState(initial.notes);
-  const [group, setGroup] = useState(initial.groupTitle);
+  const [name, setNameState] = useState(initial.name);
+  const [notes, setNotesState] = useState(initial.notes);
+  const [group, setGroupState] = useState(initial.groupTitle);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverErrors, setServerErrors] = useState<Partial<Record<CategoryField, string>>>({});
   const [failure, setFailure] = useState<unknown>(null);
-  const [showDiscard, setShowDiscard] = useState(false);
 
   const input: CategoryInput = { name, notes, groupTitle: group };
   const dirty = name !== initial.name || notes !== initial.notes || group !== initial.groupTitle;
   const localErrors = validateCategoryInput(input);
   const nameLocal = localErrors.name && (attempted || localErrors.name !== 'nameEmpty') ? localErrors.name : undefined;
-  const nameError = serverErrors.name ?? (nameLocal ? inputErrorText(nameLocal) : null);
-  const notesError = serverErrors.notes ?? (localErrors.notes ? inputErrorText(localErrors.notes) : null);
-  const groupError = serverErrors.group ?? (localErrors.group ? inputErrorText(localErrors.group) : null);
 
   const edited = (field: CategoryField) => {
     if (serverErrors[field] !== undefined || failure !== null) {
@@ -76,12 +80,6 @@ export function CategoryEditorSheet({
       });
       setFailure(null);
     }
-  };
-
-  const requestClose = () => {
-    if (saving) return;
-    if (dirty) setShowDiscard(true);
-    else onDismiss();
   };
 
   const submit = async () => {
@@ -103,6 +101,87 @@ export function CategoryEditorSheet({
     }
   };
 
+  return {
+    isNew,
+    name,
+    notes,
+    group,
+    setName: (v) => {
+      setNameState(v);
+      edited('name');
+    },
+    setNotes: (v) => {
+      setNotesState(v);
+      edited('notes');
+    },
+    setGroup: (v) => {
+      setGroupState(v);
+      edited('group');
+    },
+    dirty,
+    saving,
+    failure,
+    nameError: serverErrors.name ?? (nameLocal ? inputErrorText(nameLocal) : null),
+    notesError: serverErrors.notes ?? (localErrors.notes ? inputErrorText(localErrors.notes) : null),
+    groupError: serverErrors.group ?? (localErrors.group ? inputErrorText(localErrors.group) : null),
+    submit,
+  };
+}
+
+/** The fields of the form (name, notes, object group) with the error of a failed save above them. */
+export function CategoryFields({ form, labelBackground }: { form: CategoryForm; labelBackground?: string }) {
+  return (
+    <>
+      {form.failure !== null ? <InfoBanner tone="error" text={errorMessage(form.failure)} className="mt-8" /> : null}
+      <TextField
+        label={t('common_name')}
+        leadingIcon="Category"
+        value={form.name}
+        onChange={form.setName}
+        error={form.nameError}
+        disabled={form.saving}
+        autoFocus={form.isNew}
+        autoCapitalize="sentences"
+        labelBackground={labelBackground}
+      />
+      <TextArea
+        label={t('categories_field_notes')}
+        leadingIcon="Notes"
+        value={form.notes}
+        onChange={form.setNotes}
+        error={form.notesError}
+        disabled={form.saving}
+        rows={3}
+        labelBackground={labelBackground}
+      />
+      <ObjectGroupField value={form.group} onChange={form.setGroup} disabled={form.saving} error={form.groupError} labelBackground={labelBackground} />
+    </>
+  );
+}
+
+/**
+ * The sheet for [category] (null = a new category). [onSaved] gets the stored category and whether it was created;
+ * the caller closes the sheet then. [onDismiss] closes it without saving.
+ */
+export function CategoryEditorSheet({
+  category,
+  onSaved,
+  onDismiss,
+}: {
+  category: Category | null;
+  onSaved: (saved: Category, created: boolean) => void;
+  onDismiss: () => void;
+}) {
+  const form = useCategoryForm(category, onSaved);
+  const { isNew, saving } = form;
+  const [showDiscard, setShowDiscard] = useState(false);
+
+  const requestClose = () => {
+    if (saving) return;
+    if (form.dirty) setShowDiscard(true);
+    else onDismiss();
+  };
+
   return (
     <>
       <BottomSheet onDismiss={requestClose} blocking={saving || showDiscard}>
@@ -110,7 +189,7 @@ export function CategoryEditorSheet({
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            void form.submit();
           }}
         >
           <div className="row gap-16">
@@ -121,44 +200,7 @@ export function CategoryEditorSheet({
             </div>
           </div>
           <div className="stack gap-8" style={{ marginTop: 20 }}>
-            {failure !== null ? <InfoBanner tone="error" text={errorMessage(failure)} className="mt-8" /> : null}
-            <TextField
-              label={t('common_name')}
-              leadingIcon="Category"
-              value={name}
-              onChange={(v) => {
-                setName(v);
-                edited('name');
-              }}
-              error={nameError}
-              disabled={saving}
-              autoFocus={isNew}
-              autoCapitalize="sentences"
-              labelBackground={SHEET_BG}
-            />
-            <TextArea
-              label={t('categories_field_notes')}
-              leadingIcon="Notes"
-              value={notes}
-              onChange={(v) => {
-                setNotes(v);
-                edited('notes');
-              }}
-              error={notesError}
-              disabled={saving}
-              rows={3}
-              labelBackground={SHEET_BG}
-            />
-            <ObjectGroupField
-              value={group}
-              onChange={(v) => {
-                setGroup(v);
-                edited('group');
-              }}
-              disabled={saving}
-              error={groupError}
-              labelBackground={SHEET_BG}
-            />
+            <CategoryFields form={form} labelBackground={SHEET_BG} />
           </div>
           <div className="row gap-8 mt-16" style={{ justifyContent: 'flex-end' }}>
             <Button variant="text" onClick={requestClose} disabled={saving}>
@@ -171,12 +213,7 @@ export function CategoryEditorSheet({
         </form>
       </BottomSheet>
       {showDiscard ? (
-        <ConfirmDialog
-          title={t('categories_discard_title')}
-          text={t('categories_discard_text')}
-          confirmLabel={t('categories_discard_confirm')}
-          dismissLabel={t('categories_keep_editing')}
-          destructive
+        <DiscardCategoryDialog
           onConfirm={() => {
             setShowDiscard(false);
             onDismiss();
@@ -185,6 +222,21 @@ export function CategoryEditorSheet({
         />
       ) : null}
     </>
+  );
+}
+
+/** "Zahodit změny?" of the category editor. */
+export function DiscardCategoryDialog({ onConfirm, onDismiss }: { onConfirm: () => void; onDismiss: () => void }) {
+  return (
+    <ConfirmDialog
+      title={t('categories_discard_title')}
+      text={t('categories_discard_text')}
+      confirmLabel={t('categories_discard_confirm')}
+      dismissLabel={t('categories_keep_editing')}
+      destructive
+      onConfirm={onConfirm}
+      onDismiss={onDismiss}
+    />
   );
 }
 

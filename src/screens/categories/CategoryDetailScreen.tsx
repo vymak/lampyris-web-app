@@ -1,7 +1,8 @@
 /*
  * Detail of one category in a period (Android: ui/categories/CategoryDetailScreen.kt): spent and earned, its group
  * and notes, the last six months as bars and the category's transactions (paged). The top bar edits the category
- * (bottom sheet) or deletes it after a confirmation (its transactions stay, only without a category) and goes back.
+ * (bottom sheet; on desktop the editor screen in the pane) or deletes it after a confirmation (its transactions stay,
+ * only without a category) and goes back (on desktop the pane clears).
  *
  * The period comes from ?period= (e.g. from the cash flow) and changes stay in the URL; default the current month.
  */
@@ -22,6 +23,7 @@ import { IconButton } from '@/ui/components/Buttons';
 import { Card, SectionHeader, StatCard } from '@/ui/components/Cards';
 import { MoneyText, useHideAmounts } from '@/ui/components/Money';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
+import { useMasterDetail, usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton, SkeletonList } from '@/ui/components/States';
@@ -51,6 +53,8 @@ export default function CategoryDetailScreen() {
     );
 
   const [editing, setEditing] = useState(false);
+  const split = !!useMasterDetail()?.split;
+  const exit = usePaneExit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -98,7 +102,7 @@ export default function CategoryDetailScreen() {
     setDeleting(true);
     try {
       await management.deleteCategory(categoryId);
-      navigate(-1);
+      exit.deleted(paths.categories());
     } catch (e) {
       setDeleting(false);
       snackbar.show(t('categories_delete_failed', errorMessage(e)));
@@ -115,7 +119,12 @@ export default function CategoryDetailScreen() {
       }}
       actions={
         <>
-          <IconButton icon="Edit" label={t('common_edit')} disabled={!actionsEnabled} onClick={() => setEditing(true)} />
+          <IconButton
+            icon="Edit"
+            label={t('common_edit')}
+            disabled={!actionsEnabled}
+            onClick={() => (split ? navigate(paths.editCategory(categoryId), { state: { fromDetail: true } }) : setEditing(true))}
+          />
           <IconButton icon="DeleteOutline" label={t('common_delete')} disabled={!actionsEnabled} onClick={() => setConfirmDelete(true)} />
         </>
       }

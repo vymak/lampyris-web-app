@@ -29,6 +29,7 @@ import { formatDayHeader } from '@/format/date';
 import { today } from '@/lib/dates';
 import { t } from '@/i18n/i18n';
 import { useIsDesktop } from '@/ui/useMediaQuery';
+import { focusFirstRow, rowArrowKeys } from '@/ui/listKeys';
 import { LIST_TYPES, buildSearchQuery, groupByDay, parseListType, type TransactionDay } from './transactionsList';
 import { TransactionTable } from './TransactionTable';
 
@@ -70,6 +71,15 @@ export default function TransactionsScreen() {
     const timer = window.setTimeout(() => updateParams({ q: trimmed || null }), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [queryText, query, updateParams]);
+
+  // The URL's query changed from outside (the command palette's "Show all results"): the field follows it.
+  const urlQuery = useRef(query);
+  useEffect(() => {
+    if (urlQuery.current === query) return;
+    urlQuery.current = query;
+    setQueryText((text) => (text.trim() === query ? text : query));
+  }, [query]);
+  const rowsRef = useRef<HTMLDivElement>(null);
 
   const searchNow = () => updateParams({ q: queryText.trim() || null });
   const clearQuery = () => {
@@ -176,14 +186,14 @@ export default function TransactionsScreen() {
         {desktop ? (
           // Desktop: the filters in one row above the table's header.
           <div className="tx-filters-desktop">
-            <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} />
+            <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} onArrowDown={() => focusFirstRow(rowsRef.current)} />
             {periodButton}
             {chips}
           </div>
         ) : (
           <>
             <div className="row gap-8">
-              <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} />
+              <SearchBox value={queryText} onChange={setQueryText} onSearch={searchNow} onClear={clearQuery} onArrowDown={() => focusFirstRow(rowsRef.current)} />
               {periodButton}
             </div>
             {chips}
@@ -196,65 +206,81 @@ export default function TransactionsScreen() {
         ) : null}
       </div>
 
-      {mode === 'loading' ? <LoadingState skeleton rows={10} /> : null}
-      {mode === 'error' ? <ErrorState error={paged.error} onRetry={paged.reload} /> : null}
-      {mode === 'empty' && !desktop ? (
-        <TransactionsEmptyState
-          isSearch={query !== ''}
-          hasFilters={type !== 'all' || period != null}
-          onClearQuery={clearQuery}
-          onClearFilters={clearFilters}
-          onAdd={() => navigate(paths.newTransaction())}
-        />
-      ) : null}
-      {(mode === 'content' || mode === 'empty') && desktop ? (
-        // The table stays mounted when a bulk delete empties it, so its result dialog stays open.
-        <>
-          <TransactionTable
-            items={paged.items}
-            hasMore={paged.hasMore}
-            filterKey={`${query}|${type}|${periodKey}`}
-            current={selected}
-            stickyTop={`calc(var(--bar-height) + ${filtersHeight}px)`}
-            empty={
-              <TransactionsEmptyState
-                isSearch={query !== ''}
-                hasFilters={type !== 'all' || period != null}
-                onClearQuery={clearQuery}
-                onClearFilters={clearFilters}
-                onAdd={() => navigate(paths.newTransaction())}
-              />
-            }
+      {/* ↑/↓ move between the rows (web only); Enter opens one. */}
+      <div ref={rowsRef} className="tx-rows" onKeyDown={(e) => rowArrowKeys(e)}>
+        {mode === 'loading' ? <LoadingState skeleton rows={10} /> : null}
+        {mode === 'error' ? <ErrorState error={paged.error} onRetry={paged.reload} /> : null}
+        {mode === 'empty' && !desktop ? (
+          <TransactionsEmptyState
+            isSearch={query !== ''}
+            hasFilters={type !== 'all' || period != null}
+            onClearQuery={clearQuery}
+            onClearFilters={clearFilters}
+            onAdd={() => navigate(paths.newTransaction())}
           />
-          {mode === 'content' ? (
-            <>
-              <div ref={sentinel} />
-              <ListFooter loadingMore={paged.loadingMore} moreError={paged.moreError} endReached={!paged.hasMore} onRetry={paged.loadMore} />
-            </>
-          ) : null}
-        </>
-      ) : null}
-      {mode === 'content' && !desktop ? (
-        <>
-          {days.map((day) => (
-            <section key={day.date}>
-              <DayHeaderRow day={day} top={`calc(var(--bar-height) + ${filtersHeight}px)`} />
-              <div className="lp-list">
-                {day.groups.map((group) => (
-                  <TransactionListItem key={group.id} group={group} selected={group.id === selected} onClick={() => navigate(paths.transaction(group.id))} />
-                ))}
-              </div>
-            </section>
-          ))}
-          <div ref={sentinel} />
-          <ListFooter loadingMore={paged.loadingMore} moreError={paged.moreError} endReached={!paged.hasMore} onRetry={paged.loadMore} />
-        </>
-      ) : null}
+        ) : null}
+        {(mode === 'content' || mode === 'empty') && desktop ? (
+          // The table stays mounted when a bulk delete empties it, so its result dialog stays open.
+          <>
+            <TransactionTable
+              items={paged.items}
+              hasMore={paged.hasMore}
+              filterKey={`${query}|${type}|${periodKey}`}
+              current={selected}
+              stickyTop={`calc(var(--bar-height) + ${filtersHeight}px)`}
+              empty={
+                <TransactionsEmptyState
+                  isSearch={query !== ''}
+                  hasFilters={type !== 'all' || period != null}
+                  onClearQuery={clearQuery}
+                  onClearFilters={clearFilters}
+                  onAdd={() => navigate(paths.newTransaction())}
+                />
+              }
+            />
+            {mode === 'content' ? (
+              <>
+                <div ref={sentinel} />
+                <ListFooter loadingMore={paged.loadingMore} moreError={paged.moreError} endReached={!paged.hasMore} onRetry={paged.loadMore} />
+              </>
+            ) : null}
+          </>
+        ) : null}
+        {mode === 'content' && !desktop ? (
+          <>
+            {days.map((day) => (
+              <section key={day.date}>
+                <DayHeaderRow day={day} top={`calc(var(--bar-height) + ${filtersHeight}px)`} />
+                <div className="lp-list">
+                  {day.groups.map((group) => (
+                    <TransactionListItem key={group.id} group={group} selected={group.id === selected} onClick={() => navigate(paths.transaction(group.id))} />
+                  ))}
+                </div>
+              </section>
+            ))}
+            <div ref={sentinel} />
+            <ListFooter loadingMore={paged.loadingMore} moreError={paged.moreError} endReached={!paged.hasMore} onRetry={paged.loadMore} />
+          </>
+        ) : null}
+      </div>
     </Screen>
   );
 }
 
-function SearchBox({ value, onChange, onSearch, onClear }: { value: string; onChange: (v: string) => void; onSearch: () => void; onClear: () => void }) {
+function SearchBox({
+  value,
+  onChange,
+  onSearch,
+  onClear,
+  onArrowDown,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSearch: () => void;
+  onClear: () => void;
+  /** ↓ in the field: to the first row (web only). */
+  onArrowDown: () => boolean;
+}) {
   const placeholder = t('tx_search_placeholder');
   return (
     <div className="lp-search" role="search">
@@ -265,11 +291,15 @@ function SearchBox({ value, onChange, onSearch, onClear }: { value: string; onCh
         placeholder={placeholder}
         aria-label={placeholder}
         enterKeyHint="search"
+        // "/" focuses it (keyboard shortcuts, src/screens/palette).
+        data-list-search=""
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             onSearch();
             e.currentTarget.blur();
+          } else if (e.key === 'ArrowDown' && !e.altKey && onArrowDown()) {
+            e.preventDefault();
           }
         }}
       />

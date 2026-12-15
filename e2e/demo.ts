@@ -59,6 +59,14 @@ export function topBar(page: Page): Locator {
   return page.getByRole('banner').last();
 }
 
+/**
+ * The content of a list screen named [name]: on desktop beside an open detail or editor it is a region named by the
+ * list's title (the pane holds the page's main), otherwise the page's main. The list comes first in the page.
+ */
+export function listOf(page: Page, name: string): Locator {
+  return page.getByRole('region', { name, exact: true }).or(page.getByRole('main')).first();
+}
+
 /** Desktop width (≥ 1100 px): side menu, list and detail side by side, the editor as a panel. */
 export function isDesktop(info: TestInfo): boolean {
   return info.project.name === 'desktop';

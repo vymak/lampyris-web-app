@@ -19,6 +19,7 @@ import { InfoBanner, SectionHeader } from '@/ui/components/Cards';
 import { ConfirmDialog, Dialog, OverflowMenu } from '@/ui/components/Dialogs';
 import { Switch, TextField } from '@/ui/components/Fields';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
+import { usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { ErrorState, Skeleton } from '@/ui/components/States';
@@ -35,6 +36,7 @@ import './recurrences.css';
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function RecurrenceDetailScreen() {
+  const exit = usePaneExit();
   const { recurrenceId = '' } = useParams();
   const navigate = useNavigate();
   const source = useData();
@@ -115,7 +117,8 @@ export default function RecurrenceDetailScreen() {
     if (busy || !recurrence) return;
     setDeleting(true);
     source.management.deleteRecurrence(recurrence.id).then(
-      () => goBack(navigate, paths.recurrences()),
+      // Beside the list (desktop) the pane clears.
+      () => exit.deleted(paths.recurrences()),
       (e) => {
         setDeleting(false);
         snackbar.show(errorMessage(e), { durationMs: 8000 });

@@ -7,5 +7,17 @@
   "web_layout_select_budget_text": "Čerpání rozpočtu a jeho transakce se zobrazí tady.",
   "web_layout_select_rule": "Vyberte pravidlo",
   "web_layout_select_rule_text": "Pravidlo se tady otevře k úpravám.",
+  "web_layout_select_category": "Vyberte kategorii",
+  "web_layout_select_category_text": "Výdaje, příjmy a transakce kategorie se zobrazí tady.",
+  "web_layout_select_tag": "Vyberte štítek",
+  "web_layout_select_tag_text": "Transakce se štítkem se zobrazí tady.",
+  "web_layout_select_group": "Vyberte skupinu",
+  "web_layout_select_group_text": "Účty, kategorie, pokladničky a pravidelné platby ve skupině se zobrazí tady.",
+  "web_layout_select_piggy_bank": "Vyberte pokladničku",
+  "web_layout_select_piggy_bank_text": "Pokladnička se tady otevře k úpravám. Vkládání a výběr peněz zůstávají na její kartě.",
+  "web_layout_select_subscription": "Vyberte pravidelnou platbu",
+  "web_layout_select_subscription_text": "Pravidelná platba se tady otevře k úpravám, její platby zůstávají na kartě.",
+  "web_layout_select_recurrence": "Vyberte opakovanou transakci",
+  "web_layout_select_recurrence_text": "Plán, nejbližší termíny a vytvořené transakce se zobrazí tady.",
   "web_layout_editor_panel": "Editor transakce"
 }

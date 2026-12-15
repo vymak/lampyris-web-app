@@ -70,12 +70,60 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 - **Transactions as a table** on desktop: sorting of the loaded rows, inline edits of category, budget and tags, and
   multi-select with bulk actions (set category or budget, add or remove tags, delete) with a result for every
   transaction. Firefly III has no bulk API for these, so they run transaction by transaction; rules do not run.
+- **Quick search** (Ctrl+K or ⌘K, the search entry in the side menu, the magnifier on the Overview on any screen
+  size): one field for actions (new expense, income or transfer, statement import, receipts, e-mail sync, settings,
+  sign out, hide amounts, theme), every page of the side menu, your accounts with balances, categories, budgets,
+  tags, piggy banks, subscriptions and rules, and transactions through the Firefly III search (its syntax such as
+  `category:Groceries amount_more:100` works as typed; "Show all results" opens the transaction list). Diacritics do
+  not matter, recent items show when the field is empty, Hide amounts is respected.
+- **Keyboard shortcuts**: `/` search the list, `N` new transaction, `G` then `P`/`T`/`U`/`R` Overview, Transactions,
+  Accounts, Budgets, `Esc` closes a dialog, the detail panel or the editor, `Ctrl+Enter` saves an editor, `↑`/`↓` and
+  `Enter` in the transaction list, `?` lists them all (also in Settings). They do nothing while you type in a field
+  (except `Ctrl+Enter` and `Esc`) or while a dialog is open.
 - **Bank statement import** (More → Import výpisu): KB+ and ČSOB CSV, ISO 20022 camt.053 (ČSOB "SEPA XML") and GPC
   (ABO). It preselects the account, finds transactions already in Firefly III (bank id, amount and date),
   recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
   earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
 - **Statements from e-mail** (optional, see below): the import fetches the statements your bank e-mails you.
+- **Receipts by drag and drop or Ctrl+V**: drop an image or PDF anywhere on the transaction editor or the transaction
+  detail, or paste a screenshot or copied image, and it is attached (in a text field Ctrl+V still pastes text). With
+  the AI set up, the editor offers **Vytěžit** right away.
+- **A batch of receipts** (More → Účtenky): drop, pick, paste or share many photos and PDFs at once. Each becomes a
+  row with a thumbnail; the AI reads them two at a time (after the receipt consent) and proposes the withdrawal (date,
+  amount, merchant, description, category, the default account, the items in the notes, its warnings). Edit any row
+  next to its receipt, then **Save selected** creates the withdrawals one by one with the receipt attached and a
+  result per row; failed rows stay. A row with the same amount as a stored withdrawal within 2 days and a similar
+  counterparty, or a receipt that is in the list twice, is flagged and not selected. Without the AI the rows are
+  filled in by hand. A receipt in another currency keeps its total as the foreign amount and asks for the amount in
+  the account's currency.
+- **Installable app (PWA)**, see below: own window and icon, offline start, "Share to Lampyris".
+
+## Install as an app (PWA)
+
+Over HTTPS (or on localhost) the web version is an installable app: **Settings → Web app → Install app** in Chrome
+and Edge (Android and desktop; the overview also offers it once), or **Share → Add to Home Screen** in Safari on
+iPhone and iPad. Over plain http on a LAN address browsers allow none of this; the app then works as before.
+
+- **Starts offline and faster**: a service worker keeps the app's files (about 2.5 MB per version). The page itself is
+  always loaded from the server first, so a new release is used on the next start; an open window shows "A new
+  version is available · Reload". Your data is not part of this cache: the Firefly III proxy (`/proxy/*`), the
+  e-mail sync (`/imap/*`) and `/config.json` always go to the network.
+- **Share to Lampyris** (Android): photos and PDFs shared from the gallery, files or another app land in the installed
+  app's receipts screen (a shared text goes into their notes; a text shared alone is shown there to copy). They wait
+  in the browser (IndexedDB) and are dropped after a day if not used. Limits: 20 files of up to 20 MB each per share
+  (the attachment limit); a larger file or one beyond 20 is not kept, and the receipts screen gets a note naming it.
+  The very first share right after installing can be lost if the service worker is not active yet (the server then
+  only opens the receipts screen; it never stores files). Sharing into the app is a feature of Chrome on Android (and
+  ChromeOS); Safari and desktop browsers do not offer it.
+- **Offline reading** (opt-in, **Settings → Web app → Offline reading**, off by default): the last loaded answers of
+  Firefly III are kept in the browser, encrypted with a non-extractable key (like the token), so the screens can be
+  read without a connection; a banner says the data is from the time it was saved. Only answer bodies are kept, never
+  the token. Nothing is stored while amounts are hidden, without HTTPS or when the sign-in is not remembered on the
+  device. Signing out or turning it off deletes everything (sign-out also turns it off again). Changes need a
+  connection; offline, the app says "You are offline" instead of a server error.
+- The server sends `/sw.js` and the manifests with `Cache-Control: no-cache`; behind a reverse proxy, do not cache
+  them longer. `POST /share-target` must reach the container (it does with a plain proxy host).
 
 ## Statements from e-mail (optional)
 
@@ -113,8 +161,8 @@ data, never change it. The key is stored encrypted in the browser like the Firef
 
 ## Not in the web version
 
-Everything that only exists on a phone: widget, notifications, payments from notifications, sharing into the app,
-the watch app and the biometric lock.
+Everything that only exists on a phone: widget, notifications, payments from notifications, the watch app and the
+biometric lock. Sharing into the app works only in the installed app (PWA, Chrome on Android), see above.
 
 ## Development
 

@@ -355,6 +355,8 @@ export function SearchField({ value, onChange, placeholder, autoFocus, onSubmit 
         placeholder={placeholder}
         aria-label={placeholder}
         autoFocus={autoFocus}
+        // The "/" shortcut focuses the search of the list on screen (not inside a dialog).
+        data-list-search=""
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') onSubmit?.();

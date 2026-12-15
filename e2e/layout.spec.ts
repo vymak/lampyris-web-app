@@ -45,6 +45,7 @@ test.describe('desktop', () => {
       ['Opakované transakce', 'Opakované transakce'],
       ['Pravidla', 'Pravidla'],
       ['Import výpisu', 'Import výpisu'],
+      ['Účtenky', 'Účtenky'],
       ['Export transakcí', 'Export transakcí do CSV'],
       ['Nastavení', 'Nastavení'],
       ['O aplikaci', 'O aplikaci'],

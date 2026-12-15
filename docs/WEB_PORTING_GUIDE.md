@@ -68,11 +68,31 @@ Below 600 px a phone (bottom bar), 600–1099 px a tablet (rail): both exactly l
 - `AppShell` shows a labelled navigation drawer (the 4 destinations, the More page's sections, chat with AI, "Přidat
   transakci") instead of the rail. Its pages need no back arrow (`Screen` hides `onBack` there). The router matches
   every URL to the shell (`path: '*'`), which renders `shellRoutes` with `useRoutes`.
-- Transactions, accounts, budgets and rules are layout routes: `MasterDetail` (`src/ui/components/MasterDetail.tsx`)
-  renders the list and, beside it, the child route (detail, editor) in a pane with its own scrolling, or an empty
-  state. Narrower, the child replaces the list as before. A list reads its URL filters with `useMasterSearchParams()`
-  (they stay while a detail is open), highlights its row with `useSelectedDetail()` (`aria-current="true"`), and a
-  detail clears the pane after a delete with `useMasterDetail()?.close()` when `split`.
+- Transactions, accounts, budgets, rules, categories, tags, object groups, piggy banks, subscriptions and recurrences
+  are layout routes: `MasterDetail` (`src/ui/components/MasterDetail.tsx`) renders the list and, beside it, the child
+  route (detail, editor) in a pane with its own scrolling, or an empty state. Narrower, the child replaces the list as
+  before. A list reads its URL filters with `useMasterSearchParams()` (they stay while a detail is open), highlights
+  its row with `useSelectedDetail()` (`aria-current="true"`; cards get a primary outline).
+- **The rule for every list of objects (new screens follow it):** on desktop every detail and every editor of an object
+  opens in the pane beside its list and closes with the pane's X (and Esc), "Nový …" included. Never a separate page,
+  never a modal. Each one has a route under the list (`/<list>/new`, `/<list>/:id`, `/<list>/:id/edit`) and a
+  `paths.*` helper, so the URL shows what the pane holds.
+  - An editor that is a bottom sheet or a dialog on Android (category, tag, group rename) keeps it on phones and
+    tablets; on desktop the list or detail navigates to its route instead (`useMasterDetail()?.split`), whose screen
+    renders the same form (one form hook + fields component, two presentations: `CategoryEditorSheet` /
+    `CategoryEditorScreen`, `TagEditorSheet` / `TagEditorScreen`, `GroupRenameDialog` / `GroupEditScreen`).
+  - A list without a detail on Android (piggy banks, subscriptions): selecting an item opens its editor (or a read-only
+    detail, if it has one) in the pane; the card's own actions keep working.
+  - Quick one-value actions stay dialogs on every size: delete confirmations, piggy bank add/withdraw, the budget limit
+    quick edit, rule group create/rename.
+  - Leaving goes through `usePaneExit()`: `close(fallback)` (X, Esc: back to the detail it came from, else the pane
+    clears), `saved(detailPath | null, fallback)` (the saved object's detail, or the pane clears when it has none),
+    `deleted(fallback)` (the pane clears). Open an editor from a detail with `{ state: { fromDetail: true } }`.
+    Narrower, all of them go back as before.
+  - Editors keep unsaved changes safe with `useEditorGuard` (`src/screens/accounts/editorNavigation.ts`): a click on
+    another row asks "Zahodit změny?"; call `allowLeave()` before leaving after a save or delete. Key the editor by
+    its id (`<Editor key={id ?? 'new'} />`) so picking another row starts a new form.
+  - The empty pane says calmly what will appear there (`web_layout_select_*` in `src/i18n/web/layout.*.json`).
 - The transaction editor opened from another screen is a modal side sheet over it (`AppShell`); from the transaction
   list it opens in the pane.
 - The transaction list is a table on desktop (`TransactionTable`, `MasterDetail wideMaster`): with nothing open it
@@ -83,6 +103,10 @@ Below 600 px a phone (bottom bar), 600–1099 px a tablet (rail): both exactly l
   at its bottom. Never read `window.scrollY` or set `document.title` in a screen: use `useScrolledPast(px)` and
   `useDocumentTitle(title)` from `Screen.tsx`. `Fab desktopHidden` hides a new-transaction FAB that the drawer's
   button replaces.
+- Keyboard (`src/screens/palette`, `src/ui/useHotkeys.ts`): Ctrl+K opens the command palette (`openPalette()` from
+  `paletteStore.ts`). An editor passes `Screen onSaveShortcut={canSave ? save : undefined}` for Ctrl+Enter; a pane
+  or sheet closes on Esc by itself (its X). A list search built on `SearchField` gets `/` for free. Register other
+  shortcuts with `useHotkeys([...])`, never with a raw `keydown` listener.
 
 Icons: `<Icon icon="ReceiptLong" />` = `Icons.Rounded.ReceiptLong`, `"Outlined.Dashboard"` = `Icons.Outlined.Dashboard`.
 All icons the Android app uses are available (the type `IconName` lists them). Do not edit `tools/icons.txt`.
@@ -110,9 +134,15 @@ All icons the Android app uses are available (the type `IconName` lists them). D
 The AI features are on the web without any purchase: a key and a model unlock them (`src/domain/ai.ts`, `src/app/ai.ts`
 `useAiReady()`, implementation in `src/data/ai`). Every feature keeps its own consent as on Android.
 
+## PWA (web only)
+Installable app in `src/pwa/`: manifests `public/manifest*.webmanifest` (shortcuts instead of launcher shortcuts,
+`share_target` instead of Android sharing), service worker `public/sw.js` (plain JS; never caches `/proxy/*`), shared
+files in `sharedInbox.ts` (`takeSharedItems()` on `/receipts?shared=1`), opt-in offline reading
+(`offlineCache.ts`, hooked into `ApiClient.getText`), the offline banner in the shell, install and update UI
+(`PwaUi.tsx`). Texts in `src/i18n/web/pwa.*.json`.
+
 ## Not on the web (leave out, no dead buttons)
-- Android-only: home screen widget, Quick Settings tile, launcher shortcuts, sharing into the app, payments from
-  notifications, notifications and their settings, the watch, app lock (biometrics), local network permission.
+- Android-only: home screen widget, Quick Settings tile, payments from notifications, notifications and their settings, the watch, app lock (biometrics), local network permission.
 - The editor's camera: on the web, attachments come from a file picker (`<input type="file">`, images and PDF).
 
 ## Verify

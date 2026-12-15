@@ -20,6 +20,9 @@
  *   IMAP_ALLOWED_HOSTS  comma-separated mail servers ("host" = ports 993/143, "host:port"); unset = any host, 993/143
  *   IMAP_REQUIRE_HTTPS  false turns off the HTTPS check of /imap/* (tests only); default true
  *
+ * PWA: /sw.js and the manifests are sent with no-cache (sw.js also with Service-Worker-Allowed: /); POST /share-target
+ * is normally answered by the service worker and reaches this server only without one (see shareTarget()).
+ *
  * Node 22+ (global fetch, web streams). The only npm dependency is imapflow, loaded when IMAP_ENABLED=true.
  */
 import { createServer } from 'node:http';
@@ -83,6 +86,7 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
     "connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; frame-src 'self' blob:; base-uri 'none'; form-action 'self'; " +
+    "worker-src 'self'; manifest-src 'self'; " +
     "frame-ancestors 'none'",
 };
 
@@ -220,10 +224,10 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function serveFile(req, res, file, cache) {
+function serveFile(req, res, file, cache, extra = {}) {
   const stat = statSync(file);
   const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': cache, ...SECURITY_HEADERS });
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': cache, ...SECURITY_HEADERS, ...extra });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).pipe(res);
 }
@@ -239,14 +243,30 @@ function serveStatic(req, res, pathname) {
   const file = normalize(join(DIST, decoded));
   if (file.startsWith(DIST) && existsSync(file) && statSync(file).isFile()) {
     // Vite puts content-hashed files into /assets: cache them for a year.
+    // Everything else (index.html, the manifests, icons) is revalidated on every use.
     const cache = decoded.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
-    return serveFile(req, res, file, cache);
+    // The service worker: always checked for a new version; its scope is the whole app.
+    const extra = decoded === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {};
+    return serveFile(req, res, file, cache, extra);
   }
   if (decoded.startsWith('/assets/')) return sendJson(res, 404, { message: 'not found' });
   // Client-side routes: every other path gets the app.
   const index = join(DIST, 'index.html');
   if (!existsSync(index)) return sendJson(res, 503, { message: 'app not built (npm run build)' });
   return serveFile(req, res, index, 'no-cache');
+}
+
+/**
+ * The Web Share Target of the installed app (manifest "share_target": POST /share-target, multipart). Normally the
+ * service worker answers it and stores the shared files in the browser (public/sw.js). This answer is only reached
+ * without an active worker (the very first start, plain http, a browser without service workers): the files cannot
+ * be kept here (nothing is stored on the server), so the body is discarded and the receipts screen opens empty.
+ */
+function shareTarget(req, res) {
+  if (req.method !== 'POST' && req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { message: 'method not allowed' });
+  req.resume();
+  res.writeHead(303, { Location: '/receipts?shared=1', 'Cache-Control': 'no-store', 'Content-Length': 0, ...SECURITY_HEADERS });
+  res.end();
 }
 
 const IMAP = imapConfig(process.env, FIXED_SERVER);
@@ -256,6 +276,7 @@ const imapHandler = createImapHandler({ config: IMAP, fixedServer: FIXED_SERVER,
 const server = createServer((req, res) => {
   const pathname = (req.url ?? '/').split('?')[0];
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+  if (pathname === '/share-target') return shareTarget(req, res);
   if (pathname === '/config.json') {
     return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED, imap: IMAP.enabled });
   }

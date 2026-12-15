@@ -10,6 +10,24 @@ import type { Credentials } from '@/data/settings';
 
 export type Query = Record<string, string | number | boolean | null | undefined | (string | number)[]>;
 
+/**
+ * Optional store of GET answers for offline reading (src/pwa/offlineReading.ts installs it). The client hands over
+ * the server, the path with its query and the body text of every successful read, and on a network failure asks for
+ * the last stored body. Nothing else (no header, no token) is passed.
+ */
+export interface ReadCache {
+  store(server: string, pathAndQuery: string, body: string): void;
+  read(server: string, pathAndQuery: string): Promise<{ body: string; at: number } | null>;
+  /** A read came from the network (true) or from the store (false). */
+  served(fromNetwork: boolean, at: number): void;
+}
+
+let readCache: ReadCache | null = null;
+
+export function setReadCache(cache: ReadCache | null): void {
+  readCache = cache;
+}
+
 export interface ApiConfig {
   /** The address the server must not be told (fixed by FIREFLY_URL); null = send credentials.baseUrl. */
   fixedServer: string | null;
@@ -109,18 +127,52 @@ export class ApiClient {
 
   private async json<T>(response: Response): Promise<T> {
     if (response.status === 204) return undefined as T;
-    const text = await response.text();
+    return this.parse<T>(await response.text(), response.status);
+  }
+
+  private parse<T>(text: string, status: number): T {
     if (!text.trim()) return undefined as T;
     try {
       return JSON.parse(text) as T;
     } catch (e) {
-      if (/^\s*</.test(text)) throw new FireflyError('notFireflyApi', 'HTML instead of JSON', response.status);
+      if (/^\s*</.test(text)) throw new FireflyError('notFireflyApi', 'HTML instead of JSON', status);
       throw new FireflyError('server', `Unexpected response from the server: ${(e as Error).message}`, 0);
     }
   }
 
+  /**
+   * A GET's status, body text and Date header. With a read store (offline reading), a JSON body is handed to it, and
+   * on a network failure the last stored body is returned instead (status 200, no Date header).
+   */
+  async getText(path: string, query?: Query, signal?: AbortSignal): Promise<{ status: number; text: string; date: string | null }> {
+    const cache = readCache;
+    const key = `${path.replace(/^\//, '')}${buildQuery(query)}`;
+    let response: Response;
+    try {
+      response = await this.request('GET', path, { query, signal });
+    } catch (e) {
+      // No connection (or Firefly III unreachable from the web server): the last stored answer, when there is one.
+      if (cache && e instanceof FireflyError && e.kind === 'network') {
+        const stored = await cache.read(this.credentials.baseUrl, key);
+        if (stored) {
+          cache.served(false, stored.at);
+          return { status: 200, text: stored.body, date: null };
+        }
+      }
+      throw e;
+    }
+    const text = response.status === 204 ? '' : await response.text();
+    if (cache) {
+      cache.served(true, Date.now());
+      if (/^\s*[[{]/.test(text)) cache.store(this.credentials.baseUrl, key, text);
+    }
+    return { status: response.status, text, date: response.headers.get('Date') };
+  }
+
   async get<T>(path: string, query?: Query, signal?: AbortSignal): Promise<T> {
-    return this.json<T>(await this.request('GET', path, { query, signal }));
+    const { status, text } = await this.getText(path, query, signal);
+    if (status === 204) return undefined as T;
+    return this.parse<T>(text, status);
   }
 
   async post<T>(path: string, body?: unknown, query?: Query): Promise<T> {

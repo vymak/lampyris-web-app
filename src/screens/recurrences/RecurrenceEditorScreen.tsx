@@ -3,10 +3,10 @@
  * a new one or an existing one with exactly one schedule and one part (others are explained as web-only). Type,
  * amount, name and description, accounts (existing ones, searched on the server), category, budget, tags, the
  * schedule (first date, repetition with its moment, interval, weekend handling, live preview), the end condition and
- * options. Unsaved changes are confirmed before leaving.
+ * options. Unsaved changes are confirmed before leaving. On desktop (web only) it opens in the pane beside the list.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
+import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { Currency, RepetitionType, TransactionType, WeekendHandling } from '@/domain/models';
@@ -21,12 +21,12 @@ import { Button, IconButton } from '@/ui/components/Buttons';
 import { InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { SegmentedButtons, SelectField, SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
+import { usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
 import { transactionTypeIcon, transactionTypeLabel } from '@/ui/components/labels';
-import { goBack } from './RecurrenceComponents';
 import {
   AccountField, AmountHero, CARD_BG, EditorCard, FieldSupport, NumberChips, PickerField, RecurrencePickerSheet, TagsInput, WeekdayChips,
   type PickerOption, type PickerState,
@@ -57,10 +57,15 @@ function accountFieldLabel(type: TransactionType, target: PickerTarget): string 
 
 export default function RecurrenceEditorScreen() {
   const { recurrenceId } = useParams();
+  // Another recurrence starts a new form.
+  return <RecurrenceEditor key={recurrenceId ?? 'new'} recurrenceId={recurrenceId} />;
+}
+
+function RecurrenceEditor({ recurrenceId }: { recurrenceId: string | undefined }) {
   const isNew = !recurrenceId;
   const navigate = useNavigate();
-  const location = useLocation();
-  const fromDetail = (location.state as { fromDetail?: boolean } | null)?.fromDetail === true;
+  const exit = usePaneExit();
+  const fromDetail = exit.fromDetail;
   const source = useData();
   const snackbar = useSnackbar();
   const today = todayDate();
@@ -118,7 +123,7 @@ export default function RecurrenceEditorScreen() {
     if (blocker.state === 'blocked' && busyRef.current) blocker.reset();
   }, [blocker]);
   const close = () => {
-    if (!busy) goBack(navigate, recurrenceId ? paths.recurrence(recurrenceId) : paths.recurrences());
+    if (!busy) exit.close(recurrenceId ? paths.recurrence(recurrenceId) : paths.recurrences());
   };
 
   // ---- Loading ----
@@ -315,8 +320,8 @@ export default function RecurrenceEditorScreen() {
       (saved) => {
         // Stays in the saving state: the screen closes now and must not allow a second save.
         leaving.current = true;
-        if (recurrenceId) goBack(navigate, paths.recurrence(recurrenceId));
-        else navigate(paths.recurrence(saved.id), { replace: true });
+        // The saved recurrence's detail (back to it when the editor was opened from it).
+        exit.saved(paths.recurrence(saved.id), paths.recurrence(saved.id));
       },
       (e) => {
         setSaving(false);
@@ -347,9 +352,11 @@ export default function RecurrenceEditorScreen() {
     source.management.deleteRecurrence(recurrenceId).then(
       () => {
         leaving.current = true;
-        // The detail below shows a recurrence that is gone: leave it too.
+        // Beside the list (desktop) the pane clears. Elsewhere the detail below shows a recurrence that is gone: leave
+        // it too.
         const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-        if (fromDetail && idx >= 2) navigate(-2);
+        if (exit.split) exit.deleted(paths.recurrences());
+        else if (fromDetail && idx >= 2) navigate(-2);
         else navigate(paths.recurrences(), { replace: true });
       },
       (e) => {
@@ -525,6 +532,8 @@ export default function RecurrenceEditorScreen() {
   return (
     <Screen
       title={t(isNew ? 'recur_editor_new' : 'recur_editor_edit')}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={isLoaded && !busy ? onSave : undefined}
       onClose={close}
       actions={
         isLoaded ? (

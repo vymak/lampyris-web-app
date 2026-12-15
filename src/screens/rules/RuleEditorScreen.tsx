@@ -484,6 +484,8 @@ export default function RuleEditorScreen() {
   return (
     <Screen
       title={t(isNew ? 'rules_editor_title_new' : 'rules_editor_title_edit')}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={isLoaded && !busy ? onSave : undefined}
       onClose={() => {
         if (!busy) goBack(navigate, paths.rules());
       }}

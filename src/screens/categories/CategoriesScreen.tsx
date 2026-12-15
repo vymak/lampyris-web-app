@@ -1,13 +1,14 @@
 /*
  * "Kategorie" (Android: ui/categories/CategoriesScreen.kt): expenses or income of the period by category as a donut
  * (top 6 + Ostatní) and a full ranking with shares; categories without activity can be shown at the bottom. A click
- * opens the category's detail; the FAB creates a new category in a bottom sheet (name, notes, group).
+ * opens the category's detail; the FAB creates a new category in a bottom sheet (name, notes, group). On desktop
+ * (web only) the detail and the editor open in the pane beside the list (MasterDetail).
  *
  * The period and the direction live in the URL (?period=, ?direction=income), so going back keeps them, as the
  * Android ViewModel does.
  */
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { Category } from '@/domain/models';
 import { useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -22,6 +23,7 @@ import { Card, SectionHeader } from '@/ui/components/Cards';
 import { SegmentedButtons } from '@/ui/components/Fields';
 import { MoneyText, useHideAmounts, useMoneyString } from '@/ui/components/Money';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
+import { useMasterDetail, useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
@@ -37,7 +39,9 @@ const COMPACT_FROM = new Big(100_000);
 export default function CategoriesScreen() {
   const navigate = useNavigate();
   const snackbar = useSnackbar();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMasterSearchParams();
+  const split = !!useMasterDetail()?.split;
+  const selected = useSelectedDetail();
   const period = parsePeriodParam(params.get('period')) ?? thisMonth();
   const direction: CategoryDirection = params.get('direction') === 'income' ? 'income' : 'expenses';
   const [showInactive, setShowInactive] = useState(false);
@@ -82,7 +86,8 @@ export default function CategoriesScreen() {
     <Screen
       title={t('common_categories')}
       onBack={() => navigate(-1)}
-      fab={loaded.state.status === 'success' ? <Fab label={t('categories_new')} onClick={() => setEditorOpen(true)} /> : undefined}
+      // Desktop: the editor opens in the pane beside the list; elsewhere in a bottom sheet as on Android.
+      fab={loaded.state.status === 'success' ? <Fab label={t('categories_new')} onClick={() => (split ? navigate(paths.newCategory()) : setEditorOpen(true))} /> : undefined}
     >
       <PeriodSelector value={period} onChange={setPeriod} />
       <UpdatingIndicator visible={updating} />
@@ -94,6 +99,7 @@ export default function CategoriesScreen() {
             showInactive={showInactive}
             onDirectionChange={(d) => setParam('direction', d === 'income' ? 'income' : null)}
             onToggleInactive={() => setShowInactive((s) => !s)}
+            openId={selected}
             onOpen={(id) => navigate(paths.category(id))}
           />
         </div>
@@ -113,6 +119,7 @@ function CategoriesList({
   showInactive,
   onDirectionChange,
   onToggleInactive,
+  openId,
   onOpen,
 }: {
   data: CategoriesData;
@@ -120,6 +127,8 @@ function CategoriesList({
   showInactive: boolean;
   onDirectionChange: (d: CategoryDirection) => void;
   onToggleInactive: () => void;
+  /** The category open beside the list (desktop). */
+  openId: string | null;
   onOpen: (id: string) => void;
 }) {
   const breakdown = useMemo(() => categoryBreakdown(data.categories, data.primary, direction), [data, direction]);
@@ -167,6 +176,7 @@ function CategoriesList({
                 color={row.sliceIndex !== null ? (sliceColors[row.sliceIndex] ?? CHART_OTHER) : CHART_OTHER}
                 index={i}
                 count={breakdown.rows.length}
+                selected={row.id === openId}
                 onClick={() => onOpen(row.id)}
               />
             ))}
@@ -187,7 +197,7 @@ function CategoriesList({
               </div>
               <div className="stack" style={{ gap: GROUP_GAP }}>
                 {breakdown.inactive.map((row, i) => (
-                  <InactiveCategoryRow key={row.id} row={row} index={i} count={breakdown.inactive.length} onClick={() => onOpen(row.id)} />
+                  <InactiveCategoryRow key={row.id} row={row} index={i} count={breakdown.inactive.length} selected={row.id === openId} onClick={() => onOpen(row.id)} />
                 ))}
               </div>
             </>

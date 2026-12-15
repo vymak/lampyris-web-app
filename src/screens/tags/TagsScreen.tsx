@@ -1,9 +1,10 @@
 /*
  * "Štítky" (Android: ui/tags/TagsScreen.kt): all tags with a search field. The FAB creates a tag in a bottom sheet; a
- * row opens the tag, its menu edits or deletes it (deleting keeps the transactions, they only lose the tag).
+ * row opens the tag, its menu edits or deletes it (deleting keeps the transactions, they only lose the tag). On desktop
+ * (web only) the detail and the editor open in the pane beside the list (MasterDetail).
  */
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { Tag } from '@/domain/models';
 import { useData, useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -12,6 +13,7 @@ import { Button, Fab } from '@/ui/components/Buttons';
 import { CircleIcon } from '@/ui/components/Cards';
 import { OverflowMenu } from '@/ui/components/Dialogs';
 import { SearchField } from '@/ui/components/Fields';
+import { useMasterDetail, useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
@@ -24,7 +26,10 @@ export default function TagsScreen() {
   const navigate = useNavigate();
   const source = useData();
   const snackbar = useSnackbar();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMasterSearchParams();
+  const md = useMasterDetail();
+  const split = !!md?.split;
+  const selected = useSelectedDetail();
   const query = params.get('q') ?? '';
   const loaded = useLoad(async (s) => sortTags(await s.firefly.tags()), []);
   const [editor, setEditor] = useState<{ tag: Tag | null; session: number } | null>(null);
@@ -43,7 +48,11 @@ export default function TagsScreen() {
       { replace: true },
     );
 
-  const openEditor = (tag: Tag | null) => setEditor((e) => ({ tag, session: (e?.session ?? 0) + 1 }));
+  // Desktop: the editor opens in the pane beside the list; elsewhere in a bottom sheet as on Android.
+  const openEditor = (tag: Tag | null) => {
+    if (split) navigate(tag ? paths.editTag(tag.id) : paths.newTag());
+    else setEditor((e) => ({ tag, session: (e?.session ?? 0) + 1 }));
+  };
 
   /** Deletes [tag] after the user confirmed it; the row disappears as soon as the server confirms. */
   const remove = async (tag: Tag) => {
@@ -52,6 +61,8 @@ export default function TagsScreen() {
     try {
       await source.management.deleteTag(tag.id);
       setDeletedIds((s) => new Set(s).add(tag.id));
+      // The deleted tag's detail or editor beside the list goes too.
+      if (md?.split && md.selected === tag.id) md.close();
       snackbar.show(t('tags_deleted', tag.name));
     } catch (e) {
       snackbar.show(t('tags_delete_failed', tag.name, errorMessage(e)));
@@ -108,6 +119,7 @@ export default function TagsScreen() {
                     index={i}
                     count={filtered.length}
                     deleting={deletingIds.has(tag.id)}
+                    selected={tag.id === selected}
                     onClick={() => navigate(paths.tag(tag.id))}
                     onEdit={() => openEditor(tag)}
                     onDelete={() => setDeleteTag(tag)}
@@ -154,14 +166,15 @@ export default function TagsScreen() {
  * One tag: a tinted tag icon, the name, the description and the date. A click opens it; the menu button offers Edit
  * and Delete. While its delete request runs the row is dimmed and shows a progress indicator.
  */
-function TagRow({ tag, index, count, deleting, onClick, onEdit, onDelete }: { tag: Tag; index: number; count: number; deleting: boolean; onClick: () => void; onEdit: () => void; onDelete: () => void }) {
+function TagRow({ tag, index, count, deleting, selected, onClick, onEdit, onDelete }: { tag: Tag; index: number; count: number; deleting: boolean; selected: boolean; onClick: () => void; onEdit: () => void; onDelete: () => void }) {
   const color = tagColor(tag.name);
   const description = tag.description?.trim() ? tag.description : null;
   return (
-    <div className="lp-list-item" style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0, opacity: deleting ? 0.45 : 1, transition: 'opacity 0.2s' }}>
+    <div className={`lp-list-item${selected ? ' selected' : ''}`} style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0, opacity: deleting ? 0.45 : 1, transition: 'opacity 0.2s' }}>
       <button
         type="button"
         className="row gap-16 grow"
+        aria-current={selected ? 'true' : undefined}
         disabled={deleting}
         onClick={onClick}
         aria-label={`${tag.name}, ${t('common_open_detail')}`}

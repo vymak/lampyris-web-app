@@ -251,6 +251,8 @@ export default function AccountEditorScreen() {
     <Screen
       title={title}
       onClose={close}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={canSave ? () => void save() : undefined}
       actions={
         <Button variant="tonal" onClick={() => void save()} disabled={!canSave} busy={saving} aria-label={saving ? t('common_saving') : undefined} style={{ marginRight: 8 }}>
           {t('common_save')}

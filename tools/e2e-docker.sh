@@ -39,7 +39,8 @@ if [ "${NO_GREENMAIL:-}" != "1" ]; then
   tools/greenmail-certs.sh .greenmail
   NETWORK="lampyris-e2e-$$"
   GREENMAIL="lampyris-greenmail-$$"
-  docker network create "$NETWORK" >/dev/null
+  # A fixed private subnet: an automatic one can be 192.168.0.0/20 and hide the home LAN (the live test server).
+  docker network create --subnet "${E2E_SUBNET:-10.213.213.0/24}" "$NETWORK" >/dev/null
   docker run -d --rm --name "$GREENMAIL" --network "$NETWORK" --network-alias greenmail \
     -v "$PWD/.greenmail/greenmail.p12:/certs/greenmail.p12:ro" \
     -e GREENMAIL_OPTS="-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.tls.keystore.file=/certs/greenmail.p12 -Dgreenmail.tls.keystore.password=changeit -Dgreenmail.users.login=email" \

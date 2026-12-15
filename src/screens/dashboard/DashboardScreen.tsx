@@ -24,6 +24,8 @@ import { KpiGrid, NetWorthHero } from './DashboardHero';
 import { SpendingPaceSection } from './DashboardPace';
 import { AccountsSection, BudgetsSection, CashFlowSection, CategoriesSection, RecentTransactionsSection, UpcomingSection } from './DashboardSections';
 import { TopMerchantsSection } from './DashboardTopMerchants';
+import { InstallHint } from '@/pwa/PwaUi';
+import { PaletteSearchButton } from '@/screens/palette/SearchButtons';
 import {
   CASH_FLOW_MONTHS, TREND_DAYS, UPCOMING_DAYS, balanceTrend, cashFlowData, categoryBreakdown, dashboardAccounts, dashboardBudgets,
   recentTransactions, summaryData, topMerchants, upcomingPayments,
@@ -168,6 +170,8 @@ export default function DashboardScreen() {
       wide
       actions={
         <>
+          {/* Quick search (web only): the palette also on phones and tablets. */}
+          <PaletteSearchButton />
           {aiReady ? <IconButton icon="AutoAwesome" label={t('dashboard_open_chat')} tone="on-surface" onClick={() => navigate(paths.chat())} /> : null}
           <IconButton
             icon={hide ? 'VisibilityOff' : 'Visibility'}
@@ -180,6 +184,7 @@ export default function DashboardScreen() {
       }
       fab={<Fab amber label={nearTop ? t('common_add') : t('dashboard_add_transaction')} extended={nearTop} to={paths.newTransaction()} desktopHidden />}
     >
+      <InstallHint />
       <div className="dash-grid">{sections}</div>
       {limitBudget ? (
         <BudgetLimitDialog

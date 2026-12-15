@@ -11,7 +11,7 @@ const SOURCE = 'https://firefly.example.com';
 
 beforeEach(() => setTemplateStorageForTests());
 
-const base: AppSettings = { connectionMode: 'none', serverUrl: null, themeMode: 'dark', defaultAccountId: null, hideAmounts: false, paceExcludesSubscriptions: false };
+const base: AppSettings = { connectionMode: 'none', serverUrl: null, themeMode: 'dark', defaultAccountId: null, hideAmounts: false, paceExcludesSubscriptions: false, offlineReading: false };
 
 function template(id: string, fields: Partial<TransactionTemplate> = {}): TransactionTemplate {
   return {

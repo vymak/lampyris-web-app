@@ -15,8 +15,24 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
      transactions).
 3. `[x]` **A labelled side menu instead of "More".** Every section one click away on desktop.
 4. `[x]` **The editor in a side panel** over the list on desktop, so the context stays.
-5. `[ ]` **Quick search (Ctrl+K)** across transactions, accounts, categories, tags and actions ("new transfer").
-6. `[ ]` **Keyboard shortcuts:** `N` new transaction, `/` search, `Ctrl+Enter` save, `Esc` close, arrows in lists.
+5. `[x]` **Quick search (Ctrl+K)** across transactions, accounts, categories, tags and actions ("new transfer").
+   The command palette (`src/screens/palette`): Ctrl+K / ⌘K, the side menu's search entry, the magnifier on the
+   Overview (every width). Actions with their shortcuts, every page of the side menu, accounts with balances,
+   categories, budgets, tags, piggy banks, subscriptions and rules (loaded once per session through the repositories,
+   dropped after any write), transactions through `searchTransactions(query, 1)` (debounced, cached per query, "Show
+   all results" → `/transactions?q=`). Diacritics-insensitive ranking with highlights (`paletteLogic.ts`), recent
+   items per data source, Hide amounts respected; a modal dialog with a combobox and a grouped listbox
+   (`aria-activedescendant`), ↑/↓, Enter, Tab between groups, Esc. Texts in `src/i18n/web/palette.*.json`.
+   - `[ ]` Search more kinds (recurrences, templates, object groups, expense/revenue accounts) if the owner wants.
+   - `[ ]` Open a piggy bank or subscription in its own detail: today they open their editor (there is no detail).
+6. `[x]` **Keyboard shortcuts:** `N` new transaction, `/` search, `Ctrl+Enter` save, `Esc` close, arrows in lists.
+   `useHotkeys` (`src/ui/useHotkeys.ts`, logic in `src/ui/hotkeys.ts`): one window listener (capture phase), the newest
+   registration wins, ignored while typing (except form shortcuts) and while a modal dialog that does not contain the
+   shortcut's element is open. Also `G` then `P`/`T`/`U`/`R` and `?` (the help, also in the palette and Settings).
+   `Esc` and `Ctrl+Enter` are `Screen` features (pane/sheet `Esc` = its X; `onSaveShortcut` in the transaction,
+   account, budget, rule, recurrence, piggy bank and subscription editors); arrows in the transaction list/table
+   (`src/ui/listKeys.ts`); `/` focuses any `SearchField` or the transaction search.
+   - `[ ]` Arrows in the other lists (accounts, budgets, rules …).
 7. `[ ]` **One date picker** in the app's style instead of the browser's `<input type=date>`.
 8. `[ ]` **Accessibility leftovers** from the e2e tests: dialogs without an accessible name (category, tag, piggy bank
    amount, AI key, budget limit), template menu buttons without the template's name.
@@ -62,10 +78,38 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
 - `[ ]` **Pivot report** categories × months, year-over-year, averages.
 - `[ ]` **Export and print:** XLSX/PDF, print styles for a monthly report.
 - `[ ]` **Customisable overview** (choose and order cards).
-- `[ ]` **Attachments by drag and drop, paste a receipt image (Ctrl+V)** with AI extraction.
-- `[ ]` **A batch of receipts:** many photos/PDFs at once, AI prepares transactions for approval.
+- `[x]` **Attachments by drag and drop, paste a receipt image (Ctrl+V)** with AI extraction: the whole transaction
+  editor and the transaction detail are drop zones (an overlay shows while files are dragged over them); Ctrl+V with
+  files on the clipboard attaches them unless a text field has the focus and the clipboard also holds text. The
+  editor keeps them as pending attachments and, with the AI ready, offers "Vytěžit" in a snackbar (the attachment's
+  own reading, receipt consent first); the detail uploads them one after another
+  (`src/screens/receipts/fileDrop.tsx`, `fileIntake.ts`).
+- `[x]` **A batch of receipts** (`/receipts`, More → Účtenky and the desktop side menu): drop, pick, paste or share
+  (`?shared=1` takes `takeSharedItems()`; a shared text becomes the notes of its files, a text shared alone is shown
+  to copy) many photos/PDFs; one row per file with a thumbnail; the AI reads them two at a time after the receipt
+  consent (downscaled to 1600 px JPEG, the same as the editor); each row is a withdrawal (date, amount, merchant
+  matched to an existing expense account, description, category, budget, own account = settings default or the first
+  asset account, items in the notes, warnings), editable in a dialog next to the receipt; duplicates (same amount, date
+  ±2 days, similar counterparty; or twice in the batch) are flagged and unselected; "Uložit vybrané" after a
+  confirmation creates them one by one with the receipt attached and a result per row, failed rows stay selected.
+  Without the AI the rows are filled by hand (`src/screens/receipts/`).
+  - `[ ]` Withdrawals only; a deposit (a refund receipt) needs the editor.
+  - `[ ]` A receipt in another currency asks for the amount in the account's currency by hand (no rates yet).
 - `[ ]` **Chat as a side panel** on every page, aware of the current screen.
-- `[ ]` **PWA:** install, faster start, offline cache for reading, Web Share Target ("Share to Lampyris").
+- `[x]` **PWA:** install, faster start, offline cache for reading, Web Share Target ("Share to Lampyris")
+  (`src/pwa/`, `public/sw.js`, `public/manifest*.webmanifest`, `e2e/pwa.spec.ts`). Manifest per UI language
+  (`manifest.cs.webmanifest` set by the app), maskable icon (`tools/gen-maskable-icon.mjs`), shortcuts (new
+  transaction, import, receipts). A plain-JS service worker precaches the build (the list and version are written by
+  `swPrecache()` in `vite.config.ts`), `index.html` network-first, never `/proxy/*`, `/imap/*`, `/config.json`;
+  updates wait for "Obnovit". The share target stores files in `lampyris-share` (`src/pwa/sharedInbox.ts`) and opens
+  `/receipts?shared=1`. Offline reading is opt-in, done by the app (not the worker), AES-GCM encrypted with HMAC'd
+  keys, not while amounts are hidden, without a remembered sign-in or without HTTPS, cleared on sign-out.
+  Registration only in a secure context: plain http on a LAN address stays without a worker.
+  - `[ ]` The first share right after installing (no active worker yet) reaches the server, which can only open
+    `/receipts?shared=1` without the files.
+  - `[ ]` Check on a real Android phone over HTTPS (https://local.lampyris.app): install, share sheet entry, maskable
+    icon, shortcuts; the e2e tests run in Chromium on http://localhost.
+  - `[ ]` Offline writes (a queue with Background Sync) are not done: changes need a connection.
 - `[ ]` **Several servers/profiles** in one browser with quick switching.
 - `[ ]` **Server-side management missing on Android:** currencies and rates, webhooks, Firefly III preferences.
 - `[ ]` **Server-side notifications (optional):** budget and payment checks with Web Push or e-mail. Needs the token on

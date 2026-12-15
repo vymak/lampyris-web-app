@@ -52,14 +52,24 @@ export class Rest {
   }
 
   async json(method: string, path: string, query?: Query, body?: unknown): Promise<unknown> {
-    const response = await this.raw(method, path, { query, body: body === undefined ? null : JSON.stringify(body) });
-    if (response.status === 204) return undefined;
-    const text = await response.text();
+    let status: number;
+    let text: string;
+    if (method === 'GET' && body === undefined) {
+      // Reads go through getText, which also serves offline reading (src/pwa/offlineCache.ts).
+      const answer = await this.client.getText(path, query);
+      this.clock.update(answer.date);
+      ({ status, text } = answer);
+    } else {
+      const response = await this.raw(method, path, { query, body: body === undefined ? null : JSON.stringify(body) });
+      status = response.status;
+      text = status === 204 ? '' : await response.text();
+    }
+    if (status === 204) return undefined;
     if (!text.trim()) return undefined;
     try {
       return JSON.parse(text) as unknown;
     } catch (e) {
-      if (/^\s*</.test(text)) throw new FireflyError('notFireflyApi', 'HTML instead of JSON', response.status);
+      if (/^\s*</.test(text)) throw new FireflyError('notFireflyApi', 'HTML instead of JSON', status);
       throw unexpected((e as Error).message);
     }
   }

@@ -3,9 +3,12 @@
  * ui/subscriptions/SubscriptionsScreen.kt): what is expected, paid and remaining, the normalised monthly cost, and a
  * list sorted by the next payment. Expanding a row shows the payments of the period (clicking one opens its
  * transaction) and an "Upravit" button; the FAB creates a new one.
+ *
+ * Desktop (web only): the editor opens in the pane beside the list (MasterDetail). A click on a row opens its editor
+ * there and expands the row (its payments stay in the list); a second click on the open row collapses it.
  */
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
 import { type Period, parsePeriodParam, periodParam, thisMonth } from '@/domain/period';
@@ -15,6 +18,7 @@ import { Icon } from '@/ui/Icon';
 import { Button, Fab } from '@/ui/components/Buttons';
 import { SectionHeader } from '@/ui/components/Cards';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
+import { useMasterDetail, useMasterSearchParams, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
 import { buildSubscriptionsData } from './subscriptionMath';
@@ -22,7 +26,9 @@ import { SubscriptionCard, SubscriptionsSummaryCard } from './SubscriptionCards'
 
 export default function SubscriptionsScreen() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMasterSearchParams();
+  const split = !!useMasterDetail()?.split;
+  const selected = useSelectedDetail();
   const period: Period = parsePeriodParam(params.get('period')) ?? thisMonth();
   const setPeriod = (p: Period) =>
     setParams(
@@ -43,13 +49,20 @@ export default function SubscriptionsScreen() {
     return buildSubscriptionsData(subscriptions, period, todayDate(), await primary);
   }, [period.start, period.end]);
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    if (split && id !== selected) {
+      // Desktop: the row's editor opens beside the list and the row shows its payments.
+      navigate(paths.editSubscription(id));
+      setExpanded((prev) => new Set(prev).add(id));
+      return;
+    }
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
   const add = () => navigate(paths.newSubscription());
   const openTransaction = (id: string) => navigate(paths.transaction(id));
   const edit = (id: string) => navigate(paths.editSubscription(id));
@@ -100,6 +113,7 @@ export default function SubscriptionsScreen() {
                     onToggle={() => toggle(item.subscription.id)}
                     onOpenTransaction={openTransaction}
                     onEdit={() => edit(item.subscription.id)}
+                    selected={item.subscription.id === selected}
                   />
                 ))}
               </>
@@ -129,6 +143,7 @@ export default function SubscriptionsScreen() {
                         onToggle={() => toggle(item.subscription.id)}
                         onOpenTransaction={openTransaction}
                         onEdit={() => edit(item.subscription.id)}
+                        selected={item.subscription.id === selected}
                       />
                     ))
                   : null}

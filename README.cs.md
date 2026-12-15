@@ -71,12 +71,60 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   a výběr více transakcí s hromadnými akcemi (kategorie, rozpočet, přidat či odebrat štítky, smazat) s výsledkem
   u každé transakce. Firefly III na to nemá hromadné API, proto se upravuje transakce po transakci; pravidla se
   nespouštějí.
+- **Rychlé hledání** (Ctrl+K nebo ⌘K, pole Hledat v bočním menu, lupa na Přehledu na všech velikostech obrazovky):
+  jedno pole pro akce (nový výdaj, příjem či převod, import výpisu, účtenky, synchronizace z e-mailu, nastavení,
+  odhlášení, skrytí částek, motiv), všechny stránky bočního menu, účty se zůstatky, kategorie, rozpočty, štítky,
+  pokladničky, pravidelné platby a pravidla a transakce přes vyhledávání Firefly III (jeho syntaxe jako
+  `category:Potraviny amount_more:100` funguje tak, jak ji napíšete; „Zobrazit všechny výsledky“ otevře seznam
+  transakcí). Na diakritice nezáleží, s prázdným polem ukáže nedávné položky a respektuje skryté částky.
+- **Klávesové zkratky**: `/` hledat v seznamu, `N` nová transakce, `G` a pak `P`/`T`/`U`/`R` Přehled, Transakce,
+  Účty, Rozpočty, `Esc` zavře dialog, panel s detailem nebo editor, `Ctrl+Enter` uloží editor, `↑`/`↓` a `Enter`
+  v seznamu transakcí, `?` je vypíše všechny (i v Nastavení). Při psaní do pole (kromě `Ctrl+Enter` a `Esc`) ani
+  s otevřeným dialogem nedělají nic.
 - **Import bankovních výpisů** (Více → Import výpisu): CSV z KB+ a ČSOB, ISO 20022 camt.053 („SEPA XML“ z ČSOB)
   a GPC (ABO). Předvybere účet, najde transakce, které už ve Firefly III jsou (podle ID banky, částky a data), pozná
   převody mezi vlastními účty, navrhne kategorii, rozpočet a protistranu z vašich pravidel a dřívějších transakcí
   a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
   zůstatky, odmítne i s řádkem a důvodem.
 - **Výpisy z e-mailu** (volitelně, viz níže): import si stáhne výpisy, které vám banka posílá e-mailem.
+- **Účtenky přetažením nebo přes Ctrl+V**: obrázek nebo PDF přetažený kamkoli na editor transakce nebo na detail
+  transakce, případně vložený snímek obrazovky či zkopírovaný obrázek, se přidá jako příloha (v textovém poli vloží
+  Ctrl+V dál text). S nastavenou AI nabídne editor hned **Vytěžit**.
+- **Dávka účtenek** (Více → Účtenky): přetáhněte, vyberte, vložte nebo nasdílejte víc fotek a PDF najednou. Z každé
+  vznikne řádek s náhledem; AI je čte po dvou (po souhlasu s odesíláním účtenek) a navrhne výdaj (datum, částku,
+  obchod, popis, kategorii, výchozí účet, položky do poznámky a svá upozornění). Každý řádek jde upravit vedle jeho
+  účtenky, **Uložit vybrané** pak vytvoří výdaje jeden po druhém s účtenkou jako přílohou a výsledkem u každého řádku;
+  neuložené řádky zůstanou. Řádek se stejnou částkou jako uložený výdaj do 2 dnů a s podobnou protistranou, nebo
+  účtenka, která je v seznamu dvakrát, se označí a nevybere. Bez AI se řádky vyplní ručně. Účtenka v jiné měně si
+  nechá součet jako částku v cizí měně a požádá o částku v měně účtu.
+- **Instalovatelná aplikace (PWA)**, viz níže: vlastní okno a ikona, spuštění bez připojení, „Sdílet do Lampyris“.
+
+## Instalace jako aplikace (PWA)
+
+Přes HTTPS (nebo na localhostu) jde webovou verzi nainstalovat jako aplikaci: v Chrome a Edge (Android i desktop)
+**Nastavení → Webová aplikace → Nainstalovat aplikaci** (jednou to nabídne i přehled), v Safari na iPhonu a iPadu
+**Sdílet → Přidat na plochu**. Přes prosté http na adrese v síti prohlížeče nic z toho nedovolí; aplikace pak funguje
+jako dřív.
+
+- **Spustí se bez připojení a rychleji**: service worker si drží soubory aplikace (asi 2,5 MB na verzi). Samotná
+  stránka se vždy načte nejdřív ze serveru, takže nové vydání se použije při dalším spuštění; otevřené okno ukáže
+  „Je k dispozici nová verze · Obnovit“. Vaše data v této mezipaměti nejsou: proxy k Firefly III (`/proxy/*`),
+  synchronizace e-mailu (`/imap/*`) i `/config.json` jdou vždy po síti.
+- **Sdílet do Lampyris** (Android): fotky a PDF sdílené z galerie, souborů nebo jiné aplikace se objeví na obrazovce
+  účtenek nainstalované aplikace (sdílený text se přidá do jejich poznámky; text sdílený samostatně se tam ukáže ke
+  zkopírování). Čekají v prohlížeči (IndexedDB) a po dni se zahodí, pokud se nepoužijí. Limity: 20 souborů po nejvýš
+  20 MB na jedno sdílení (limit příloh); větší soubor nebo soubor nad 20 se nepřevezme a obrazovka účtenek dostane
+  poznámku s jeho názvem. Úplně první sdílení hned po instalaci se může ztratit, pokud service worker ještě neběží
+  (server pak jen otevře obrazovku účtenek; soubory nikdy neukládá). Sdílení do aplikace umí Chrome na Androidu (a
+  ChromeOS); Safari ani prohlížeče na desktopu ho nenabízejí.
+- **Offline čtení** (volitelné, **Nastavení → Webová aplikace → Offline čtení**, ve výchozím stavu vypnuté):
+  naposledy načtené odpovědi Firefly III se uloží v prohlížeči, šifrované neexportovatelným klíčem (jako token), aby
+  šly obrazovky prohlížet bez připojení; banner řekne, z jaké doby data jsou. Ukládají se jen těla odpovědí, nikdy
+  token. Nic se neukládá se skrytými částkami, bez HTTPS ani když přihlášení není zapamatované v zařízení.
+  Odhlášení nebo vypnutí vše smaže (odhlášení ho zároveň vypne). Změny potřebují připojení; offline aplikace místo
+  chyby serveru napíše „Jste offline“.
+- Server posílá `/sw.js` a manifesty s `Cache-Control: no-cache`; za reverzní proxy je déle necachujte.
+  `POST /share-target` musí dojít do kontejneru (s běžným proxy hostem dojde).
 
 ## Výpisy z e-mailu (volitelně)
 
@@ -114,8 +162,8 @@ v prohlížeči uložený šifrovaně stejně jako token Firefly III.
 
 ## Co webová verze nemá
 
-Vše, co existuje jen v telefonu: widget, oznámení, platby z oznámení, sdílení do aplikace, aplikaci pro hodinky
-a biometrický zámek.
+Vše, co existuje jen v telefonu: widget, oznámení, platby z oznámení, aplikaci pro hodinky a biometrický zámek.
+Sdílení do aplikace funguje jen v nainstalované aplikaci (PWA, Chrome na Androidu), viz výše.
 
 ## Vývoj
 

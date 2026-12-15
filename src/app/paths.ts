@@ -34,6 +34,9 @@ export const paths = {
   more: () => '/more',
   categories: () => '/categories',
   category: (categoryId: string, period?: Period | null) => `/categories/${id(categoryId)}${q({ period: period ? periodParam(period) : null })}`,
+  /** The category editor as a screen (desktop pane; phones and tablets use the bottom sheet). Same for tags and groups. */
+  newCategory: () => '/categories/new',
+  editCategory: (categoryId: string) => `/categories/${id(categoryId)}/edit`,
   piggyBanks: () => '/piggy-banks',
   newPiggyBank: () => '/piggy-banks/new',
   editPiggyBank: (piggyBankId: string) => `/piggy-banks/${id(piggyBankId)}/edit`,
@@ -42,8 +45,12 @@ export const paths = {
   editSubscription: (subscriptionId: string) => `/subscriptions/${id(subscriptionId)}/edit`,
   tags: () => '/tags',
   tag: (tagId: string) => `/tags/${id(tagId)}`,
+  newTag: () => '/tags/new',
+  editTag: (tagId: string) => `/tags/${id(tagId)}/edit`,
   objectGroups: () => '/groups',
   objectGroup: (groupId: string) => `/groups/${id(groupId)}`,
+  /** Renaming a group (desktop pane; phones and tablets use the dialog). */
+  editObjectGroup: (groupId: string) => `/groups/${id(groupId)}/edit`,
   rules: () => '/rules',
   newRule: (groupId?: string | null) => `/rules/new${q({ group: groupId })}`,
   editRule: (ruleId: string) => `/rules/${id(ruleId)}/edit`,
@@ -65,4 +72,6 @@ export const paths = {
   about: () => '/about',
   /** Bank statement import (web only). */
   import: () => '/import',
+  /** A batch of receipts read by the AI; shared=1 takes the files shared to the installed app (src/pwa/sharedInbox.ts). */
+  receipts: (options: { shared?: boolean } = {}) => `/receipts${options.shared ? '?shared=1' : ''}`,
 };

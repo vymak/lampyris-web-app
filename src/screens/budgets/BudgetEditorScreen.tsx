@@ -185,6 +185,8 @@ export default function BudgetEditorScreen() {
     <Screen
       title={t(isNew ? 'budgets_editor_title_new' : 'budgets_editor_title_edit')}
       onClose={close}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={loaded && !busy ? () => void save() : undefined}
       actions={
         <Button variant="tonal" onClick={() => void save()} disabled={!loaded || busy} busy={saving} aria-label={saving ? t('common_saving') : undefined} style={{ marginRight: 8 }}>
           {t('common_save')}

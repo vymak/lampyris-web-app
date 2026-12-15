@@ -1,7 +1,7 @@
 /*
  * Detail of one tag (Android: ui/tags/TagDetailScreen.kt): name, description and date in a header card and all
- * transactions with the tag (paged, newest first). The top bar edits the tag (bottom sheet) or deletes it after a
- * confirmation, then goes back.
+ * transactions with the tag (paged, newest first). The top bar edits the tag (bottom sheet; on desktop the editor
+ * screen in the pane) or deletes it after a confirmation, then goes back (on desktop the pane clears).
  */
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -11,6 +11,7 @@ import { FireflyError } from '@/domain/errors';
 import { t } from '@/i18n/i18n';
 import { IconButton } from '@/ui/components/Buttons';
 import { CircleIcon, SectionHeader } from '@/ui/components/Cards';
+import { useMasterDetail, usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton, SkeletonList } from '@/ui/components/States';
@@ -25,6 +26,8 @@ export default function TagDetailScreen() {
   const source = useData();
   const snackbar = useSnackbar();
   const [editorSession, setEditorSession] = useState<number | null>(null);
+  const split = !!useMasterDetail()?.split;
+  const exit = usePaneExit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -43,7 +46,7 @@ export default function TagDetailScreen() {
     setDeleting(true);
     try {
       await source.management.deleteTag(tag.id);
-      navigate(-1);
+      exit.deleted(paths.tags());
     } catch (e) {
       setDeleting(false);
       snackbar.show(t('tags_delete_failed_short', errorMessage(e)));
@@ -57,7 +60,13 @@ export default function TagDetailScreen() {
       onBack={deleting ? undefined : () => navigate(-1)}
       actions={
         <>
-          <IconButton icon="Edit" label={t('common_edit')} tone="on-surface" disabled={!enabled} onClick={() => setEditorSession((n) => (n ?? 0) + 1)} />
+          <IconButton
+            icon="Edit"
+            label={t('common_edit')}
+            tone="on-surface"
+            disabled={!enabled}
+            onClick={() => (split ? navigate(paths.editTag(tagId), { state: { fromDetail: true } }) : setEditorSession((n) => (n ?? 0) + 1))}
+          />
           <IconButton icon="DeleteOutline" label={t('common_delete')} tone="on-surface" disabled={!enabled} onClick={() => setConfirmDelete(true)} />
         </>
       }

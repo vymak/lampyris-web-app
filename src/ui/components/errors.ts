@@ -53,6 +53,8 @@ function validationMessage(error: FireflyError): string {
 }
 
 function networkMessage(error: FireflyError): string {
+  // The browser knows it has no connection: say so rather than blame the server.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return t('web_pwa_error_offline');
   return error.message === 'timeout' ? t('common_error_network_timeout') : t('common_error_network');
 }
 

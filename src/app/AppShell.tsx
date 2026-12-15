@@ -17,7 +17,11 @@ import { ScreenFrameProvider, type ScreenFrame } from '@/ui/components/Screen';
 import { useIsDesktop } from '@/ui/useMediaQuery';
 import { t } from '@/i18n/i18n';
 import { useAiReady } from './ai';
+import { OfflineBanner } from '@/pwa/PwaUi';
 import { paths } from './paths';
+// Quick search (Ctrl+K) and keyboard shortcuts (src/screens/palette).
+import { CommandLayer } from '@/screens/palette/CommandLayer';
+import { DrawerSearchButton } from '@/screens/palette/SearchButtons';
 
 interface Destination {
   path: string;
@@ -39,7 +43,7 @@ function destinations(): Destination[] {
       label: t('common_more'),
       icon: 'Outlined.MoreHoriz',
       selectedIcon: 'MoreHoriz',
-      prefixes: ['/more', '/categories', '/piggy-banks', '/subscriptions', '/tags', '/groups', '/rules', '/recurrences', '/templates', '/import', '/export', '/settings', '/about'],
+      prefixes: ['/more', '/categories', '/piggy-banks', '/subscriptions', '/tags', '/groups', '/rules', '/recurrences', '/templates', '/import', '/receipts', '/export', '/settings', '/about'],
     },
   ];
 }
@@ -117,6 +121,7 @@ function drawerGroups(aiReady: boolean): DrawerGroup[] {
       title: t('more_section_app'),
       items: [
         item('import', paths.import(), t('web_import_more_title'), 'UploadFile'),
+        item('receipts', paths.receipts(), t('web_receipts_more_title'), 'ReceiptLong'),
         item('export', paths.export(), t('web_more_export'), 'FileDownload'),
         item('settings', paths.settings(), t('common_settings'), 'Settings'),
         item('about', paths.about(), t('more_about'), 'Info'),
@@ -146,6 +151,7 @@ function Drawer({ pathname }: { pathname: string }) {
           {t('app_name')}
         </span>
       </div>
+      <DrawerSearchButton />
       <Link to={paths.newTransaction()} className="lp-drawer-new">
         <Icon icon="Add" />
         {t('tx_add')}
@@ -255,6 +261,8 @@ export function AppShell({ routes, sheetRoutes }: AppShellProps) {
         </div>
       ) : null}
       <div className="lp-shell-main" inert={sheetOpen || undefined} aria-hidden={sheetOpen || undefined}>
+        {/* PWA (src/pwa): "You are offline" above the screens. */}
+        <OfflineBanner />
         <ScreenFrameProvider value={pageFrame}>{main}</ScreenFrameProvider>
       </div>
       <nav className="lp-navbar" aria-label="Lampyris" hidden={!topLevel}>
@@ -283,6 +291,8 @@ export function AppShell({ routes, sheetRoutes }: AppShellProps) {
           </div>
         </div>
       ) : null}
+      {/* Ctrl+K and the other shortcuts; the palette's pages are the side menu's (src/screens/palette). */}
+      <CommandLayer pages={drawerGroups} />
     </div>
   );
 }

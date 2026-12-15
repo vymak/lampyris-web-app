@@ -1,7 +1,8 @@
 /*
  * Detail of one object group (Android: ui/groups/ObjectGroupDetailScreen.kt): its members as sections Accounts,
  * Categories, Piggy banks and Subscriptions. Accounts and categories open their detail. The top bar renames the group
- * or deletes it (after a confirmation; members stay, only without a group).
+ * (dialog; on desktop the rename screen in the pane) or deletes it (after a confirmation; members stay, only without
+ * a group).
  */
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -15,6 +16,7 @@ import { IconButton } from '@/ui/components/Buttons';
 import { CircleIcon, SectionHeader } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
+import { useMasterDetail, usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton, SkeletonList } from '@/ui/components/States';
@@ -37,6 +39,8 @@ export default function ObjectGroupDetailScreen() {
   const source = useData();
   const snackbar = useSnackbar();
   const [renaming, setRenaming] = useState(false);
+  const split = !!useMasterDetail()?.split;
+  const exit = usePaneExit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -59,7 +63,7 @@ export default function ObjectGroupDetailScreen() {
     try {
       await source.management.deleteObjectGroup(groupId);
       setDeleted(true);
-      navigate(-1);
+      exit.deleted(paths.objectGroups());
       // Android shows it on the list it returns to (GroupsEvent.Deleted); the snackbar host survives the navigation.
       snackbar.show(t('groups_deleted'));
     } catch (e) {
@@ -76,7 +80,13 @@ export default function ObjectGroupDetailScreen() {
       onBack={deleting ? undefined : () => navigate(-1)}
       actions={
         <>
-          <IconButton icon="DriveFileRenameOutline" label={t('groups_rename')} tone="on-surface" disabled={!enabled} onClick={() => setRenaming(true)} />
+          <IconButton
+            icon="DriveFileRenameOutline"
+            label={t('groups_rename')}
+            tone="on-surface"
+            disabled={!enabled}
+            onClick={() => (split ? navigate(paths.editObjectGroup(groupId), { state: { fromDetail: true } }) : setRenaming(true))}
+          />
           <IconButton icon="DeleteOutline" label={t('groups_delete')} tone="on-surface" disabled={!enabled} onClick={() => setConfirmDelete(true)} />
         </>
       }

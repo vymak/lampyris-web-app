@@ -11,7 +11,7 @@
  * "Synchronizovat z e-mailu" (EmailSync.tsx) replaces the file flow with the statements found in the mailbox.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useData, useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { BulkItemResult } from '@/domain/bulk';
@@ -64,6 +64,13 @@ export default function ImportScreen() {
   const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
   const [balance, setBalance] = useState<Big | null>(null);
   const [emailMode, setEmailMode] = useState(false);
+  // ?email=1 (the quick search's "Synchronizovat z e-mailu", src/screens/palette) starts the e-mail sync right away.
+  const [search, setSearch] = useSearchParams();
+  useEffect(() => {
+    if (search.get('email') !== '1') return;
+    setEmailMode(true);
+    setSearch({}, { replace: true });
+  }, [search, setSearch]);
 
   const account = accounts.find((a) => a.id === accountId) ?? null;
 

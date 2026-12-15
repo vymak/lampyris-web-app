@@ -99,6 +99,7 @@ export function SubscriptionCard({
   onToggle,
   onOpenTransaction,
   onEdit,
+  selected,
 }: {
   item: SubscriptionItem;
   expanded: boolean;
@@ -106,11 +107,13 @@ export function SubscriptionCard({
   onToggle: () => void;
   onOpenTransaction: (transactionId: string) => void;
   onEdit?: () => void;
+  /** Desktop (web only): its editor is open beside the list. */
+  selected?: boolean;
 }) {
   const s = item.subscription;
   const inactive = item.status === 'INACTIVE';
   return (
-    <div className="lp-card" style={{ background: 'var(--surface-container-low)' }}>
+    <div className="lp-card" aria-current={selected ? 'true' : undefined} style={{ background: 'var(--surface-container-low)' }}>
       <button
         type="button"
         onClick={onToggle}

@@ -3,9 +3,10 @@
  * SubscriptionEditorViewModel.kt). Close (X) asks before discarding changes. A new subscription can also get a rule
  * that links matching transactions to it automatically (Firefly III never does that by itself): first active rule
  * group, or a new one when there is none. Stored frequencies the API cannot take back (e.g. "daily") must be changed.
+ * On desktop (web only) it opens in the pane beside the list, which clears after a save or delete.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { Currency, Subscription } from '@/domain/models';
@@ -19,11 +20,13 @@ import { InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog, Dialog } from '@/ui/components/Dialogs';
 import { Chip, SelectField, SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
 import { useMoneyString } from '@/ui/components/Money';
+import { usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { ErrorState, Skeleton } from '@/ui/components/States';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { errorMessage } from '@/ui/components/errors';
 import { repeatFrequencyLabel } from '@/ui/components/labels';
+import { useEditorGuard } from '@/screens/accounts/editorNavigation';
 import { AmountField } from '@/screens/piggybanks/AmountField';
 import { ObjectGroupField } from '@/screens/groups/ObjectGroupField';
 import {
@@ -61,9 +64,14 @@ const currencyLabel = (c: Currency) => (!c.name.trim() || c.name === c.code ? c.
 
 export default function SubscriptionEditorScreen() {
   const { subscriptionId } = useParams();
+  // Another subscription (the next one picked beside the list) starts a new form.
+  return <SubscriptionEditor key={subscriptionId ?? 'new'} subscriptionId={subscriptionId} />;
+}
+
+function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undefined }) {
   const isNew = !subscriptionId;
   const source = useData();
-  const navigate = useNavigate();
+  const exit = usePaneExit();
   const snackbar = useSnackbar();
   const today = todayDate();
 
@@ -134,9 +142,17 @@ export default function SubscriptionEditorScreen() {
   const errors = visibleErrors(validateSubscription(form, decimals, isNew), serverErrors, showAll);
   const errorOf = (field: SubscriptionField) => fieldErrorText(errors[field]);
 
+  // Another navigation (a card beside the pane, the side menu) asks before dropping changes too.
+  const { blocker, allowLeave } = useEditorGuard(dirty, busy);
+  /** Closes the editor without saving. */
   const leave = () => {
-    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
-    else navigate(paths.subscriptions(), { replace: true });
+    allowLeave();
+    exit.close(paths.subscriptions());
+  };
+  /** After a save: a subscription has no detail, so beside the list the pane clears. */
+  const leaveSaved = () => {
+    allowLeave();
+    exit.saved(null, paths.subscriptions());
   };
   const requestClose = () => {
     if (busy) return;
@@ -252,7 +268,7 @@ export default function SubscriptionEditorScreen() {
         await source.management.updateSubscription(subscriptionId, draft);
       }
       // "saving" stays on: the screen closes and must not accept a second click meanwhile.
-      leave();
+      leaveSaved();
     } catch (e) {
       if (isFireflyError(e) && e.kind === 'validation') handleValidation(e, form.fixedAmount);
       else {
@@ -271,7 +287,7 @@ export default function SubscriptionEditorScreen() {
       await createMatchingRule(request);
       setRuleFailure(null);
       setSaving(true);
-      leave();
+      leaveSaved();
     } catch (error) {
       setRuleFailure({ ...failure, error, retrying: false });
     }
@@ -281,7 +297,7 @@ export default function SubscriptionEditorScreen() {
     if (!ruleFailure || ruleFailure.retrying) return;
     setRuleFailure(null);
     setSaving(true);
-    leave();
+    leaveSaved();
   };
 
   // ---- Delete ----
@@ -290,7 +306,8 @@ export default function SubscriptionEditorScreen() {
     setDeleting(true);
     try {
       await source.management.deleteSubscription(subscriptionId);
-      leave();
+      allowLeave();
+      exit.deleted(paths.subscriptions());
     } catch (e) {
       setDeleting(false);
       snackbar.show(errorMessage(e));
@@ -302,6 +319,8 @@ export default function SubscriptionEditorScreen() {
     <Screen
       title={t(isNew ? 'subs_editor_title_new' : 'subs_editor_title_edit')}
       onClose={requestClose}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={canSave ? () => void save() : undefined}
       actions={
         <Button variant="tonal" busy={saving} disabled={!canSave} onClick={() => void save()} aria-label={saving ? t('common_saving') : undefined}>
           {t('common_save')}
@@ -496,6 +515,17 @@ export default function SubscriptionEditorScreen() {
             leave();
           }}
           onDismiss={() => setDiscardOpen(false)}
+        />
+      ) : null}
+      {blocker.state === 'blocked' && !busy ? (
+        <ConfirmDialog
+          title={t('subs_editor_discard_title')}
+          text={t('subs_editor_discard_text')}
+          confirmLabel={t('subs_editor_discard_confirm')}
+          dismissLabel={t('subs_editor_keep_editing')}
+          destructive
+          onConfirm={() => blocker.proceed()}
+          onDismiss={() => blocker.reset()}
         />
       ) : null}
       {deleteOpen ? (

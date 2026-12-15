@@ -2,15 +2,17 @@
  * Full-screen editor of a piggy bank (Android: ui/piggybanks/PiggyBankEditorScreen.kt + PiggyBankEditorViewModel.kt):
  * name, linked asset accounts (one currency), optional target amount and dates, notes and group. Money is added and
  * withdrawn on the list screen; here the saved amounts are only shown. Close (X) asks before discarding changes,
- * delete is confirmed, and unlinking money or lowering the target below the saved amount is confirmed first.
+ * delete is confirmed, and unlinking money or lowering the target below the saved amount is confirmed first. On
+ * desktop (web only) it opens in the pane beside the list, which clears after a save or delete.
  */
 import { useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { Currency } from '@/domain/models';
 import { FireflyError } from '@/domain/errors';
 import { type Big, ZERO } from '@/lib/decimal';
 import { today as todayDate } from '@/lib/dates';
 import { useData, useLoad } from '@/app/data';
+import { paths } from '@/app/paths';
 import { currencySymbol, formatAmountPlain } from '@/format/money';
 import { t, tp } from '@/i18n/i18n';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -19,10 +21,12 @@ import { InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { Chip, SwitchRow, TextArea, TextField } from '@/ui/components/Fields';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
+import { usePaneExit } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { ErrorState, Skeleton } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
+import { useEditorGuard } from '@/screens/accounts/editorNavigation';
 import { ObjectGroupField } from '@/screens/groups/ObjectGroupField';
 import {
   type PiggyAccountOption, type PiggyBankForm, type PiggyField, type PiggyFieldError, type SaveConfirmation, buildOptions, emptyForm,
@@ -42,7 +46,12 @@ interface Loaded {
 
 export default function PiggyBankEditorScreen() {
   const { piggyBankId } = useParams();
-  const navigate = useNavigate();
+  // Another piggy bank (the next one picked beside the list) starts a new form.
+  return <PiggyBankEditor key={piggyBankId ?? 'new'} piggyBankId={piggyBankId} />;
+}
+
+function PiggyBankEditor({ piggyBankId }: { piggyBankId: string | undefined }) {
+  const exit = usePaneExit();
   const loaded = useLoad<Loaded>(
     async (s) => {
       const today = todayDate();
@@ -69,7 +78,7 @@ export default function PiggyBankEditorScreen() {
 
   if (initial) return <EditorForm key={piggyBankId ?? 'new'} piggyBankId={piggyBankId ?? null} title={title} loaded={initial} />;
   return (
-    <Screen title={title} onClose={() => navigate(-1)}>
+    <Screen title={title} onClose={() => exit.close(paths.piggyBanks())}>
       {loaded.state.status === 'error' ? (
         <ErrorState error={loaded.state.error} onRetry={() => loaded.reload()} />
       ) : (
@@ -96,7 +105,7 @@ function fieldErrorText(error: PiggyFieldError | undefined): string | null {
 }
 
 function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null; title: string; loaded: Loaded }) {
-  const navigate = useNavigate();
+  const exit = usePaneExit();
   const source = useData();
   const snackbar = useSnackbar();
   const money = useMoneyString();
@@ -122,6 +131,12 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
   const decimals = currency?.decimals ?? 2;
   const errors = visiblePiggyErrors(validatePiggyBank(form, accounts, decimals), serverErrors, showAll);
   const dirty = !sameForm(form, initialForm);
+  // Another navigation (a card beside the pane, the side menu) asks before dropping changes too.
+  const { blocker, allowLeave } = useEditorGuard(dirty, busy);
+  const leave = () => {
+    allowLeave();
+    exit.close(paths.piggyBanks());
+  };
 
   const update = (cleared: PiggyField[], transform: (f: PiggyBankForm) => PiggyBankForm) => {
     if (busy) return;
@@ -147,7 +162,7 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
   const requestClose = () => {
     if (busy) return;
     if (dirty) setDiscardOpen(true);
-    else navigate(-1);
+    else leave();
   };
 
   const save = async () => {
@@ -158,8 +173,10 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
     try {
       if (piggyBankId === null) await source.management.createPiggyBank(draft);
       else await source.management.updatePiggyBank(piggyBankId, draft);
-      // "saving" stays true: the screen closes and must not accept a second click meanwhile.
-      navigate(-1);
+      // "saving" stays true: the screen closes and must not accept a second click meanwhile. A piggy bank has no detail:
+      // beside the list the pane clears.
+      allowLeave();
+      exit.saved(null, paths.piggyBanks());
     } catch (e) {
       setSaving(false);
       if (e instanceof FireflyError && e.kind === 'validation') {
@@ -193,7 +210,8 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
     setDeleting(true);
     try {
       await source.management.deletePiggyBank(piggyBankId);
-      navigate(-1);
+      allowLeave();
+      exit.deleted(paths.piggyBanks());
     } catch (e) {
       setDeleting(false);
       snackbar.show(errorMessage(e));
@@ -228,6 +246,8 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
     <Screen
       title={title}
       onClose={requestClose}
+      // Ctrl+Enter saves (web only, the same as the Save button).
+      onSaveShortcut={!busy ? onSave : undefined}
       actions={
         <Button variant="tonal" onClick={onSave} busy={saving} disabled={deleting} style={{ marginRight: 8 }}>
           {t('common_save')}
@@ -405,9 +425,20 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
           destructive
           onConfirm={() => {
             setDiscardOpen(false);
-            navigate(-1);
+            leave();
           }}
           onDismiss={() => setDiscardOpen(false)}
+        />
+      ) : null}
+      {blocker.state === 'blocked' && !busy ? (
+        <ConfirmDialog
+          title={t('piggy_editor_discard_title')}
+          text={t('piggy_editor_discard_text')}
+          confirmLabel={t('piggy_editor_discard_confirm')}
+          dismissLabel={t('piggy_editor_keep_editing')}
+          destructive
+          onConfirm={() => blocker.proceed()}
+          onDismiss={() => blocker.reset()}
         />
       ) : null}
       {deleteOpen ? (

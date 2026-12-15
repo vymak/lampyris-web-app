@@ -1,7 +1,8 @@
 /*
  * "Skupiny" (Android: ui/groups/ObjectGroupsScreen.kt): the user's object groups in their order. A group is opened,
  * renamed or moved up/down here; new groups appear when an account, category, piggy bank or subscription is saved
- * with a new group title (Firefly III has no direct "create group"), which the info card explains.
+ * with a new group title (Firefly III has no direct "create group"), which the info card explains. On desktop (web
+ * only) the detail and the rename open in the pane beside the list (MasterDetail).
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -12,6 +13,7 @@ import { t, tp } from '@/i18n/i18n';
 import { IconButton } from '@/ui/components/Buttons';
 import { InfoBanner } from '@/ui/components/Cards';
 import { OverflowMenu } from '@/ui/components/Dialogs';
+import { useMasterDetail, useSelectedDetail } from '@/ui/components/MasterDetail';
 import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
@@ -29,6 +31,8 @@ export default function ObjectGroupsScreen() {
   const [reordering, setReordering] = useState(false);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [rename, setRename] = useState<ObjectGroup | null>(null);
+  const split = !!useMasterDetail()?.split;
+  const selected = useSelectedDetail();
 
   // A move in flight owns the list until it finishes; otherwise the list follows the loaded data.
   useEffect(() => {
@@ -97,8 +101,10 @@ export default function ObjectGroupsScreen() {
                     reordering={reordering}
                     canMoveUp={i > 0 && movingId === null}
                     canMoveDown={i < list.length - 1 && movingId === null}
+                    selected={group.id === selected}
                     onClick={() => navigate(paths.objectGroup(group.id))}
-                    onRename={() => setRename(group)}
+                    // Desktop: the rename opens in the pane beside the list; elsewhere in a dialog as on Android.
+                    onRename={() => (split ? navigate(paths.editObjectGroup(group.id)) : setRename(group))}
                     onMove={(delta) => void move(group.id, delta)}
                   />
                 ))}
@@ -128,16 +134,17 @@ export default function ObjectGroupsScreen() {
  * (rename, move up, move down); in reorder mode it shows up/down buttons instead.
  */
 function GroupRow({
-  group, position, index, count, reordering, canMoveUp, canMoveDown, onClick, onRename, onMove,
+  group, position, index, count, reordering, canMoveUp, canMoveDown, selected, onClick, onRename, onMove,
 }: {
-  group: ObjectGroup; position: number; index: number; count: number; reordering: boolean; canMoveUp: boolean; canMoveDown: boolean;
+  group: ObjectGroup; position: number; index: number; count: number; reordering: boolean; canMoveUp: boolean; canMoveDown: boolean; selected: boolean;
   onClick: () => void; onRename: () => void; onMove: (delta: number) => void;
 }) {
   return (
-    <div className="lp-list-item" style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0 }}>
+    <div className={`lp-list-item${selected ? ' selected' : ''}`} style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0 }}>
       <button
         type="button"
         className="row gap-16 grow"
+        aria-current={selected ? 'true' : undefined}
         disabled={reordering}
         onClick={onClick}
         aria-label={`${group.title}, ${t('common_open_detail')}`}

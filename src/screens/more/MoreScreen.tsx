@@ -47,6 +47,7 @@ export default function MoreScreen() {
   ];
   const app: MoreEntry[] = [
     { key: 'import', icon: 'UploadFile', title: t('web_import_more_title'), description: t('web_import_more_description'), to: paths.import() },
+    { key: 'receipts', icon: 'ReceiptLong', title: t('web_receipts_more_title'), description: t('web_receipts_more_description'), to: paths.receipts() },
     { key: 'export', icon: 'FileDownload', title: t('web_more_export'), description: t('web_more_export_description'), to: paths.export() },
     { key: 'settings', icon: 'Settings', title: t('common_settings'), description: t('more_settings_description'), to: paths.settings() },
     { key: 'about', icon: 'Info', title: t('more_about'), description: t('more_about_description'), to: paths.about() },

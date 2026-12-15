@@ -1,12 +1,15 @@
-/* Subscriptions: the overview, an expanded subscription and the editor (create, edit, delete). */
-import { test, expect, openDemo, title } from './demo';
+/*
+ * Subscriptions: the overview, an expanded subscription and the editor (create, edit, delete). On desktop a row also
+ * opens its editor beside the list (e2e/panes.spec.ts), so the list is found with listOf().
+ */
+import { test, expect, openDemo, title, listOf } from './demo';
 
-const row = (page: import('@playwright/test').Page, name: string) => page.getByRole('main').getByRole('button', { name: new RegExp(`^${name}, (Rozbalit|Sbalit)$`) });
+const row = (page: import('@playwright/test').Page, name: string) => listOf(page, 'Pravidelné platby').getByRole('button', { name: new RegExp(`^${name}, (Rozbalit|Sbalit)$`) });
 
 test('the overview shows the period, totals and active subscriptions', async ({ page }) => {
   await openDemo(page, '/subscriptions');
   await expect(title(page, 'Pravidelné platby')).toBeVisible();
-  const main = page.getByRole('main');
+  const main = listOf(page, 'Pravidelné platby');
   await expect(main).toContainText('Očekáváno v období');
   await expect(main).toContainText('Průměrně za měsíc');
   await expect(main.getByRole('heading', { name: 'Aktivní' })).toBeVisible();

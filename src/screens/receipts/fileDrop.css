@@ -1,0 +1,30 @@
+/* The overlay over a screen while files are dragged over it (fileDrop.tsx). It never takes the pointer, so the drag
+   events keep reaching the screen below it. */
+.lp-drop-overlay {
+  position: fixed;
+  z-index: 110;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px dashed var(--primary);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  animation: lp-fade 0.12s ease-out;
+}
+.lp-drop-overlay-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 80%);
+  padding: 20px 28px;
+  border-radius: 16px;
+  text-align: center;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.lp-drop-overlay-box .lp-icon,
+.lp-drop-overlay-box svg { color: var(--primary); }

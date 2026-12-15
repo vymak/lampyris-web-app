@@ -1,6 +1,7 @@
 /*
  * Creating and editing a tag in a bottom sheet, shared by the tag list and the tag detail (Android: ui/tags/TagEditor.kt),
- * plus the delete confirmation and the small date label of a dated tag.
+ * plus the delete confirmation and the small date label of a dated tag. On desktop the same form opens in the pane
+ * beside the list (TagEditorScreen, web only).
  */
 import { useState } from 'react';
 import type { Tag } from '@/domain/models';
@@ -36,12 +37,26 @@ function tagInputErrorText(error: TagInputError): string {
 
 const SHEET_BG = 'var(--surface-container-low)';
 
-/**
- * Bottom sheet that creates ([tag] null) or edits a tag (name, description, optional date). Unsaved changes are
- * confirmed before the sheet closes; while saving it cannot be closed. [onSaved] gets the stored tag; the caller
- * closes the sheet in [onDismiss] / [onSaved].
- */
-export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; onSaved: (tag: Tag, created: boolean) => void; onDismiss: () => void }) {
+/** The form of the tag editor, shared by the bottom sheet (phones, tablets) and the pane screen (desktop). */
+export interface TagForm {
+  isNew: boolean;
+  name: string;
+  description: string;
+  date: LocalDate | null;
+  setName: (v: string) => void;
+  setDescription: (v: string) => void;
+  setDate: (v: LocalDate | null) => void;
+  dirty: boolean;
+  saving: boolean;
+  failure: unknown;
+  nameError: string | null;
+  descriptionError: string | null;
+  dateError: string | null;
+  /** Validates and stores the tag; [onSaved] gets the stored one and whether it was created. */
+  submit: () => Promise<void>;
+}
+
+export function useTagForm(tag: Tag | null, onSaved: (tag: Tag, created: boolean) => void): TagForm {
   const source = useData();
   const isNew = tag === null;
   const [initial] = useState<TagInput>(() => ({ name: tag?.name ?? '', description: tag?.description ?? '', date: tag?.date ?? null }));
@@ -52,7 +67,6 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<TagField, string>>>({});
   const [failure, setFailure] = useState<unknown>(null);
-  const [showDiscard, setShowDiscard] = useState(false);
 
   const input: TagInput = { name, description, date };
   const dirty = !sameTagInput(input, initial);
@@ -66,15 +80,6 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
   };
 
   const nameLocal = localErrors.name && (attempted || localErrors.name !== 'nameEmpty') ? localErrors.name : undefined;
-  const nameError = fieldErrors.name ?? (nameLocal ? tagInputErrorText(nameLocal) : null);
-  const descriptionError = fieldErrors.description ?? (localErrors.description ? tagInputErrorText(localErrors.description) : null);
-  const dateError = fieldErrors.date ?? (localErrors.date ? tagInputErrorText(localErrors.date) : null);
-
-  const requestClose = () => {
-    if (saving) return;
-    if (dirty) setShowDiscard(true);
-    else onDismiss();
-  };
 
   const submit = async () => {
     setAttempted(true);
@@ -95,6 +100,94 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
     }
   };
 
+  return {
+    isNew,
+    name,
+    description,
+    date,
+    setName: (v) => {
+      setName(v);
+      edited('name');
+    },
+    setDescription: (v) => {
+      // The server removes line breaks from descriptions; keep what the user sees equal to what is stored.
+      setDescription(v.replace(/\n/g, ' '));
+      edited('description');
+    },
+    setDate: (v) => {
+      setDate(v);
+      edited('date');
+    },
+    dirty,
+    saving,
+    failure,
+    nameError: fieldErrors.name ?? (nameLocal ? tagInputErrorText(nameLocal) : null),
+    descriptionError: fieldErrors.description ?? (localErrors.description ? tagInputErrorText(localErrors.description) : null),
+    dateError: fieldErrors.date ?? (localErrors.date ? tagInputErrorText(localErrors.date) : null),
+    submit,
+  };
+}
+
+/** The fields of the form (name, description, optional date) with the error of a failed save above them. */
+export function TagFields({ form, labelBackground }: { form: TagForm; labelBackground?: string }) {
+  const { saving, date } = form;
+  return (
+    <>
+      {form.failure ? <InfoBanner tone="error" text={errorMessage(form.failure)} className="mt-8" /> : null}
+      <TextField
+        label={t('common_name')}
+        leadingIcon="Sell"
+        value={form.name}
+        disabled={saving}
+        error={form.nameError}
+        autoFocus={form.isNew}
+        labelBackground={labelBackground}
+        onChange={form.setName}
+      />
+      <TextArea
+        label={t('tags_field_description')}
+        leadingIcon="Notes"
+        value={form.description}
+        disabled={saving}
+        error={form.descriptionError}
+        rows={2}
+        labelBackground={labelBackground}
+        onChange={form.setDescription}
+      />
+      <TextField
+        type="date"
+        label={t('tags_field_date')}
+        leadingIcon="Event"
+        value={date ?? ''}
+        min={MIN_TAG_DATE}
+        max={MAX_TAG_DATE}
+        disabled={saving}
+        error={form.dateError}
+        supportingText={t('tags_field_date_hint')}
+        labelBackground={labelBackground}
+        onChange={(v) => form.setDate(v && isValidLocalDate(v) ? v : null)}
+        trailing={date && !saving ? <IconButton icon="Close" label={t('tags_field_date_clear')} onClick={() => form.setDate(null)} /> : undefined}
+      />
+    </>
+  );
+}
+
+/**
+ * Bottom sheet that creates ([tag] null) or edits a tag (name, description, optional date). Unsaved changes are
+ * confirmed before the sheet closes; while saving it cannot be closed. [onSaved] gets the stored tag; the caller
+ * closes the sheet in [onDismiss] / [onSaved].
+ */
+export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; onSaved: (tag: Tag, created: boolean) => void; onDismiss: () => void }) {
+  const form = useTagForm(tag, onSaved);
+  const { isNew, saving } = form;
+  const [showDiscard, setShowDiscard] = useState(false);
+
+  const requestClose = () => {
+    if (saving) return;
+    if (form.dirty) setShowDiscard(true);
+    else onDismiss();
+  };
+
   return (
     <>
       <BottomSheet onDismiss={requestClose} blocking={saving}>
@@ -102,7 +195,7 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
           className="stack gap-8"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            void form.submit();
           }}
         >
           <div className="row gap-16" style={{ marginBottom: 12 }}>
@@ -112,51 +205,7 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
               <span className="body-medium on-surface-variant clamp-2">{tag?.name ?? t('tags_editor_new_subtitle')}</span>
             </div>
           </div>
-          {failure ? <InfoBanner tone="error" text={errorMessage(failure)} className="mt-8" /> : null}
-          <TextField
-            label={t('common_name')}
-            leadingIcon="Sell"
-            value={name}
-            disabled={saving}
-            error={nameError}
-            autoFocus={isNew}
-            labelBackground={SHEET_BG}
-            onChange={(v) => {
-              setName(v);
-              edited('name');
-            }}
-          />
-          <TextArea
-            label={t('tags_field_description')}
-            leadingIcon="Notes"
-            value={description}
-            disabled={saving}
-            error={descriptionError}
-            rows={2}
-            labelBackground={SHEET_BG}
-            onChange={(v) => {
-              // The server removes line breaks from descriptions; keep what the user sees equal to what is stored.
-              setDescription(v.replace(/\n/g, ' '));
-              edited('description');
-            }}
-          />
-          <TextField
-            type="date"
-            label={t('tags_field_date')}
-            leadingIcon="Event"
-            value={date ?? ''}
-            min={MIN_TAG_DATE}
-            max={MAX_TAG_DATE}
-            disabled={saving}
-            error={dateError}
-            supportingText={t('tags_field_date_hint')}
-            labelBackground={SHEET_BG}
-            onChange={(v) => {
-              setDate(v && isValidLocalDate(v) ? v : null);
-              edited('date');
-            }}
-            trailing={date && !saving ? <IconButton icon="Close" label={t('tags_field_date_clear')} onClick={() => { setDate(null); edited('date'); }} /> : undefined}
-          />
+          <TagFields form={form} labelBackground={SHEET_BG} />
           <div className="row gap-8 mt-8" style={{ justifyContent: 'flex-end' }}>
             <Button variant="text" onClick={requestClose} disabled={saving}>
               {t('common_cancel')}
@@ -168,12 +217,7 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
         </form>
       </BottomSheet>
       {showDiscard ? (
-        <ConfirmDialog
-          title={t('tags_discard_title')}
-          text={t('tags_discard_text')}
-          confirmLabel={t('tags_discard_confirm')}
-          dismissLabel={t('tags_keep_editing')}
-          destructive
+        <DiscardTagDialog
           onConfirm={() => {
             setShowDiscard(false);
             onDismiss();
@@ -182,6 +226,21 @@ export function TagEditorSheet({ tag, onSaved, onDismiss }: { tag: Tag | null; o
         />
       ) : null}
     </>
+  );
+}
+
+/** "Zahodit změny?" of the tag editor. */
+export function DiscardTagDialog({ onConfirm, onDismiss }: { onConfirm: () => void; onDismiss: () => void }) {
+  return (
+    <ConfirmDialog
+      title={t('tags_discard_title')}
+      text={t('tags_discard_text')}
+      confirmLabel={t('tags_discard_confirm')}
+      dismissLabel={t('tags_keep_editing')}
+      destructive
+      onConfirm={onConfirm}
+      onDismiss={onDismiss}
+    />
   );
 }
 

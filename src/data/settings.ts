@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { canEncrypt, unwrapPlain, wrapPlain } from './secretBox';
 import { removeImapSetup } from './imapSettings';
+import { clearOfflineCache } from '@/pwa/offlineCache';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ConnectionMode = 'none' | 'server' | 'demo';
@@ -23,6 +24,8 @@ export interface AppSettings {
   hideAmounts: boolean;
   /** The spending pace card leaves out payments linked to a subscription. */
   paceExcludesSubscriptions: boolean;
+  /** Keep the last read API answers (encrypted) for reading offline; web only, off by default (src/pwa/offlineCache.ts). */
+  offlineReading: boolean;
 }
 
 export interface HttpHeader {
@@ -43,6 +46,7 @@ const DEFAULTS: AppSettings = {
   defaultAccountId: null,
   hideAmounts: false,
   paceExcludesSubscriptions: false,
+  offlineReading: false,
 };
 
 const SETTINGS_KEY = 'lampyris.settings';
@@ -199,8 +203,9 @@ export function enableDemo(): void {
 }
 
 /**
- * Forgets the server and the token (and the key) and the e-mail statement mailbox, and returns to onboarding. Other
- * preferences stay.
+ * Forgets the server and the token (and the key), the e-mail statement mailbox and the answers kept for offline
+ * reading (which is turned off again: it is opted into per connection), and returns to onboarding. Other preferences
+ * stay.
  */
 export async function signOut(): Promise<void> {
   cachedCredentials = null;
@@ -212,7 +217,8 @@ export async function signOut(): Promise<void> {
     // nothing stored
   }
   await removeImapSetup();
-  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null });
+  await clearOfflineCache();
+  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null, offlineReading: false });
 }
 
 /** Normalizes a typed address: adds https://, drops a trailing slash and /api/v1. Null when not a valid URL. */
