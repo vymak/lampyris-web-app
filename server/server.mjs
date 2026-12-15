@@ -16,14 +16,18 @@
  *                     (e.g. https://money.example.com,http://192.168.0.10:8080). Unset = any http(s) server.
  *   UPSTREAM_TIMEOUT  seconds to wait for Firefly III (default 60)
  *   DEMO_ENABLED      false = hide "Try the demo" (an installation only for real data); default true
+ *   IMAP_ENABLED      true = e-mail statement sync (/imap/*, see imap.mjs); needs FIREFLY_URL. Default false
+ *   IMAP_ALLOWED_HOSTS  comma-separated mail servers ("host" = ports 993/143, "host:port"); unset = any host, 993/143
+ *   IMAP_REQUIRE_HTTPS  false turns off the HTTPS check of /imap/* (tests only); default true
  *
- * No dependencies: Node 22+ (global fetch, web streams).
+ * Node 22+ (global fetch, web streams). The only npm dependency is imapflow, loaded when IMAP_ENABLED=true.
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { createImapHandler, imapConfig } from './imap.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = resolve(process.env.DIST_DIR ?? join(ROOT, 'dist'));
@@ -102,6 +106,17 @@ const FWD_PREFIX = 'x-lampyris-fwd-';
 const RESERVED = new Set(['host', 'authorization', 'accept', 'content-type', 'content-length', 'connection', 'cookie', 'transfer-encoding']);
 const PASS_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'date', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
 
+/** The custom headers of a request (X-Lampyris-Fwd-<Name>) as { name: value } for Firefly III. */
+function forwardedHeaders(req) {
+  const headers = {};
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (!name.startsWith(FWD_PREFIX)) continue;
+    const real = name.slice(FWD_PREFIX.length);
+    if (real && !RESERVED.has(real) && typeof value === 'string') headers[real] = value;
+  }
+  return headers;
+}
+
 /**
  * A response header value Node can send, or null to leave it out. Firefly III sends the file name of an attachment
  * raw in Content-Disposition ("účtenka.png" as UTF-8 bytes), and res.writeHead throws on such a value next to a
@@ -133,11 +148,7 @@ async function proxy(req, res, apiPath) {
     const value = req.headers[name];
     if (value !== undefined) headers[name] = value;
   }
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (!name.startsWith(FWD_PREFIX)) continue;
-    const real = name.slice(FWD_PREFIX.length);
-    if (real && !RESERVED.has(real) && typeof value === 'string') headers[real] = value;
-  }
+  Object.assign(headers, forwardedHeaders(req));
   headers['user-agent'] = `Lampyris-Web/${VERSION}`;
 
   const controller = new AbortController();
@@ -238,11 +249,24 @@ function serveStatic(req, res, pathname) {
   return serveFile(req, res, index, 'no-cache');
 }
 
+const IMAP = imapConfig(process.env, FIXED_SERVER);
+if (IMAP.misconfigured) console.warn('IMAP_ENABLED=true needs FIREFLY_URL: the e-mail statement sync stays off');
+const imapHandler = createImapHandler({ config: IMAP, fixedServer: FIXED_SERVER, version: VERSION, sendJson, forwardedHeaders });
+
 const server = createServer((req, res) => {
   const pathname = (req.url ?? '/').split('?')[0];
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
   if (pathname === '/config.json') {
-    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED });
+    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED, imap: IMAP.enabled });
+  }
+  const imap = pathname.match(/^\/imap\/([a-z]+)$/);
+  if (imap || pathname.startsWith('/imap/')) {
+    if (!imapHandler || !imap) return sendJson(res, 404, { error: 'imap-disabled' }, { 'X-Lampyris-Error': 'imap-disabled' });
+    imapHandler(req, res, imap[1]).catch(() => {
+      if (!res.headersSent) sendJson(res, 500, { error: 'imap-error' });
+      else res.destroy();
+    });
+    return;
   }
   const m = pathname.match(/^\/proxy\/api\/v1\/(.*)$/);
   if (m) {
@@ -258,7 +282,8 @@ const server = createServer((req, res) => {
 server.requestTimeout = 0; // uploads and exports may take long; upstream has its own timeout
 server.listen(PORT, () => {
   const mode = FIXED_SERVER ? `fixed server ${FIXED_SERVER}` : ALLOWED.length ? `allowed: ${ALLOWED.join(', ')}` : 'any server';
-  console.log(`Lampyris web ${VERSION} on port ${PORT} (${mode})`);
+  const imap = IMAP.enabled ? `, e-mail sync on${IMAP.allowedHosts.length ? ` (${IMAP.allowedHosts.length} allowed hosts)` : ''}${IMAP.requireHttps ? '' : ', HTTPS check OFF'}` : '';
+  console.log(`Lampyris web ${VERSION} on port ${PORT} (${mode}${imap})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => process.exit(0)));

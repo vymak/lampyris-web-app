@@ -15,7 +15,9 @@ Web app: `/home/vymak/project/app-lampyris` (Windows: `\\wsl.localhost\ubuntu-24
 
 ## Stack
 React 19, react-router 8 (`useNavigate`, `useParams`, `useSearchParams`, `Link`), TypeScript (strict), Vite, big.js for
-amounts. No UI library: own components in `src/ui`. No other npm packages.
+amounts. No UI library: own components in `src/ui`. No other npm packages in the browser. The browser libraries are
+devDependencies (Vite bundles them); the only runtime dependency is `imapflow` for the server's e-mail statement sync
+(`server/imap.mjs`), so the image installs nothing else.
 
 ## Layers (read these files before writing a screen)
 | Android | Web |

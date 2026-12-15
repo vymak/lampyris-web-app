@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { canEncrypt, unwrapPlain, wrapPlain } from './secretBox';
+import { removeImapSetup } from './imapSettings';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ConnectionMode = 'none' | 'server' | 'demo';
@@ -197,7 +198,10 @@ export function enableDemo(): void {
   updateSettings({ connectionMode: 'demo', serverUrl: null });
 }
 
-/** Forgets the server and the token (and the key) and returns to onboarding. Other preferences stay. */
+/**
+ * Forgets the server and the token (and the key) and the e-mail statement mailbox, and returns to onboarding. Other
+ * preferences stay.
+ */
 export async function signOut(): Promise<void> {
   cachedCredentials = null;
   localStorage.removeItem(SECRET_KEY);
@@ -207,6 +211,7 @@ export async function signOut(): Promise<void> {
   } catch {
     // nothing stored
   }
+  await removeImapSetup();
   updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null });
 }
 

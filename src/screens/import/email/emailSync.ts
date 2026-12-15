@@ -1,0 +1,162 @@
+/*
+ * The logic of "Synchronizovat z e-mailu" between the server's scan and the review:
+ *  - every attachment of a message becomes one or more statement files: a ZIP is unpacked (with the rule's password)
+ *    and its entries of the rule's types are read; each file is parsed like an uploaded one, and a file that cannot be
+ *    read carries its own error without stopping the others;
+ *  - rows that repeat a row of an earlier file of the same sync (the same payment in a daily and a monthly statement,
+ *    or the two sides of a transfer between own accounts) are imported once;
+ *  - a message is marked as processed on the mail server only when every row of every file in it is in Firefly III
+ *    afterwards (imported now, or found there); anything failed, unreadable or left out keeps it for the next sync.
+ */
+import { extensionOf } from '../../../../server/imapRules.mjs';
+import type { ImapMessage } from '@/data/imapClient';
+import type { ImapRule } from '@/data/imapSettings';
+import { daysBetween } from '@/lib/dates';
+import { DAY_TOLERANCE, type ImportRow } from '../importPlan';
+import { parseStatementFile, type TextEncoding } from '../parseStatement';
+import { StatementError, type ParsedStatement } from '../statement';
+import { looksLikeZip, unzip, ZipError, type ZipErrorCode } from './zip';
+
+export type FileErrorCode = ZipErrorCode | 'missing' | 'unknownFormat' | 'noRows' | 'malformed' | 'read' | 'noStatement';
+
+export interface EmailFile {
+  /** Unique in the sync: "<message>/<n>". */
+  key: string;
+  messageKey: string;
+  /** The file name (inside the archive for a ZIP entry). */
+  name: string;
+  /** The ZIP it came from. */
+  archive: string | null;
+  statement: ParsedStatement | null;
+  encoding: TextEncoding | null;
+  error: { code: FileErrorCode; detail?: string } | null;
+}
+
+const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+function parsed(base: Omit<EmailFile, 'statement' | 'encoding' | 'error'>, bytes: Uint8Array): EmailFile {
+  try {
+    const { statement, encoding } = parseStatementFile(bytes);
+    return { ...base, statement, encoding, error: null };
+  } catch (e) {
+    if (e instanceof StatementError) return { ...base, statement: null, encoding: null, error: { code: e.code, detail: e.code === 'malformed' ? e.message : undefined } };
+    return { ...base, statement: null, encoding: null, error: { code: 'read' } };
+  }
+}
+
+const failed = (base: Omit<EmailFile, 'statement' | 'encoding' | 'error'>, code: FileErrorCode): EmailFile => ({ ...base, statement: null, encoding: null, error: { code } });
+
+/** The statement files of [message] (see the top of the file). */
+export async function filesOfMessage(message: ImapMessage, rule: Pick<ImapRule, 'extensions'> | null, zipPassword: string | null): Promise<EmailFile[]> {
+  const extensions = rule?.extensions ?? [];
+  const out: EmailFile[] = [];
+  const next = (name: string, archive: string | null) => ({ key: `${message.trackingId}/${out.length}`, messageKey: message.trackingId, name, archive });
+  for (const attachment of message.attachments) {
+    if (attachment.error || attachment.content === undefined) {
+      out.push(failed(next(attachment.name, null), attachment.error === 'too-large' ? 'tooLarge' : 'missing'));
+      continue;
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = fromBase64(attachment.content);
+    } catch {
+      out.push(failed(next(attachment.name, null), 'read'));
+      continue;
+    }
+    if (extensionOf(attachment.name) !== 'zip' && !looksLikeZip(bytes)) {
+      out.push(parsed(next(attachment.name, null), bytes));
+      continue;
+    }
+    let entries;
+    try {
+      entries = await unzip(bytes, { password: zipPassword });
+    } catch (e) {
+      out.push(failed(next(attachment.name, null), e instanceof ZipError ? e.code : 'corrupt'));
+      continue;
+    }
+    const wanted = entries.filter((entry) => extensions.includes(extensionOf(entry.name)));
+    if (wanted.length === 0) {
+      out.push(failed(next(attachment.name, null), entries.some((entry) => entry.error) ? (entries.find((entry) => entry.error)!.error as FileErrorCode) : 'noStatement'));
+      continue;
+    }
+    for (const entry of wanted) {
+      const base = next(entry.name.split('/').pop() ?? entry.name, attachment.name);
+      out.push(entry.error || !entry.data ? failed(base, entry.error ?? 'corrupt') : parsed(base, entry.data));
+    }
+  }
+  return out;
+}
+
+/** A file of the sync with its target account and planned rows. */
+export interface PlannedFile {
+  key: string;
+  messageKey: string;
+  accountId: string | null;
+  rows: readonly ImportRow[] | null;
+  failed: boolean;
+}
+
+export const rowId = (fileKey: string, rowKey: string) => `${fileKey}#${rowKey}`;
+
+/**
+ * Rows that repeat a row of an earlier file in [files] (in order): id of the later row → id of the first one. Rows
+ * found in Firefly III before the sync do not count (the plan already marks them). The same account and bank id, or without an id the same day, amount and
+ * description; a transfer between two own accounts also matches the other account's side (opposite sign, same amount,
+ * within the duplicate tolerance of days).
+ */
+export function batchDuplicates(files: readonly PlannedFile[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const seen = new Map<string, string>();
+  const transfers: { id: string; from: string; to: string; amount: string; date: string }[] = [];
+  for (const file of files) {
+    if (!file.accountId || !file.rows) continue;
+    for (const r of file.rows) {
+      // Rows imported in this sync still count: their repeats in later files must stay repeats.
+      if (r.duplicate && r.duplicate.reason !== 'imported') continue;
+      const id = rowId(file.key, r.key);
+      if (r.type === 'TRANSFER' && r.transferAccount) {
+        const out_ = r.row.amount.lt(0);
+        const from = out_ ? file.accountId : r.transferAccount.id;
+        const to = out_ ? r.transferAccount.id : file.accountId;
+        const amount = r.row.amount.abs().toString();
+        const match = transfers.find((t) => t.from === from && t.to === to && t.amount === amount && Math.abs(daysBetween(t.date, r.row.date)) <= DAY_TOLERANCE);
+        if (match) {
+          out.set(id, match.id);
+          transfers.splice(transfers.indexOf(match), 1);
+          continue;
+        }
+        transfers.push({ id, from, to, amount, date: r.row.date });
+      }
+      const signature = r.row.externalId?.trim()
+        ? `id|${file.accountId}|${r.row.externalId.trim()}`
+        : `row|${file.accountId}|${r.row.date}|${r.row.amount.toString()}|${r.row.description}`;
+      const first = seen.get(signature);
+      if (first) out.set(id, first);
+      else seen.set(signature, id);
+    }
+  }
+  return out;
+}
+
+/** Whether a row is in Firefly III: found there, imported now, or the repeat of a row that is. */
+function covered(id: string, rows: Map<string, ImportRow>, repeats: ReadonlyMap<string, string>, depth = 0): boolean {
+  const r = rows.get(id);
+  if (!r) return false;
+  if (r.duplicate) return true;
+  const origin = repeats.get(id);
+  return origin !== undefined && depth < 10 && covered(origin, rows, repeats, depth + 1);
+}
+
+/**
+ * The messages that may be marked as processed: every file read, planned for an account, and every row covered.
+ * [files] carry the rows as they are after the import (a written row has duplicate.reason "imported").
+ */
+export function ackableMessages(messageKeys: readonly string[], files: readonly PlannedFile[], repeats: ReadonlyMap<string, string>): string[] {
+  const rows = new Map<string, ImportRow>();
+  for (const f of files) for (const r of f.rows ?? []) rows.set(rowId(f.key, r.key), r);
+  return messageKeys.filter((m) => {
+    const mine = files.filter((f) => f.messageKey === m);
+    if (mine.length === 0) return false;
+    return mine.every((f) => !f.failed && f.accountId && f.rows && f.rows.every((r) => covered(rowId(f.key, r.key), rows, repeats)));
+  });
+}

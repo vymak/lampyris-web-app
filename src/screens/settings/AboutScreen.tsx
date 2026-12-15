@@ -26,6 +26,7 @@ const LIBRARIES: { name: string; purpose: string; license: string }[] = [
   { name: 'web_about_lib_roboto_name', purpose: 'web_about_lib_roboto_text', license: 'web_about_license_ofl' },
   { name: 'about_lib_icons_name', purpose: 'about_lib_icons_text', license: 'about_license_apache' },
   { name: 'web_about_lib_vite_name', purpose: 'web_about_lib_vite_text', license: 'web_about_license_mit' },
+  { name: 'web_about_lib_imapflow_name', purpose: 'web_about_lib_imapflow_text', license: 'web_about_license_mit' },
 ];
 
 const linkColors = { titleColor: 'var(--primary)', iconBackground: 'var(--primary-container)', iconColor: 'var(--on-primary-container)' };
@@ -72,6 +73,7 @@ export default function AboutScreen() {
           <SettingsItem title={t('about_privacy_server_title')} icon="Dns" supporting={t('web_about_privacy_server_text')} />
           <SettingsItem title={t('about_privacy_token_title')} icon="EnhancedEncryption" supporting={t('web_about_privacy_token_text')} />
           <SettingsItem title={t('about_privacy_ai_title')} icon="AutoAwesome" supporting={t('web_about_privacy_ai_text')} />
+          <SettingsItem title={t('web_about_privacy_imap_title')} icon="Email" supporting={t('web_about_privacy_imap_text')} />
           <SettingsItem title={t('web_about_privacy_settings_title')} icon="Tune" supporting={t('web_about_privacy_settings_text')} />
         </SettingsSection>
 

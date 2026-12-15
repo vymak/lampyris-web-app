@@ -4,3 +4,5 @@ dist
 *.log
 .env
 docs/screenshots
+.greenmail
+test-results*

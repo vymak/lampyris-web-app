@@ -39,6 +39,9 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `PORT` | `8080` | Port uvnitř kontejneru. |
 | `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` skryje „Vyzkoušet demo“ (instalace jen pro skutečná data). |
+| `IMAP_ENABLED` | `false` | `true` zapne stahování výpisů z e-mailu (viz níže). Potřebuje `FIREFLY_URL`. |
+| `IMAP_ALLOWED_HOSTS` | jakýkoli server, porty 993 a 143 | Poštovní servery oddělené čárkou, ke kterým se kontejner smí připojit: `server` (porty 993 a 143) nebo `server:port`, např. `imap.gmail.com,imap.seznam.cz`. **Doporučené.** |
+| `IMAP_REQUIRE_HTTPS` | `true` | Endpointy IMAP přijmou jen požadavky, které přišly přes HTTPS (`X-Forwarded-Proto: https` od reverzní proxy), nebo z kontejneru samotného. `false` jen pro testy. Klient, který dosáhne přímo na port kontejneru, může hlavičku podvrhnout; tím ale jen pošle vlastní heslo k poště přes nešifrované http a stejně potřebuje platný token Firefly III. |
 
 ### Jak to funguje a co kde zůstává
 
@@ -50,7 +53,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   otevřená přes prosté http na adrese v síti uloží aplikace token nešifrovaně a upozorní na to. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do
   zavření karty. Odhlášení ho smaže i s klíčem.
 - Nic dalšího se nekontaktuje (písmo i ikony jsou součástí aplikace), kromě Google Gemini API, pokud nastavíte
-  volitelnou AI.
+  volitelnou AI, a vašeho poštovního serveru, pokud zapnete volitelné výpisy z e-mailu (níže).
 - Mimo domácí síť dejte aplikaci za HTTPS (reverzní proxy).
 
 ### Připojení k serveru
@@ -73,6 +76,32 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   převody mezi vlastními účty, navrhne kategorii, rozpočet a protistranu z vašich pravidel a dřívějších transakcí
   a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
   zůstatky, odmítne i s řádkem a důvodem.
+- **Výpisy z e-mailu** (volitelně, viz níže): import si stáhne výpisy, které vám banka posílá e-mailem.
+
+## Výpisy z e-mailu (volitelně)
+
+Pokud vám banka posílá výpisy e-mailem (například denní výpisy „SEPA XML“ nebo GPC z internetového bankovnictví
+ČSOB), import si je umí stáhnout ze schránky přes IMAP: **Import výpisu → Synchronizovat z e-mailu**.
+
+1. Na serveru: `IMAP_ENABLED=true` (spolu s `FIREFLY_URL`), ideálně `IMAP_ALLOWED_HOSTS` a aplikace za HTTPS.
+2. V **Nastavení → E-mailové výpisy** nastavte schránku: Gmail (`imap.gmail.com`, heslo aplikace), Seznam
+   (`imap.seznam.cz`, v nastavení Seznam Emailu musí být povolený IMAP), iCloud (`imap.mail.me.com`, heslo pro
+   konkrétní aplikaci) nebo jakýkoli server IMAP s TLS (993) či STARTTLS (143). Outlook a Microsoft 365 potřebují
+   OAuth a zatím podporované nejsou. Vyzkoušejte připojení a přidejte pravidlo pro každou banku: odesílatele
+   (`*@csob.cz`), volitelně text předmětu, složku, typy příloh (GPC, XML, CSV, TXT) a heslo k chráněným ZIP.
+3. **Synchronizovat z e-mailu** najde dosud nezpracované e-maily podle pravidel, rozbalí přílohy ZIP (bez hesla,
+   ZipCrypto i WinZip AES s heslem z pravidla) a ukáže kontrolu každého výpisu, seskupenou po e-mailech; soubor,
+   který nejde přečíst, ukáže svou chybu a ostatní neblokuje. Po importu dostane e-mail, jehož všechny řádky jsou ve
+   Firefly III, příznak IMAP `$LampyrisImported` (volitelně se i označí jako přečtený nebo přesune do složky), takže
+   ho příští synchronizace přeskočí; e-maily s chybou nebo vynechanými řádky zůstávají na příště. Server bez
+   vlastních příznaků zvládne aplikace tak, že si zpracované e-maily pamatuje v prohlížeči (a řekne to).
+
+Co kde zůstává: adresa schránky, uživatel a pravidla jsou uložené v prohlížeči, heslo k e-mailu a hesla k ZIP
+šifrovaně stejně jako token Firefly III. Prohlížeč je posílá s každou synchronizací jen tomuto kontejneru, který se
+přihlásí k vašemu poštovnímu serveru, udělá práci a údaje zapomene (neukládá je ani neloguje). Kontejner tyto
+požadavky přijme jen přes HTTPS a jen s tokenem, který vaše `FIREFLY_URL` přijme, takže znalost adresy aplikace
+nestačí k jejímu zneužití jako poštovního klienta. Bez zabezpečeného kontextu (prosté http na adrese v síti)
+aplikace funkci vůbec nenabídne. Výpisy v PDF se nečtou.
 
 ## Umělá inteligence (volitelně)
 
@@ -97,6 +126,7 @@ npm install
 npm run dev:server   # proxy server na :8080 (terminál 1)
 npm run dev          # Vite na :5173 (terminál 2)
 npm test             # vitest
+npm run test:imap    # endpointy IMAP proti GreenMail v Dockeru (tools/greenmail-certs.sh vytvoří testovací CA)
 npm run typecheck
 npm run build        # dist/, servíruje `npm start`
 npm run strings      # znovu převzít texty z řetězců aplikace pro Android

@@ -1,0 +1,21 @@
+// Types of the pure helpers of imap.mjs for the TypeScript tests.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+export declare const KEYWORD: string;
+export interface AllowedHost {
+  host: string;
+  port: number | null;
+}
+export interface ImapServerConfig {
+  enabled: boolean;
+  misconfigured: boolean;
+  requireHttps: boolean;
+  allowedHosts: AllowedHost[];
+}
+export declare function parseAllowedHosts(value: string | undefined): AllowedHost[];
+export declare function imapConfig(env: Record<string, string | undefined>, fixedServer: string | null): ImapServerConfig;
+export declare function hostAllowed(config: ImapServerConfig, host: string, port: number): boolean;
+export declare function cameOverHttps(req: Pick<IncomingMessage, 'headers'> & { socket?: { encrypted?: boolean; remoteAddress?: string } }): boolean;
+export declare function imapErrorCode(e: unknown): string;
+export declare function uidSet(uids: number[]): string;
+export declare function createImapHandler(options: unknown): ((req: IncomingMessage, res: ServerResponse, op: string) => Promise<void>) | null;

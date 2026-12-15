@@ -44,6 +44,19 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   - `[ ]` PDF statements read by the AI (`useAiReady()`): left out, the CSV/XML path is exact and a PDF needs its own
     consent and review of the AI's rows.
   - `[ ]` Import row in the desktop side navigation (today only in "Více").
+- `[x]` **Statements from e-mail (IMAP)** (decided with the owner on 2026-12-15): Settings → E-mailové výpisy
+  (mailbox: Gmail, Seznam, iCloud or a custom server with TLS/STARTTLS; rules per bank: sender, subject, folder,
+  attachment types, ZIP password), Import → "Synchronizovat z e-mailu". The credentials live encrypted in the browser
+  and pass through the web server per request (`server/imap.mjs`, `imapflow`); the server needs `IMAP_ENABLED=true`,
+  `FIREFLY_URL`, HTTPS and a valid Firefly III token. Processed e-mails get the keyword `$LampyrisImported`
+  (optionally \Seen or a move); without keyword support the browser keeps the processed Message-IDs. ZIPs are read in
+  the browser (plain, ZipCrypto, WinZip AES). Tests: `npm run test:imap` and `e2e/imap.spec.ts` against GreenMail.
+  - `[ ]` Outlook / Microsoft 365: OAuth 2.0 (XOAUTH2) sign-in; the presets show them as not supported.
+  - `[ ]` Check Gmail, Seznam and iCloud with a real mailbox of the owner's choice (only GreenMail is tested): app
+    passwords, keyword support (PERMANENTFLAGS), folder names with diacritics.
+  - `[ ]` The browser-side fallback for servers without keywords is unit-tested only; GreenMail keeps keywords.
+  - `[ ]` PDF statements (see the AI item above).
+  - `[ ]` Unattended sync (a schedule on the server) would need the credentials on the server: owner's decision.
 - `[ ]` **Account reconciliation** against a statement balance (check the Firefly III API first).
 - `[ ]` **Budget planning grid:** months × budgets, edit limits at once, copy from last month.
 - `[ ]` **Pivot report** categories × months, year-over-year, averages.
@@ -63,5 +76,6 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
 - `[x]` **Hide "Try the demo"** with an environment variable (`DEMO_ENABLED=false`).
 - `[~]` **ČSOB pilot = semi-automatic statement import:** daily "SEPA XML" (camt.053) statements from ČSOB internet
   banking imported in the web app (see [BANK_CONNECTORS.md](BANK_CONNECTORS.md); direct PSD2 needs a ČNB licence).
+  Statements sent by e-mail come in through "Statements from e-mail (IMAP)" above.
 - `[ ]` **Fio API connector** (Android and web): read-only token per account, free.
 - `[ ]` **Aggregator** only if one confirms service for Czech residents and ČSOB coverage.

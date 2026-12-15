@@ -27,6 +27,7 @@ import { accountIconOf } from '@/ui/components/labels';
 import { Icon } from '@/ui/Icon';
 import { AiSettingsSection } from './AiSettingsSection';
 import { CustomHeadersSheet } from './CustomHeadersSheet';
+import { EmailSettingsSection } from './EmailSettingsSection';
 import { RadioRow, SettingsItem, SettingsSection, SettingsSwitchItem } from './SettingsComponents';
 
 /** Options of the theme dialog: dark (the default) first. */
@@ -115,6 +116,8 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <AiSettingsSection />
+
+        <EmailSettingsSection />
 
         <SettingsSection title={t('settings_section_connection')}>
           {server ? (

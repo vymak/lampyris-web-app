@@ -1,0 +1,529 @@
+/*
+ * "Synchronizovat z e-mailu" on the import screen (web only). The web server scans the mailbox set up in Settings →
+ * E-mailové výpisy (rules per bank) and returns the statement attachments of messages not processed yet; every
+ * attachment (ZIPs unpacked) goes through the same parser and plan as an uploaded file, one review per file grouped
+ * by e-mail, with per-file errors that never block the other files. After the confirmed import, the e-mails whose
+ * rows are all in Firefly III are acknowledged on the mail server (keyword $LampyrisImported, optionally \Seen or a
+ * move); failed or partly imported ones stay for the next sync. An e-mail can also be skipped (acknowledged without
+ * import) after a confirmation.
+ *
+ * EmailSyncEntry is the button on the import screen: only when the server has the feature on (IMAP_ENABLED), the page
+ * is a secure context and a mailbox with rules is set up.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useWebConfig } from '@/app/App';
+import { useData } from '@/app/data';
+import { paths } from '@/app/paths';
+import type { BulkItemResult } from '@/domain/bulk';
+import type { Account, Currency, Suggestion } from '@/domain/models';
+import { ImapError, accountOf, imapApi, type ImapMessage, type ImapScanResult } from '@/data/imapClient';
+import { emailSyncState, getImapSetup, loadImapSecrets, processedIds, rememberProcessed, setImapStatus, useImapSetup } from '@/data/imapSettings';
+import { formatDateTime } from '@/format/date';
+import { t } from '@/i18n/i18n';
+import { Big, ZERO } from '@/lib/decimal';
+import { Icon } from '@/ui/Icon';
+import { Button, IconButton } from '@/ui/components/Buttons';
+import { Badge, Card, InfoBanner } from '@/ui/components/Cards';
+import { ConfirmDialog } from '@/ui/components/Dialogs';
+import { useMoneyString } from '@/ui/components/Money';
+import { ErrorState } from '@/ui/components/States';
+import { findAccountByNumber, normalizeAccount } from './accountNumbers';
+import { loadImportContext, writeImport } from './importData';
+import { canImport, planImport, rowsToImport, type ImportRow } from './importPlan';
+import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, isFresh, type Filter } from './ImportReview';
+import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type EmailFile, type PlannedFile } from './email/emailSync';
+import { imapErrorText, fileProblemText } from './email/emailTexts';
+
+export function EmailSyncEntry({ onStart }: { onStart: () => void }) {
+  const config = useWebConfig();
+  const setup = useImapSetup();
+  const navigate = useNavigate();
+  const state = emailSyncState(config.imap);
+  if (state === 'off') return null;
+  if (state === 'insecure') return <InfoBanner tone="info" icon="Lock" text={t('web_imap_sync_insecure')} />;
+  const ready = !!setup.mailbox && setup.rules.length > 0;
+  return (
+    <Card>
+      <div className="row gap-12" style={{ flexWrap: 'wrap' }}>
+        <Icon icon="Email" style={{ color: 'var(--primary)' }} />
+        <span className="grow body-medium" style={{ minWidth: 200 }}>
+          {ready ? t('web_imap_setup_supporting') : t('web_imap_sync_hint_setup')}
+        </span>
+        {ready ? (
+          <Button variant="tonal" icon="Sync" onClick={onStart}>
+            {t('web_imap_sync')}
+          </Button>
+        ) : (
+          <Button variant="text" icon="Settings" onClick={() => navigate(paths.settings())}>
+            {t('web_imap_sync_open_settings')}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+interface FileState extends EmailFile {
+  /** null = not decided yet (accounts loading), '' = none chosen. */
+  accountId: string | null;
+  matched: boolean;
+  rows: ImportRow[] | null;
+  plannedFor: string | null;
+  budgets: Suggestion[];
+  contextError: unknown;
+  results: Map<string, BulkItemResult>;
+  filter: Filter;
+}
+
+type Phase = { kind: 'scanning' } | { kind: 'error'; error: unknown } | { kind: 'ready'; scan: ImapScanResult };
+
+function localDateTime(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`;
+}
+
+/** Amounts per currency, e.g. "1 200,00 Kč + 10,00 EUR". */
+function sumText(rows: { amount: Big; currency: Currency }[], money: (a: Big, c: Currency) => string): string {
+  const byCode = new Map<string, { currency: Currency; total: Big }>();
+  for (const r of rows) {
+    const entry = byCode.get(r.currency.code) ?? { currency: r.currency, total: ZERO };
+    byCode.set(r.currency.code, { currency: entry.currency, total: entry.total.plus(r.amount) });
+  }
+  if (byCode.size === 0) return '0';
+  return [...byCode.values()].map((e) => money(e.total, e.currency)).join(' + ');
+}
+
+export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { accounts: Account[]; allAccounts: Account[]; accountsError: unknown; onClose: () => void }) {
+  const source = useData();
+  const money = useMoneyString();
+  const [phase, setPhase] = useState<Phase>({ kind: 'scanning' });
+  const [messages, setMessages] = useState<ImapMessage[]>([]);
+  const [files, setFiles] = useState<FileState[]>([]);
+  const [run, setRun] = useState(0);
+  const [editing, setEditing] = useState<{ file: string; row: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
+  const [acked, setAcked] = useState<Set<string>>(new Set());
+  const [ackState, setAckState] = useState<{ done: number; local: boolean; kept: number; error: string | null } | null>(null);
+  const [acking, setAcking] = useState(false);
+  const [skipping, setSkipping] = useState<string | null>(null);
+  const planning = useRef(new Set<string>());
+
+  // Scan (again).
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    setPhase({ kind: 'scanning' });
+    setMessages([]);
+    setFiles([]);
+    setSummary(null);
+    setAckState(null);
+    setAcked(new Set());
+    planning.current.clear();
+    (async () => {
+      const setup = getImapSetup();
+      if (!setup.mailbox) throw new ImapError('no-password');
+      const secrets = await loadImapSecrets();
+      const account = accountOf(setup.mailbox, secrets?.password ?? '');
+      const scan = await imapApi.scan(account, setup.rules, { processed: processedIds(setup.mailbox), sinceDays: setup.mailbox.sinceDays }, controller.signal);
+      setImapStatus({ keywords: scan.keywords });
+      const found: FileState[] = [];
+      for (const message of scan.messages) {
+        const rule = setup.rules.find((r) => r.id === message.ruleId) ?? null;
+        for (const f of await filesOfMessage(message, rule, rule ? (secrets?.zipPasswords[rule.id] ?? null) : null)) {
+          found.push({ ...f, accountId: null, matched: false, rows: null, plannedFor: null, budgets: [], contextError: null, results: new Map(), filter: 'all' });
+        }
+      }
+      if (cancelled) return;
+      setMessages(scan.messages);
+      setFiles(found);
+      setPhase({ kind: 'ready', scan });
+    })().catch((e) => {
+      if (!cancelled && !(e instanceof DOMException && e.name === 'AbortError')) setPhase({ kind: 'error', error: e });
+    });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [run]);
+
+  // The target account of each statement, once the accounts are there (the user may change it).
+  useEffect(() => {
+    if (accounts.length === 0 || !files.some((f) => f.statement && f.accountId === null)) return;
+    setFiles((current) =>
+      current.map((f) => {
+        if (!f.statement || f.accountId !== null) return f;
+        const found = findAccountByNumber(f.statement.accountNumber, accounts) ?? findAccountByNumber(normalizeAccount(f.statement.iban), accounts);
+        return { ...f, accountId: found?.id ?? '', matched: !!found };
+      }),
+    );
+  }, [accounts, files]);
+
+  // Plan one file at a time (each loads the account's transactions around its period).
+  useEffect(() => {
+    if (planning.current.size > 0) return;
+    const next = files.find((f) => f.statement && f.accountId && f.plannedFor !== f.accountId);
+    if (!next || !next.statement || !next.accountId) return;
+    const target = accounts.find((a) => a.id === next.accountId);
+    if (!target) return;
+    const accountId = next.accountId;
+    const token = `${next.key}:${accountId}`;
+    planning.current.add(token);
+    const statement = next.statement;
+    const start = statement.start ?? statement.rows[0].date;
+    const end = statement.end ?? statement.rows[statement.rows.length - 1].date;
+    loadImportContext(source, target, allAccounts, start, end).then(
+      (context) => {
+        planning.current.delete(token);
+        setFiles((current) =>
+          current.map((f) =>
+            f.key === next.key && f.accountId === accountId
+              ? { ...f, rows: planImport(statement.rows, context), budgets: [...context.budgets], plannedFor: accountId, contextError: null, results: new Map() }
+              : f,
+          ),
+        );
+      },
+      (e) => {
+        planning.current.delete(token);
+        setFiles((current) => current.map((f) => (f.key === next.key && f.accountId === accountId ? { ...f, plannedFor: accountId, contextError: e } : f)));
+      },
+    );
+    // allAccounts is read once per plan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, accounts, source]);
+
+  const planned: PlannedFile[] = useMemo(
+    () =>
+      files.map((f) => ({
+        key: f.key,
+        messageKey: f.messageKey,
+        accountId: f.accountId || null,
+        rows: f.accountId && f.plannedFor === f.accountId ? f.rows : null,
+        failed: !!f.error || !!f.contextError,
+      })),
+    [files],
+  );
+  const repeats = useMemo(() => batchDuplicates(planned), [planned]);
+  /** The rows as shown: a repeat of an earlier statement's row is not imported again. */
+  const rowsOf = (f: FileState): ImportRow[] | null =>
+    f.rows?.map((r) => (repeats.has(rowId(f.key, r.key)) ? { ...r, batchDuplicate: true, selected: false } : r)) ?? null;
+  const shownPlan: PlannedFile[] = planned.map((p, i) => ({ ...p, rows: p.rows ? rowsOf(files[i]) : null }));
+
+  const selected = files.flatMap((f) => {
+    const account = accounts.find((a) => a.id === f.accountId);
+    const rows = f.plannedFor === f.accountId ? rowsOf(f) : null;
+    return account && rows ? rowsToImport(rows).map((r) => ({ file: f, account, row: r })) : [];
+  });
+  const stillPlanning = files.some((f) => f.statement && f.accountId && f.plannedFor !== f.accountId);
+  const open = messages.filter((m) => !acked.has(m.trackingId));
+  const ackable = ackableMessages(
+    open.map((m) => m.trackingId),
+    shownPlan,
+    repeats,
+  );
+  const busy = progress !== null || acking;
+
+  const updateFile = (key: string, change: (f: FileState) => FileState) => setFiles((current) => current.map((f) => (f.key === key ? change(f) : f)));
+
+  async function acknowledge(keys: string[]): Promise<void> {
+    const setup = getImapSetup();
+    const targets = messages.filter((m) => keys.includes(m.trackingId));
+    if (!setup.mailbox || targets.length === 0) return;
+    setAcking(true);
+    try {
+      const secrets = await loadImapSecrets();
+      const account = accountOf(setup.mailbox, secrets?.password ?? '');
+      const result = await imapApi.ack(account, targets, { markSeen: setup.mailbox.markSeen, moveTo: setup.mailbox.moveTo });
+      const ok = targets.filter((m) => result.results.some((r) => r.ok && r.folder === m.folder && r.uid === m.uid));
+      if (!result.keywords) rememberProcessed(setup.mailbox, ok.map((m) => m.trackingId));
+      setImapStatus({ keywords: result.keywords });
+      setAcked((current) => new Set([...current, ...ok.map((m) => m.trackingId)]));
+      setAckState({ done: ok.length, local: !result.keywords, kept: messages.length - acked.size - ok.length, error: null });
+    } catch (e) {
+      setAckState({ done: 0, local: false, kept: 0, error: imapErrorText(e) });
+    } finally {
+      setAcking(false);
+    }
+  }
+
+  const runImport = async () => {
+    setConfirming(false);
+    const groups = new Map<string, { file: FileState; account: Account; rows: ImportRow[] }>();
+    for (const s of selected) {
+      const g = groups.get(s.file.key) ?? { file: s.file, account: s.account, rows: [] };
+      g.rows.push(s.row);
+      groups.set(s.file.key, g);
+    }
+    const total = selected.length;
+    let done = 0;
+    let ok = 0;
+    setProgress({ done: 0, total });
+    const updated = new Map<string, FileState>();
+    for (const { file, account, rows } of groups.values()) {
+      const before = done;
+      const result = await writeImport(source, rows, account, (finished) => setProgress({ done: before + finished, total }));
+      done += rows.length;
+      const byKey = new Map(result.items.map((i) => [i.id, i]));
+      ok += result.items.filter((i) => i.status === 'done').length;
+      const next: FileState = {
+        ...file,
+        results: new Map([...file.results, ...byKey]),
+        rows:
+          file.rows?.map((r) => {
+            const item = byKey.get(r.key);
+            return item?.status === 'done' && item.group ? { ...r, duplicate: { group: item.group, reason: 'imported' as const }, selected: false } : r;
+          }) ?? null,
+      };
+      updated.set(file.key, next);
+    }
+    const nextFiles = files.map((f) => updated.get(f.key) ?? f);
+    setFiles(nextFiles);
+    setSummary({ ok, failed: total - ok });
+    setProgress(null);
+    // Acknowledge what is now completely in Firefly III (computed from the new rows, not the old render).
+    const nextPlanned: PlannedFile[] = nextFiles.map((f) => ({ key: f.key, messageKey: f.messageKey, accountId: f.accountId || null, rows: f.plannedFor === f.accountId ? f.rows : null, failed: !!f.error || !!f.contextError }));
+    const nextRepeats = batchDuplicates(nextPlanned);
+    const keys = ackableMessages(open.map((m) => m.trackingId), nextPlanned, nextRepeats);
+    if (keys.length > 0) await acknowledge(keys);
+    else setAckState({ done: 0, local: false, kept: open.length, error: null });
+  };
+
+  const editingFile = editing ? files.find((f) => f.key === editing.file) : null;
+  const editingAccount = editingFile ? accounts.find((a) => a.id === editingFile.accountId) : null;
+  const editingRow = editingFile?.rows?.find((r) => r.key === editing?.row);
+
+  const confirmText = () => {
+    const names = [...new Set(selected.map((s) => s.account.name))].join(', ');
+    const income = sumText(selected.filter((s) => s.row.row.amount.gt(0)).map((s) => ({ amount: s.row.row.amount, currency: s.account.currency })), money);
+    const expenses = sumText(selected.filter((s) => s.row.row.amount.lt(0)).map((s) => ({ amount: s.row.row.amount.abs(), currency: s.account.currency })), money);
+    return t('web_imap_confirm_text', selected.length, income, expenses, names);
+  };
+
+  return (
+    <div className="stack gap-16" style={{ paddingTop: 8, paddingBottom: 24 }}>
+      <Card>
+        <div className="row gap-12" style={{ flexWrap: 'wrap' }}>
+          <Icon icon="Email" style={{ color: 'var(--primary)' }} />
+          <div className="grow stack" style={{ minWidth: 180 }}>
+            <h2 className="title-medium" style={{ margin: 0 }}>{t('web_imap_sync_title')}</h2>
+            <span className="body-small on-surface-variant" role="status">
+              {phase.kind === 'scanning'
+                ? t('web_imap_sync_scanning')
+                : phase.kind === 'ready'
+                  ? messages.length === 0
+                    ? t('web_imap_sync_none')
+                    : t('web_imap_sync_found', messages.length)
+                  : ''}
+            </span>
+          </div>
+          <Button variant="text" icon="Sync" disabled={phase.kind === 'scanning' || busy} onClick={() => setRun((x) => x + 1)}>
+            {t('web_imap_sync_again')}
+          </Button>
+          <IconButton icon="Close" label={t('web_imap_sync_close')} disabled={busy} onClick={onClose} />
+        </div>
+        {phase.kind === 'scanning' ? <div className="lp-linear-progress mt-16" /> : null}
+      </Card>
+
+      {phase.kind === 'error' ? <InfoBanner tone="error" text={imapErrorText(phase.error)} action={<Button variant="text" onClick={() => setRun((x) => x + 1)}>{t('common_retry')}</Button>} /> : null}
+      {phase.kind === 'ready'
+        ? phase.scan.folderErrors.map((fe) => <InfoBanner key={fe.folder} tone="warning" text={t('web_imap_sync_folder_error', fe.folder, imapErrorText(new ImapError(fe.error)))} />)
+        : null}
+      {phase.kind === 'ready' && phase.scan.more ? <InfoBanner tone="info" text={t('web_imap_sync_more')} /> : null}
+      {phase.kind === 'ready' && phase.scan.truncated ? <InfoBanner tone="warning" text={t('web_imap_sync_truncated')} /> : null}
+      {accountsError ? <ErrorState error={accountsError} /> : null}
+
+      {messages.map((m) => {
+        const mine = files.filter((f) => f.messageKey === m.trackingId);
+        const done = acked.has(m.trackingId);
+        return (
+          <section key={m.trackingId} className="lp-card" aria-label={m.subject || m.from || ''} style={{ padding: 16 }}>
+            <div className="stack gap-16">
+              <div className="row gap-12" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                <Icon icon="Email" style={{ color: 'var(--on-surface-variant)', marginTop: 2 }} />
+                <div className="grow stack" style={{ minWidth: 0 }}>
+                  <h3 className="title-small" style={{ margin: 0, overflowWrap: 'anywhere' }}>{m.subject || '—'}</h3>
+                  <span className="body-small on-surface-variant" style={{ overflowWrap: 'anywhere' }}>
+                    {t('web_imap_message_from', m.from ?? '', m.date ? formatDateTime(localDateTime(m.date)) : '')}
+                  </span>
+                </div>
+                {done ? (
+                  <Badge tone="success">{t('web_imap_status_processed')}</Badge>
+                ) : (
+                  <Button variant="text" disabled={busy} onClick={() => setSkipping(m.trackingId)}>
+                    {t('web_imap_skip')}
+                  </Button>
+                )}
+              </div>
+              {mine.map((f) => (
+                <EmailFileView
+                  key={f.key}
+                  file={f}
+                  rows={rowsOf(f)}
+                  accounts={accounts}
+                  accountsError={accountsError}
+                  busy={busy}
+                  onAccount={(id) => updateFile(f.key, (x) => ({ ...x, accountId: id, matched: false, rows: null, plannedFor: null, contextError: null, results: new Map() }))}
+                  onRetry={() => updateFile(f.key, (x) => ({ ...x, plannedFor: null, contextError: null }))}
+                  onFilter={(filter) => updateFile(f.key, (x) => ({ ...x, filter }))}
+                  onToggle={(key, value) => updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (r.key === key ? { ...r, selected: value } : r)) ?? null }))}
+                  onToggleAll={(value) =>
+                    updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (isFresh(r) && canImport(r) && !repeats.has(rowId(x.key, r.key)) ? { ...r, selected: value } : r)) ?? null }))
+                  }
+                  onEdit={(row) => setEditing({ file: f.key, row })}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      {summary ? (
+        <InfoBanner
+          tone={summary.failed > 0 ? 'error' : 'success'}
+          text={[t('web_import_result_ok', summary.ok), summary.failed > 0 ? t('web_import_result_failed', summary.failed) : null].filter(Boolean).join(' ')}
+        />
+      ) : null}
+      {ackState ? (
+        <InfoBanner
+          tone={ackState.error ? 'error' : 'success'}
+          text={
+            ackState.error
+              ? t('web_imap_ack_failed', ackState.error)
+              : [ackState.done > 0 ? t('web_imap_ack_done', ackState.done) : null, ackState.local && ackState.done > 0 ? t('web_imap_ack_local') : null, ackState.kept > 0 ? t('web_imap_ack_kept', ackState.kept) : null]
+                  .filter(Boolean)
+                  .join(' ')
+          }
+        />
+      ) : null}
+
+      {phase.kind === 'ready' && open.length > 0 ? (
+        <div className="imp-actions">
+          {progress ? (
+            <div className="grow stack gap-8" role="status">
+              <span className="body-medium">{t('web_import_progress', progress.done, progress.total)}</span>
+              <div className="lp-progress">
+                <div className="lp-progress-bar" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, background: 'var(--primary)' }} />
+              </div>
+            </div>
+          ) : selected.length === 0 && !stillPlanning ? (
+            <span className="grow body-medium on-surface-variant">{ackable.length > 0 ? t('web_imap_nothing_left') : t('web_import_nothing_selected')}</span>
+          ) : (
+            <span className="grow" />
+          )}
+          {selected.length === 0 && ackable.length > 0 && !stillPlanning ? (
+            <Button icon="Email" busy={acking} disabled={busy} onClick={() => void acknowledge(ackable)}>
+              {t('web_imap_mark_processed', ackable.length)}
+            </Button>
+          ) : (
+            <Button icon="UploadFile" disabled={selected.length === 0 || stillPlanning || busy} busy={progress !== null || acking} onClick={() => setConfirming(true)}>
+              {t('web_import_import_button', selected.length)}
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      {editing && editingFile && editingAccount && editingRow ? (
+        <RowEditDialog
+          row={editingRow}
+          account={editingAccount}
+          accounts={accounts}
+          budgets={editingFile.budgets}
+          onDismiss={() => setEditing(null)}
+          onApply={(change) => {
+            updateFile(editingFile.key, (x) => ({ ...x, rows: x.rows?.map((r) => (r.key === editing.row ? { ...r, ...change } : r)) ?? null }));
+            setEditing(null);
+          }}
+        />
+      ) : null}
+      {confirming ? (
+        <ConfirmDialog title={t('web_import_confirm_title')} icon="UploadFile" text={confirmText()} confirmLabel={t('web_import_confirm')} onConfirm={() => void runImport()} onDismiss={() => setConfirming(false)} />
+      ) : null}
+      {skipping ? (
+        <ConfirmDialog
+          title={t('web_imap_skip_title')}
+          icon="Email"
+          text={t('web_imap_skip_text')}
+          confirmLabel={t('web_imap_skip')}
+          onConfirm={() => {
+            const key = skipping;
+            setSkipping(null);
+            void acknowledge([key]);
+          }}
+          onDismiss={() => setSkipping(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function EmailFileView(props: {
+  file: FileState;
+  rows: ImportRow[] | null;
+  accounts: Account[];
+  accountsError: unknown;
+  busy: boolean;
+  onAccount: (id: string) => void;
+  onRetry: () => void;
+  onFilter: (f: Filter) => void;
+  onToggle: (key: string, value: boolean) => void;
+  onToggleAll: (value: boolean) => void;
+  onEdit: (rowKey: string) => void;
+}) {
+  const { file: f } = props;
+  const account = props.accounts.find((a) => a.id === f.accountId) ?? null;
+  const planned = !!account && f.plannedFor === f.accountId && props.rows !== null;
+  return (
+    <div className="stack gap-12" style={{ borderTop: '1px solid var(--outline-variant)', paddingTop: 12 }}>
+      <div className="row gap-12">
+        <Icon icon="Description" style={{ color: f.error ? 'var(--error)' : 'var(--primary)' }} />
+        <div className="grow stack" style={{ minWidth: 0 }}>
+          <span className="title-small ellipsis">{f.name}</span>
+          <span className="body-small on-surface-variant">
+            {[
+              f.statement && f.encoding ? t('web_import_file_line', t(FORMAT_LABEL[f.statement.format]), formatPeriodOf(f.statement), f.encoding === 'utf-8' ? 'UTF-8' : 'Windows-1250') : null,
+              f.archive ? t('web_imap_file_from_zip', f.archive) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </div>
+      </div>
+      {f.error ? <InfoBanner tone="error" text={fileProblemText(f.error)} /> : null}
+      {f.statement ? (
+        <StatementCard
+          bare
+          statement={f.statement}
+          accounts={props.accounts}
+          accountsError={props.accountsError}
+          accountId={f.accountId ?? ''}
+          matched={f.matched}
+          onAccount={props.onAccount}
+        />
+      ) : null}
+      {f.statement && account && !planned && !f.contextError ? (
+        <div className="stack gap-8">
+          <span className="body-medium">{t('web_import_loading_context')}</span>
+          <div className="lp-linear-progress" />
+        </div>
+      ) : null}
+      {f.contextError ? <ErrorState error={f.contextError} onRetry={props.onRetry} /> : null}
+      {planned && account && props.rows ? (
+        <Review
+          bare
+          rows={props.rows}
+          account={account}
+          filter={f.filter}
+          onFilter={props.onFilter}
+          results={f.results}
+          busy={props.busy}
+          onToggle={props.onToggle}
+          onToggleAll={props.onToggleAll}
+          onEdit={props.onEdit}
+        />
+      ) : null}
+    </div>
+  );
+}

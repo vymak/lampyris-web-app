@@ -18,9 +18,11 @@ export interface WebConfig extends ApiConfig {
   version: string;
   /** false: the installation hides the demo (DEMO_ENABLED=false on the server). */
   demo: boolean;
+  /** The e-mail statement sync is on (IMAP_ENABLED=true and FIREFLY_URL on the server). */
+  imap: boolean;
 }
 
-const ConfigContext = createContext<WebConfig>({ fixedServer: null, version: 'dev', demo: true });
+const ConfigContext = createContext<WebConfig>({ fixedServer: null, version: 'dev', demo: true, imap: false });
 
 /** The web server's configuration (/config.json): fixed Firefly III address, version. */
 export function useWebConfig(): WebConfig {
@@ -105,7 +107,7 @@ export function App() {
   else content = <ConnectedApp key={`${settings.connectionMode}:${settings.serverUrl ?? ''}`} source={source} />;
 
   return (
-    <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev', demo: true }}>
+    <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev', demo: true, imap: false }}>
       <SnackbarProvider>{content}</SnackbarProvider>
     </ConfigContext.Provider>
   );

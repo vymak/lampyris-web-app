@@ -39,6 +39,9 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `PORT` | `8080` | Port inside the container. |
 | `UPSTREAM_TIMEOUT` | `60` | Seconds to wait for Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` hides "Try the demo" (an installation only for real data). |
+| `IMAP_ENABLED` | `false` | `true` turns on the e-mail statement sync (see below). Needs `FIREFLY_URL`. |
+| `IMAP_ALLOWED_HOSTS` | any host, ports 993 and 143 | Comma-separated mail servers the container may reach: `host` (ports 993 and 143) or `host:port`, e.g. `imap.gmail.com,imap.seznam.cz`. **Recommended.** |
+| `IMAP_REQUIRE_HTTPS` | `true` | The IMAP endpoints accept only requests that came over HTTPS (`X-Forwarded-Proto: https` from your reverse proxy) or from the container itself. `false` only for tests. The header can be forged by a client that reaches the container port directly; that only lets that client send its own mail password over plain http, and still needs a valid Firefly III token. |
 
 ### How it works and what stays where
 
@@ -50,7 +53,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   localhost): opened as plain http on a LAN address, the app stores the token unencrypted and says so. Without "Remember on this device" it is kept only
   until the tab closes. Signing out removes it and the key.
 - Nothing else is contacted (fonts and icons are part of the app), except the Google Gemini API once you set up the
-  optional AI.
+  optional AI, and your mail server when you turn on the optional statements from e-mail (below).
 - Put the app behind HTTPS (a reverse proxy) when you use it outside your home network.
 
 ### Connecting to your server
@@ -72,6 +75,32 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
   earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
+- **Statements from e-mail** (optional, see below): the import fetches the statements your bank e-mails you.
+
+## Statements from e-mail (optional)
+
+If your bank sends statements by e-mail (for example the daily "SEPA XML" or GPC statements of ČSOB internet
+banking), the import can fetch them from your mailbox over IMAP: **Import výpisu → Sync from e-mail**.
+
+1. On the server: `IMAP_ENABLED=true` (with `FIREFLY_URL`), ideally `IMAP_ALLOWED_HOSTS`, and the app behind HTTPS.
+2. In **Settings → E-mail statements** set up the mailbox: Gmail (`imap.gmail.com`, an app password), Seznam
+   (`imap.seznam.cz`, IMAP must be allowed in the Seznam Email settings), iCloud (`imap.mail.me.com`, an
+   app-specific password) or any IMAP server with TLS (993) or STARTTLS (143). Outlook and Microsoft 365 need OAuth
+   and are not supported yet. Test the connection, then add a rule per bank: the sender (`*@csob.cz`), optionally
+   a text of the subject, the folder, the attachment types (GPC, XML, CSV, TXT) and a password for protected ZIPs.
+3. **Sync from e-mail** finds the e-mails matching your rules that were not processed yet, unpacks ZIP attachments
+   (plain, ZipCrypto or WinZip AES with the rule's password) and shows one review per statement, grouped by e-mail; a
+   file that cannot be read shows its error without blocking the others. After the import, an e-mail whose rows are
+   all in Firefly III gets the IMAP keyword `$LampyrisImported` (optionally also marked as read or moved to a folder),
+   so the next sync skips it; e-mails with errors or rows left out stay for the next sync. A mail server without
+   custom keywords is handled by remembering the processed e-mails in the browser (the app says so).
+
+What stays where: the mailbox address, user and rules are stored in the browser, the mail password and the ZIP
+passwords encrypted like the Firefly III token. The browser sends them with each sync request to this container
+only, which logs in to your mail server, does the work and forgets them (never stored, never logged). The
+container accepts these requests only over HTTPS and only with a Firefly III token that your `FIREFLY_URL` accepts,
+so knowing the app's address is not enough to use it as a mail client. Without a secure context (plain http on a
+LAN address) the app does not offer the feature at all. PDF statements are not read.
 
 ## Artificial intelligence (optional)
 
@@ -96,6 +125,7 @@ npm install
 npm run dev:server   # the proxy server on :8080 (terminal 1)
 npm run dev          # Vite on :5173 (terminal 2)
 npm test             # vitest
+npm run test:imap    # the IMAP endpoints against GreenMail in Docker (tools/greenmail-certs.sh makes a test CA)
 npm run typecheck
 npm run build        # dist/, served by `npm start`
 npm run strings      # re-import the texts from the Android app's string resources

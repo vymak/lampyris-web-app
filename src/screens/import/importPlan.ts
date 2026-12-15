@@ -55,6 +55,8 @@ export interface ImportRow {
   notes: string;
   suggestedBy: Hint['source'] | null;
   selected: boolean;
+  /** E-mail sync: the same payment is in an earlier statement of this sync and is imported from there. */
+  batchDuplicate?: boolean;
 }
 
 const externalIdsOf = (g: TransactionGroup) => g.splits.map((s) => s.externalId?.trim()).filter((x): x is string => !!x);
@@ -201,7 +203,7 @@ export function draftOf(r: ImportRow, account: Account): TransactionDraft {
  * Whether the user may still choose to import the row: a match by amount and date can be a different payment (two
  * equal coffees on one day), a match by the bank's id or a row imported just now cannot.
  */
-export const canImport = (r: ImportRow) => !r.duplicate || r.duplicate.reason === 'amountDate';
+export const canImport = (r: ImportRow) => !r.batchDuplicate && (!r.duplicate || r.duplicate.reason === 'amountDate');
 
 /** Rows that will be written: selected and importable. */
 export const rowsToImport = (rows: readonly ImportRow[]) => rows.filter((r) => r.selected && canImport(r));

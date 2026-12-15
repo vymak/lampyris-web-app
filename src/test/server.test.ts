@@ -147,6 +147,13 @@ describe('web server proxy', () => {
     const config = await r.json();
     expect(config.fixedServer).toBeNull();
     expect(config.demo).toBe(true);
+    expect(config.imap).toBe(false);
+  });
+
+  it('keeps the e-mail sync off by default (IMAP_ENABLED unset)', async () => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/imap/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(r.status).toBe(404);
+    expect(r.headers.get('X-Lampyris-Error')).toBe('imap-disabled');
   });
 
   it('hides the demo with DEMO_ENABLED=false', async () => {

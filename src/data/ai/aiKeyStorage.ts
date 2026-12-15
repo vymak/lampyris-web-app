@@ -135,18 +135,23 @@ async function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
   }
 }
 
-/** The AES key in IndexedDB "lampyris" / "keys" under the id "ai" (the Firefly token's key is "credentials"). */
-export const indexedDbVault: CryptoKeyVault = {
-  async get() {
-    return (await idb<CryptoKey | undefined>('readonly', (s) => s.get(KEY_ID))) ?? null;
-  },
-  async put(key) {
-    await idb('readwrite', (s) => s.put(key, KEY_ID));
-  },
-  async delete() {
-    await idb('readwrite', (s) => s.delete(KEY_ID));
-  },
-};
+/** An AES key in IndexedDB "lampyris" / "keys" under [id] ("ai"; the Firefly token's key is "credentials"). */
+export function keyVault(id: string): CryptoKeyVault {
+  return {
+    async get() {
+      return (await idb<CryptoKey | undefined>('readonly', (s) => s.get(id))) ?? null;
+    },
+    async put(key) {
+      await idb('readwrite', (s) => s.put(key, id));
+    },
+    async delete() {
+      await idb('readwrite', (s) => s.delete(id));
+    },
+  };
+}
+
+/** The AI key's vault (id "ai"). */
+export const indexedDbVault: CryptoKeyVault = keyVault(KEY_ID);
 
 const toB64 = (bytes: Uint8Array) => {
   let binary = '';

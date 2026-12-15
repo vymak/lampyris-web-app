@@ -1,7 +1,7 @@
 {
   "name": "lampyris-web",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,14 +13,12 @@
     "e2e:live": "vite build && FIREFLY_LIVE_TESTS=1 playwright test",
     "e2e:docker": "tools/e2e-docker.sh",
     "test:live": "FIREFLY_LIVE_TESTS=1 vitest run src/test/live",
+    "test:imap": "IMAP_TESTS=1 vitest run src/test/imapServer.test.ts",
     "strings": "node tools/import-strings.mjs",
     "start": "node server/server.mjs"
   },
   "dependencies": {
-    "big.js": "^7.0.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router": "^8.5.4"
+    "imapflow": "^2.15.0"
   },
   "devDependencies": {
     "@fontsource/roboto": "^5.3.1",
@@ -31,6 +29,10 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "big.js": "^7.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

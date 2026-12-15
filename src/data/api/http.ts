@@ -141,14 +141,14 @@ export class ApiClient {
   }
 }
 
-/** /config.json of the web server: whether the Firefly III address is fixed. */
-export async function fetchServerConfig(): Promise<ApiConfig & { version: string; demo: boolean }> {
+/** /config.json of the web server: whether the Firefly III address is fixed, the demo and the e-mail sync are on. */
+export async function fetchServerConfig(): Promise<ApiConfig & { version: string; demo: boolean; imap: boolean }> {
   try {
     const r = await fetch('/config.json', { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     const c = await r.json();
-    return { fixedServer: c.fixedServer ?? null, version: c.version ?? 'dev', demo: c.demo !== false };
+    return { fixedServer: c.fixedServer ?? null, version: c.version ?? 'dev', demo: c.demo !== false, imap: c.imap === true };
   } catch {
-    return { fixedServer: null, version: 'dev', demo: true };
+    return { fixedServer: null, version: 'dev', demo: true, imap: false };
   }
 }

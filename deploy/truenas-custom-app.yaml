@@ -14,6 +14,10 @@ services:
       FIREFLY_URL: http://192.168.0.107:30105
       # Hide "Try the demo" on this installation:
       # DEMO_ENABLED: "false"
+      # Statements from e-mail (IMAP). Works only when the app is opened over HTTPS (Nginx Proxy Manager in front,
+      # it sends X-Forwarded-Proto: https); on http://192.168.0.107:30106 the app does not offer it.
+      # IMAP_ENABLED: "true"
+      # IMAP_ALLOWED_HOSTS: imap.gmail.com,imap.seznam.cz
       TZ: Europe/Prague
     read_only: true
     security_opt:
