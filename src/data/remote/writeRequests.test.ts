@@ -162,7 +162,8 @@ describe('transaction bodies', () => {
     validationOf(() => createTransactionRequest({ type: 'WITHDRAWAL', splits: [] }));
     const credit: TransactionDraft = { type: 'LIABILITY_CREDIT', splits: [split({ amount: new Big(1) })] };
     validationOf(() => createTransactionRequest(credit));
-    validationOf(() => createTransactionRequest({ ...credit, type: 'RECONCILIATION' }));
+    // Only the correction of a reconciliation is created by the app (screens/reconcile).
+    expect(createTransactionRequest({ ...credit, type: 'RECONCILIATION' }).transactions[0].type).toBe('reconciliation');
     // On update a system type is simply not sent, so the server keeps the stored one.
     expect('type' in updateTransactionRequest(credit, later).transactions[0]).toBe(false);
     expect('type' in updateTransactionRequest({ ...credit, type: 'RECONCILIATION' }, later).transactions[0]).toBe(false);

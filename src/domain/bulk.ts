@@ -20,7 +20,9 @@ export type BulkChange =
   /** Adds the tags to every split (the server creates missing ones). */
   | { kind: 'addTags'; tags: string[] }
   /** Removes the tags (ignoring case) from every split. */
-  | { kind: 'removeTags'; tags: string[] };
+  | { kind: 'removeTags'; tags: string[] }
+  /** Marks the splits [journalIds] as reconciled with the bank, or takes the mark off again. */
+  | { kind: 'reconcile'; journalIds: readonly string[]; reconciled: boolean };
 
 /**
  * done: changed or deleted; unchanged: nothing to change (e.g. it already had the category); skipped: the change
@@ -66,6 +68,7 @@ export interface SplitPatch {
   /** "" removes the budget. */
   budgetId?: string;
   tags?: string[];
+  reconciled?: boolean;
 }
 
 export type BulkPlan =
@@ -123,6 +126,12 @@ export function planBulkChange(group: TransactionGroup, change: BulkChange): Bul
       for (const s of group.splits) {
         const kept = s.tags.filter((tag) => !remove.has(tag.toLowerCase()));
         if (kept.length !== s.tags.length) patches.push({ journalId: s.journalId, tags: kept });
+      }
+      break;
+    }
+    case 'reconcile': {
+      for (const s of group.splits) {
+        if (change.journalIds.includes(s.journalId) && s.reconciled !== change.reconciled) patches.push({ journalId: s.journalId, reconciled: change.reconciled });
       }
       break;
     }

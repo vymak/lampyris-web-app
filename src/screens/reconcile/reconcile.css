@@ -1,0 +1,23 @@
+/* Reconciliation: the statement's figures, the sums that follow the ticks, and the transactions. */
+.rcn-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; align-items: start; }
+.rcn-sums { position: sticky; top: calc(var(--bar-height) + 4px); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 14px 20px; border-radius: var(--shape-lg); background: var(--surface-container-high); border: var(--card-border); box-shadow: var(--elevation-2); }
+.rcn-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rcn-list { list-style: none; margin: 0; padding: 0; }
+.rcn-row { display: grid; grid-template-columns: 24px 92px minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; min-height: 56px; padding: 6px 16px; cursor: pointer; border-bottom: 1px solid var(--outline-variant); }
+.rcn-row:last-child { border-bottom: 0; }
+/* Hide amounts: readable only while the field is edited. */
+.rcn-inputs.masked input:not([type='date']):not(:focus) { -webkit-text-security: disc; }
+.rcn-row:hover { background: color-mix(in srgb, var(--on-surface) 4%, transparent); }
+.rcn-row.unticked .rcn-main, .rcn-row.unticked .rcn-amount { opacity: 0.6; }
+.rcn-main { display: flex; flex-direction: column; min-width: 0; }
+.rcn-end { min-width: 80px; display: flex; justify-content: flex-end; }
+.rcn-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; align-items: center; }
+@media (max-width: 720px) {
+  .rcn-sums { gap: 6px 18px; padding: 10px 14px; }
+  .rcn-row { grid-template-columns: 24px minmax(0, 1fr) auto auto; padding: 6px 12px; }
+  .rcn-date { grid-column: 2; grid-row: 2; }
+  .rcn-main { grid-column: 2; grid-row: 1; }
+  .rcn-amount { grid-column: 3; grid-row: 1; }
+  .rcn-end { min-width: 40px; grid-column: 4; grid-row: 1 / span 2; flex-direction: column-reverse; }
+  .rcn-check { grid-row: 1; }
+}

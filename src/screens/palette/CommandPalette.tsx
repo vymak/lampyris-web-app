@@ -121,6 +121,7 @@ function useActions(): ActionDef[] {
     { id: 'import', title: t('web_import_more_title'), icon: 'UploadFile', run: go(paths.import()) },
     { id: 'receipts', title: t('web_palette_receipts'), icon: 'Receipt', run: go(paths.receipts()) },
     ...(emailReady ? [{ id: 'email_sync', title: t('web_imap_sync'), icon: 'Sync' as IconName, run: go(`${paths.import()}?email=1`) }] : []),
+    { id: 'report', title: t('web_report_palette'), icon: 'PictureAsPdf', run: go(paths.export({ format: 'pdf' })) },
     { id: 'settings', title: t('common_settings'), icon: 'Settings', run: go(paths.settings()) },
     server
       ? { id: 'sign_out', title: t('web_palette_sign_out'), icon: 'Logout', run: openSignOut }

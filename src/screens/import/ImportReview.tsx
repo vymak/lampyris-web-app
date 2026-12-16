@@ -274,12 +274,17 @@ function StatusBadges({ row: r, result }: { row: ImportRow; result: BulkItemResu
   );
 }
 
-export function BalanceCheck({ balance, closing, account }: { balance: Big; closing: Big; account: Account }) {
+export function BalanceCheck({ balance, closing, account, onReconcile }: { balance: Big; closing: Big; account: Account; onReconcile: () => void }) {
   const money = useMoneyString();
   const difference = balance.minus(closing);
   return (
     <InfoBanner
       tone={difference.eq(ZERO) ? 'success' : 'warning'}
+      action={
+        <Button variant="text" icon="Verified" onClick={onReconcile}>
+          {t('web_reconcile_action')}
+        </Button>
+      }
       text={`${t('web_import_balance', money(balance, account.currency), money(closing, account.currency))} ${
         difference.eq(ZERO) ? t('web_import_balance_match') : t('web_import_balance_mismatch', money(difference.abs(), account.currency))
       }`}

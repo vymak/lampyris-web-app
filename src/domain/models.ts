@@ -151,6 +151,8 @@ export interface SplitDraft {
   subscriptionId?: string | null;
   /** `external_id`: undefined = keep the stored one on update (none on create); "" or null clears it on update. */
   externalId?: string | null;
+  /** Create only: stored as already reconciled (the correction of a reconciliation). */
+  reconciled?: boolean;
 }
 
 export interface Page<T> {

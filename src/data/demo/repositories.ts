@@ -58,6 +58,9 @@ export function createDemoFirefly(store: DemoStore): FireflyRepository {
       return result;
     },
 
+    // Like a server whose web UI has reconciled before: the account is always there.
+    reconciliationAccountId: (account) => store.mutate((l) => l.reconciliationAccount(account.id).id),
+
     // ---- Dashboard data ----
     summary: (start, end) => store.read((l) => l.summary(start, end)),
     accountBalanceHistory: (start, end, period, accountIds) => store.read((l) => l.balanceHistory(start, end, period, accountIds ?? null)),

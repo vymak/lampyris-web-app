@@ -85,6 +85,14 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
   earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
+- **Account reconciliation** (account detail → reconcile with a statement, or after an import): enter the period and the
+  balances of the statement and tick off the transactions; the app keeps the difference up to date and names the
+  transaction that explains it. Confirming marks the transactions as reconciled in Firefly III, can book the rest as a
+  correction and saves the result as a **PDF report**. A correction that counts neither as income nor as an expense is
+  possible through the API only after one was made for the account in Firefly III's own web UI; until then the app offers
+  an ordinary withdrawal or deposit.
+- **Financial overview as PDF** (Export → Overview): income and expenses, a comparison with the period before, categories,
+  merchants, budgets, account balances and optionally every transaction. Made in the browser, sent nowhere.
 - **Statements from e-mail** (optional, see below): the import fetches the statements your bank e-mails you; import
   all of them at once or each one alone.
 - **Receipts by drag and drop or Ctrl+V**: drop an image or PDF anywhere on the transaction editor or the transaction

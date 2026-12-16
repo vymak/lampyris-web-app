@@ -65,6 +65,13 @@ export interface FireflyRepository {
   /** Deletes many transaction groups, one by one (see updateTransactions); a group that is gone already is skipped. */
   deleteTransactions(ids: string[], options?: BulkOptions): Promise<BulkResult>;
 
+  /**
+   * Id of the account Firefly III books the corrections of [account]'s reconciliations to, or null when there is none
+   * yet. Only the server's own web UI can create it (verified on v6.7.18: the API refuses the account type, and a
+   * reconciliation without this account fails).
+   */
+  reconciliationAccountId(account: Account): Promise<string | null>;
+
   // ---- Dashboard data ----
   summary(start: LocalDate, end: LocalDate): Promise<Summary>;
   /**

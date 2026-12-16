@@ -124,6 +124,8 @@ function sideRule(type: TransactionType, isSource: boolean): SideRule {
         : { allowed: ['ASSET', 'LIABILITY'], autoCreate: null, required: true };
     case 'TRANSFER':
       return { allowed: ['ASSET'], autoCreate: null, required: true };
+    case 'RECONCILIATION':
+      return { allowed: ['ASSET', 'RECONCILIATION'], autoCreate: null, required: true };
     default:
       throw new Error(`Unsupported transaction type ${type}`);
   }
@@ -405,6 +407,13 @@ export class DemoLedger {
     return id == null ? null : (this.objectGroups.find((g) => g.id === id) ?? null);
   }
 
+  /** The account of [id]'s reconciliation corrections, created on first use. */
+  reconciliationAccount(id: string): DemoAccount {
+    const account = this.requireAccount(id);
+    const name = t('web_reconcile_demo_account', account.name, account.currency.code);
+    return this.accounts.find((a) => a.type === 'RECONCILIATION' && a.name === name) ?? this.addAccount({ name, type: 'RECONCILIATION', currency: account.currency, includeInNetWorth: false });
+  }
+
   requireAccount(id: string): DemoAccount {
     const account = this.findAccount(id);
     if (!account) throw FireflyError.notFound(t('demo_account_not_found', id));
@@ -607,7 +616,7 @@ export class DemoLedger {
   private plan(draft: TransactionDraft): SplitPlan[] {
     const errors = new Errors();
     const type = draft.type;
-    if (type !== 'WITHDRAWAL' && type !== 'DEPOSIT' && type !== 'TRANSFER') {
+    if (type !== 'WITHDRAWAL' && type !== 'DEPOSIT' && type !== 'TRANSFER' && type !== 'RECONCILIATION') {
       errors.add('transactions.0.type', t('demo_transaction_type_unsupported'));
     }
     if (draft.splits.length === 0) errors.add('transactions', t('demo_transaction_no_splits'));
@@ -777,7 +786,7 @@ export class DemoLedger {
         subscriptionName: subscription?.name ?? null,
         tags: tagNames,
         notes: split.notes?.trim() || null,
-        reconciled: previous?.reconciled ?? false,
+        reconciled: previous?.reconciled ?? split.reconciled ?? false,
         hasAttachments: previous?.hasAttachments ?? false,
         order: index,
         // Like the API: a draft without it keeps the stored one (the editor does not know it).
@@ -1371,7 +1380,7 @@ function matchesAccountType(account: DemoAccount, type: AccountListType): boolea
     case 'liabilities':
       return account.type === 'LIABILITY';
     default:
-      return true;
+      return account.type !== 'RECONCILIATION';
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "lampyris-web",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
     "imapflow": "^2.15.0"
   },
   "devDependencies": {
+    "@expo-google-fonts/roboto": "^0.4.3",
     "@fontsource/roboto": "^5.3.1",
     "@material-design-icons/svg": "^0.14.15",
     "@playwright/test": "^1.66.0",
@@ -30,6 +31,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "big.js": "^7.0.1",
+    "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.4",

@@ -306,6 +306,19 @@ export class RemoteFireflyRepository implements FireflyRepository {
     return result;
   }
 
+  /** The server names it "<account> reconciliation (CZK)" in the language it was created in. */
+  async reconciliationAccountId(account: Account): Promise<string | null> {
+    const [resources, assets] = await Promise.all([this.rest.allPages('accounts', { type: 'reconciliation' }), this.accounts('asset')]);
+    const found = resources.find((r) => {
+      const name = str(r.attributes.name) ?? '';
+      if (str(r.attributes.currency_code) !== account.currency.code) return false;
+      // "Cash" is also in the name of the one of "Cash EU": the longest account name in it is its owner.
+      const owner = assets.filter((a) => name.includes(a.name)).sort((a, b) => b.name.length - a.name.length)[0];
+      return owner?.id === account.id;
+    });
+    return found?.id ?? null;
+  }
+
   // ---- Dashboard ----
 
   async summary(start: LocalDate, end: LocalDate): Promise<Summary> {

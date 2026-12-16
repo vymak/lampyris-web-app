@@ -32,6 +32,7 @@ export function bulkUpdate(l: DemoLedger, id: string, change: BulkChange): Omit<
       next.budgetId = budget?.id ?? null;
       next.budgetName = budget?.name ?? null;
     }
+    if (p.reconciled !== undefined) next.reconciled = p.reconciled;
     if (p.tags !== undefined) next.tags = p.tags.map((name) => l.tagNamed(name).name);
     return next;
   });

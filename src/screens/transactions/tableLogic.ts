@@ -229,6 +229,7 @@ export function applyChangeLocally(group: TransactionGroup, change: BulkChange, 
         next.budgetName = p.budgetId ? (budgetName ?? p.budgetId) : null;
       }
       if (p.tags !== undefined) next.tags = p.tags;
+      if (p.reconciled !== undefined) next.reconciled = p.reconciled;
       return next;
     }),
   };

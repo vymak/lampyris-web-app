@@ -24,6 +24,9 @@ export const paths = {
   accounts: (tab?: string | null) => `/accounts${q({ tab })}`,
   account: (accountId: string) => `/accounts/${id(accountId)}`,
   newAccount: (type?: string | null) => `/accounts/new${q({ type })}`,
+  /** Reconciliation with a bank statement; the import passes what the statement says. */
+  reconcile: (accountId: string, statement: { period?: Period | null; closing?: string | null } = {}) =>
+    `/accounts/${id(accountId)}/reconcile${q({ period: statement.period ? periodParam(statement.period) : null, closing: statement.closing })}`,
   editAccount: (accountId: string) => `/accounts/${id(accountId)}/edit`,
 
   budgets: () => '/budgets',
@@ -66,7 +69,7 @@ export const paths = {
   cashFlow: () => '/cash-flow',
   spendingCalendar: (month?: string | null) => `/spending-calendar${q({ month })}`,
   templates: () => '/templates',
-  export: () => '/export',
+  export: (options: { format?: 'pdf' | null } = {}) => `/export${q({ format: options.format })}`,
 
   settings: () => '/settings',
   about: () => '/about',

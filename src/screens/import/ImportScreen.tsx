@@ -239,7 +239,17 @@ export default function ImportScreen() {
             }
           />
         ) : null}
-        {balance && account && file?.statement.closingBalance ? <BalanceCheck balance={balance} closing={file.statement.closingBalance} account={account} /> : null}
+        {balance && account && file?.statement.closingBalance && (file.statement.currency ?? account.currency.code) === account.currency.code ? (
+          <BalanceCheck
+            balance={balance}
+            closing={file.statement.closingBalance}
+            account={account}
+            onReconcile={() => {
+              const [start, end] = periodOf(file.statement);
+              navigate(paths.reconcile(account.id, { period: { start, end }, closing: file.statement.closingBalance!.toFixed() }));
+            }}
+          />
+        ) : null}
         {file && account && rows ? (
           <div className="imp-actions">
             {progress ? (

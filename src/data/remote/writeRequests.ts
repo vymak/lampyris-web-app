@@ -23,8 +23,8 @@ export interface TransactionWriteRequest {
 }
 
 /**
- * One split of the body. Deliberately has NO `reconciled` and NO `currency_id`/`currency_code`: the account decides
- * the currency, and echoing `reconciled: true` would block edits of reconciled splits. `bill_id` is the subscription
+ * One split of the body. Deliberately has NO `currency_id`/`currency_code` (the account decides the currency), and
+ * `reconciled` only on a create that asks for it: echoing `reconciled: true` would block edits of reconciled splits. `bill_id` is the subscription
  * link (v6.7.15 ignores `subscription_id` on input).
  */
 export interface TransactionSplitWrite {
@@ -46,6 +46,7 @@ export interface TransactionSplitWrite {
   foreign_currency_code?: string;
   /** The bank's payment id (statement import); omitted on PUT unless the draft sets it. */
   external_id?: string;
+  reconciled?: boolean;
   /** 0-based position in the form: the server lists splits by order ASC, then by journal id DESC. */
   order: number;
 }
@@ -79,7 +80,8 @@ export function writeType(type: TransactionType): string | null {
  * ms) moves a "now" that is slightly in the server's future back (see clampNearFuture).
  */
 export function createTransactionRequest(draft: TransactionDraft, serverNow: number = Date.now()): TransactionWriteRequest {
-  const type = writeType(draft.type);
+  // The correction of a reconciliation is created between the account and its reconciliation account.
+  const type = draft.type === 'RECONCILIATION' ? 'reconciliation' : writeType(draft.type);
   if (!type) throw validation('transactions.0.type', t('data_tx_type_not_creatable'));
   return transactionRequest(draft, type, false, serverNow);
 }
@@ -162,6 +164,7 @@ function splitWrite(
     foreign_currency_code: foreign ? foreignCode!.trim() : undefined,
     // Only when the draft says so: the editor does not know the external id, so its PUT must keep the stored one.
     external_id: split.externalId === undefined ? undefined : (nonBlank(split.externalId?.trim()) ?? clear),
+    reconciled: !update && split.reconciled ? true : undefined,
     order,
   });
 }
@@ -188,6 +191,8 @@ export interface TransactionSplitPatch {
   category_name?: string;
   budget_id?: string;
   tags?: string[];
+  /** A reconciled split accepts everything but a new amount, currency or account. */
+  reconciled?: boolean;
 }
 
 export function transactionPatchRequest(group: TransactionGroup, patches: SplitPatch[]): TransactionPatchRequest {
@@ -210,6 +215,7 @@ export function transactionPatchRequest(group: TransactionGroup, patches: SplitP
         category_name: p?.categoryName,
         budget_id: p?.budgetId,
         tags: p?.tags,
+        reconciled: p?.reconciled,
       });
     }),
   });

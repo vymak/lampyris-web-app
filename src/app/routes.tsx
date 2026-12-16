@@ -56,6 +56,7 @@ const RuleSuggestions = screen(() => import('@/screens/rules/RuleSuggestionsScre
 const Settings = screen(() => import('@/screens/settings/SettingsScreen'));
 const About = screen(() => import('@/screens/settings/AboutScreen'));
 const Import = screen(() => import('@/screens/import/ImportScreen'));
+const Reconcile = screen(() => import('@/screens/reconcile/ReconcileScreen'));
 const Receipts = screen(() => import('@/screens/receipts/ReceiptsScreen'));
 
 const el = (C: LazyExoticComponent<ComponentType>) => (
@@ -123,6 +124,8 @@ export const shellRoutes: RouteObject[] = [
       { path: ':accountId/edit', element: el(AccountEditor) },
     ],
   },
+  // The table of a reconciliation needs the whole width: a screen of its own, not the accounts' pane.
+  { path: '/accounts/:accountId/reconcile', element: el(Reconcile) },
   {
     path: '/budgets',
     element: <BudgetsLayout />,

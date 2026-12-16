@@ -263,6 +263,7 @@ function EditorForm({ editor, autoStart }: { editor: TransactionEditor; autoStar
 
   return (
     <div className="ed-form" ref={dropAnchor}>
+      {state.reconciled ? <InfoBanner tone="warning" icon="Verified" text={t('web_editor_reconciled')} /> : null}
       {isFullyEditable(form) ? (
         <SegmentedButtons<TransactionType>
           value={form.type}

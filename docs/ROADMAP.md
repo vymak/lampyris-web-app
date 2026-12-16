@@ -79,10 +79,15 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   - `[ ]` The browser-side fallback for servers without keywords is unit-tested only; GreenMail keeps keywords.
   - `[ ]` PDF statements (see the AI item above).
   - `[ ]` Unattended sync (a schedule on the server) would need the credentials on the server: owner's decision.
-- `[ ]` **Account reconciliation** against a statement balance (check the Firefly III API first).
+- `[x]` **Account reconciliation** against a statement balance (`/accounts/:id/reconcile`, `src/screens/reconcile/`).
+  Verified on a throwaway v6.7.18: marks go through PUT `reconciled`; a `reconciliation` transaction needs the account's
+  reconciliation account, which the API cannot create (one-sided requests answer 422/500), so without it the correction
+  is an ordinary withdrawal or deposit.
 - `[ ]` **Budget planning grid:** months × budgets, edit limits at once, copy from last month.
 - `[ ]` **Pivot report** categories × months, year-over-year, averages.
-- `[ ]` **Export and print:** XLSX/PDF, print styles for a monthly report.
+- `[~]` **Export and print:** the financial overview and the reconciliation report as PDF are done (jsPDF, loaded on
+  demand; layout kit `src/lib/pdf/`).
+  - `[ ]` XLSX.
 - `[ ]` **Customisable overview** (choose and order cards).
 - `[x]` **Attachments by drag and drop, paste a receipt image (Ctrl+V)** with AI extraction: the whole transaction
   editor and the transaction detail are drop zones (an overlay shows while files are dragged over them); Ctrl+V with

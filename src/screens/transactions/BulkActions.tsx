@@ -201,7 +201,7 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
 function WhatHappens({ change, kind, groups, budgetName }: { change: BulkChange | null; kind: BulkKind; groups: TransactionGroup[]; budgetName: string | null }) {
   const count = groups.length;
   const quoted = (tags: string[]) => tags.map((tag) => (language() === 'cs' ? `„${tag}“` : `“${tag}”`)).join(', ');
-  let text: string;
+  let text = '';
   let note: string | null = null;
   if (!change) {
     text = kind === 'removeTags' ? t('web_table_bulk_remove_tags_pick') : t('web_table_bulk_tags_empty');

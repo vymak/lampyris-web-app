@@ -76,7 +76,10 @@ export default function AccountDetailScreen() {
       onBack={() => navigate(-1)}
       actions={
         canEdit ? (
-          <IconButton icon="Edit" label={t('accounts_detail_edit')} tone="on-surface" onClick={() => navigate(paths.editAccount(accountId), { state: { fromDetail: true } })} />
+          <>
+            {data.type === 'ASSET' ? <IconButton icon="Verified" label={t('web_reconcile_action')} tone="on-surface" onClick={() => navigate(paths.reconcile(accountId))} /> : null}
+            <IconButton icon="Edit" label={t('accounts_detail_edit')} tone="on-surface" onClick={() => navigate(paths.editAccount(accountId), { state: { fromDetail: true } })} />
+          </>
         ) : undefined
       }
       fab={canAddTransaction ? <Fab amber label={t('accounts_detail_new_transaction')} to={paths.newTransaction({ accountId })} /> : undefined}

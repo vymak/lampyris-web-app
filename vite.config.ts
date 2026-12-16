@@ -6,9 +6,12 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+/** The PDF library, its fonts and the logo: over 1 MB that most visits never use. */
+const PDF_FILES = /\.ttf$|\/pdfDocument-|\/lampyris-logo-/;
+
 /**
  * The service worker (public/sw.js) gets the build's file list and a version: every file of assets/ (except the .woff
- * fallbacks of the .woff2 fonts) is precached, so the whole app starts offline, and the version (a hash of the file
+ * fallbacks of the .woff2 fonts and what only the PDF documents need) is precached, so the whole app starts offline, and the version (a hash of the file
  * names and of the shell files) changes with every build that changes anything, so the browser installs the new
  * worker and the app offers "Reload".
  */
@@ -21,7 +24,7 @@ function swPrecache(): Plugin {
       const swFile = join(outDir, 'sw.js');
       if (!existsSync(swFile)) return;
       const assets = Object.keys(bundle)
-        .filter((f) => f.startsWith('assets/') && !f.endsWith('.woff') && !f.endsWith('.map'))
+        .filter((f) => f.startsWith('assets/') && !f.endsWith('.woff') && !f.endsWith('.map') && !PDF_FILES.test(f))
         .sort()
         .map((f) => `/${f}`);
       const hash = createHash('sha256');
@@ -51,7 +54,13 @@ const liveTest = live
 // which talks to Firefly III. In production the Node server serves the built files itself.
 export default defineConfig({
   plugins: [react(), swPrecache()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Optional parts of jsPDF (HTML and SVG rendering) that the PDF documents do not use: keep them out of the build.
+      ...Object.fromEntries(['html2canvas', 'canvg', 'dompurify'].map((name) => [name, fileURLToPath(new URL('./src/lib/pdf/unused.ts', import.meta.url))])),
+    },
+  },
   server: {
     host: true,
     port: 5173,

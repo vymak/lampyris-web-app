@@ -84,6 +84,8 @@ export interface EditorState {
   pendingAttachments: PendingAttachment[];
   /** Attachments the edited transaction already has; null = unknown. */
   existingAttachments: number | null;
+  /** The edited transaction is reconciled with a bank statement. */
+  reconciled: boolean;
   upload: { current: number; total: number } | null;
   uploadFailure: { transactionId: string; failed: number; total: number } | null;
   // ---- AI ----
@@ -224,6 +226,7 @@ export function useTransactionEditor(params: EditorParams, events: EditorEvents)
       focusRequest: isNew ? form.splits[0].key : null,
       pendingAttachments: [],
       existingAttachments: null,
+      reconciled: false,
       upload: null,
       uploadFailure: null,
       scanningReceipt: false,
@@ -312,7 +315,7 @@ export function useTransactionEditor(params: EditorParams, events: EditorEvents)
         form = groupToEditorForm(group, false, today(), hadTime ? nowTime() : null, nextKey);
       }
       baseline.current = form;
-      setState((s) => ({ ...s, load: 'success', form, serverErrors: new Map(), touched: new Set() }));
+      setState((s) => ({ ...s, load: 'success', form, reconciled: mode === 'EDIT' && group.splits.some((x) => x.reconciled), serverErrors: new Map(), touched: new Set() }));
       if (mode === 'EDIT') {
         source.attachments.transactionAttachments(group.id).then(
           (list) => setState((s) => ({ ...s, existingAttachments: list.length })),
