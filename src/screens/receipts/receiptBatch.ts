@@ -1,8 +1,8 @@
 /*
  * Pure logic of the receipts batch (web only, /receipts): one row per receipt file, filled by the AI (applyScan) or
- * by hand, checked against existing transactions (findDuplicate: the same amount, the date ±2 days, a similar
- * counterparty) and against the other rows (batchDuplicates), and turned into a withdrawal (rowDraft) whose receipt
- * file is uploaded as its attachment (rowAttachment).
+ * by hand, matched with existing transactions (findMatches), whose attachment the receipt then becomes, and compared
+ * with the other rows (batchDuplicates). A row without a match is turned into a withdrawal (rowDraft); the receipt file
+ * is uploaded as the attachment (rowAttachment) either way.
  */
 import type { ReceiptScan } from '@/domain/ai';
 import type { Account, AccountSuggestion, TransactionDraft, TransactionGroup } from '@/domain/models';
@@ -14,6 +14,8 @@ import { sameParty } from '@/screens/import/suggestions';
 
 /** Days a receipt may be away from a stored transaction and still be the same purchase. */
 export const DUPLICATE_DAYS = 2;
+/** A card payment is often stored with its booking day: this many days after the receipt it may still be it. */
+export const BOOKED_DAYS = 7;
 /** Receipts the AI reads at the same time. */
 export const SCAN_CONCURRENCY = 2;
 
@@ -50,8 +52,15 @@ export interface ReceiptRow {
   notes: string;
   /** null = the default (selected once it can be saved and is no duplicate); true/false = the user's choice. */
   selected: boolean | null;
-  /** Saved as this transaction group; attachmentFailed = the file could not be attached. */
-  saved: { groupId: string; attachmentFailed: boolean } | null;
+  /** The user wants a new transaction although a stored one matches. */
+  asNew: boolean;
+  /** The stored transaction the user agreed to attach the receipt to (an uncertain match needs it). */
+  confirmedGroup: string | null;
+  /**
+   * Saved as this transaction group, or (attached) added to it; attachmentFailed = the file could not be attached,
+   * fillFailed = the category or budget of the existing transaction could not be filled in.
+   */
+  saved: { groupId: string; attachmentFailed: boolean; attached?: boolean; fillFailed?: boolean } | null;
   saveError: string | null;
 }
 
@@ -77,6 +86,8 @@ export function newRow(key: string, file: Blob, name: string, kind: ScannableKin
     accountId,
     notes,
     selected: null,
+    asNew: false,
+    confirmedGroup: null,
     saved: null,
     saveError: null,
   };
@@ -134,12 +145,13 @@ export function rowProblems(row: ReceiptRow): RowProblem[] {
   return problems;
 }
 
-/** Not saved yet, not being read, and complete. */
-export const canSaveRow = (row: ReceiptRow) => row.saved === null && row.scan !== 'queued' && row.scan !== 'reading' && rowProblems(row).length === 0;
+/** Not saved yet, not being read, and complete (a receipt for an existing transaction needs no more data). */
+export const canSaveRow = (row: ReceiptRow, attach = false) =>
+  row.saved === null && row.scan !== 'queued' && row.scan !== 'reading' && (attach || rowProblems(row).length === 0);
 
-/** Whether the row goes into "Uložit vybrané": the user's choice, else complete and no duplicate. */
-export function isRowSelected(row: ReceiptRow, flagged: boolean): boolean {
-  if (!canSaveRow(row)) return false;
+/** Whether the row goes into "Uložit vybrané": the user's choice, else complete and nothing to check ([flagged]). */
+export function isRowSelected(row: ReceiptRow, flagged: boolean, attach = false): boolean {
+  if (!canSaveRow(row, attach)) return false;
   return row.selected ?? !flagged;
 }
 
@@ -203,29 +215,70 @@ const similarParty = (probe: DuplicateProbe, names: (string | null | undefined)[
   return own.some((x) => names.some((n) => sameParty(x, n)));
 };
 
+/** The stored transaction a receipt belongs to. */
+export interface ReceiptMatch {
+  group: TransactionGroup;
+  /** The split with the receipt's amount: the file is attached to it. */
+  journalId: string;
+  /** Amount, day and counterparty agree; otherwise the user has to confirm it. */
+  sure: boolean;
+}
+
 /**
- * A stored withdrawal that looks like the same purchase: the same amount (or foreign amount), at most
- * [DUPLICATE_DAYS] away, and a similar counterparty or description. The closest date wins; [ignore] lists groups
- * that must not match (saved from this batch).
+ * The stored withdrawal each row belongs to. Sure: the same amount (or foreign amount), at most DUPLICATE_DAYS away, a
+ * similar counterparty or description. To confirm: the same without a similar counterparty, or with one but stored up
+ * to BOOKED_DAYS after the receipt. Every transaction goes to one row only, the best matches first; [ignore] lists
+ * groups this batch has already used, [currencyOf] gives the currency of a row's amount.
  */
-export function findDuplicate(probe: DuplicateProbe, groups: readonly TransactionGroup[], ignore: ReadonlySet<string> = new Set()): TransactionGroup | null {
-  if (!isValidLocalDate(probe.date) || (probe.amount === null && !probe.foreignAmount)) return null;
-  let best: { group: TransactionGroup; days: number } | null = null;
-  for (const group of groups) {
-    if (ignore.has(group.id)) continue;
-    for (const split of group.splits) {
-      if (split.type !== 'WITHDRAWAL') continue;
-      const sameAmount =
-        (probe.amount !== null && split.amount.eq(probe.amount)) ||
-        (!!probe.foreignAmount && split.foreignAmount !== null && split.foreignAmount.eq(probe.foreignAmount));
-      if (!sameAmount) continue;
-      const days = Math.abs(daysBetween(probe.date, dateOf(split.date)));
-      if (days > DUPLICATE_DAYS) continue;
-      if (!similarParty(probe, [split.destinationName, split.description, group.title])) continue;
-      if (!best || days < best.days) best = { group, days };
+export function findMatches(
+  rows: readonly ReceiptRow[],
+  groups: readonly TransactionGroup[],
+  ignore: ReadonlySet<string> = new Set(),
+  currencyOf: (row: ReceiptRow) => string | null = () => null,
+): Map<string, ReceiptMatch> {
+  const pairs: { key: string; match: ReceiptMatch; days: number }[] = [];
+  for (const row of rows) {
+    const probe = probeOf(row);
+    if (row.saved || !isValidLocalDate(probe.date) || (probe.amount === null && !probe.foreignAmount)) continue;
+    const currency = currencyOf(row);
+    const named = probe.merchant.trim() !== '' || probe.description.trim() !== '';
+    for (const group of groups) {
+      if (ignore.has(group.id)) continue;
+      for (const split of group.splits) {
+        if (split.type !== 'WITHDRAWAL') continue;
+        const sameAmount =
+          (probe.amount !== null && split.amount.eq(probe.amount) && (currency === null || split.currency.code === currency)) ||
+          (!!probe.foreignAmount && !!split.foreignAmount && split.foreignAmount.eq(probe.foreignAmount) && (!split.foreignCurrency || split.foreignCurrency.code === row.foreignCurrency));
+        if (!sameAmount) continue;
+        const after = daysBetween(probe.date, dateOf(split.date));
+        const near = Math.abs(after) <= DUPLICATE_DAYS;
+        const similar = named && similarParty(probe, [split.destinationName, split.description, group.title]);
+        if (!near && !(similar && after > 0 && after <= BOOKED_DAYS)) continue;
+        pairs.push({ key: row.key, match: { group, journalId: split.journalId, sure: near && similar }, days: Math.abs(after) });
+      }
     }
   }
-  return best?.group ?? null;
+  pairs.sort((a, b) => Number(b.match.sure) - Number(a.match.sure) || a.days - b.days);
+  const out = new Map<string, ReceiptMatch>();
+  const used = new Set<string>();
+  for (const { key, match } of pairs) {
+    if (out.has(key) || used.has(match.group.id)) continue;
+    used.add(match.group.id);
+    out.set(key, match);
+  }
+  return out;
+}
+
+/** Whether the receipt may be attached to [match] without asking: a sure one, or one the user agreed to. */
+export const isMatchSettled = (row: Pick<ReceiptRow, 'confirmedGroup'>, match: ReceiptMatch) => match.sure || row.confirmedGroup === match.group.id;
+
+/** The category and budget of [row] the stored transaction lacks. Only for one split: more may differ on purpose. */
+export function missingFields(row: Pick<ReceiptRow, 'category' | 'budgetId'>, group: TransactionGroup): { categoryName: string | null; budgetId: string | null } {
+  const split = group.splits.length === 1 ? group.splits[0] : null;
+  return {
+    categoryName: split && !split.categoryName?.trim() ? row.category.trim() || null : null,
+    budgetId: split && split.type === 'WITHDRAWAL' && !split.budgetId ? row.budgetId || null : null,
+  };
 }
 
 /** Rows that repeat an earlier row of the batch (the same receipt twice): row key -> key of the earlier row. */
@@ -247,11 +300,11 @@ export function batchDuplicates(rows: readonly ReceiptRow[]): Map<string, string
   return out;
 }
 
-/** The dates the duplicate check needs stored transactions for (every dated row ± DUPLICATE_DAYS), or null. */
+/** The dates findMatches needs stored transactions for, or null. */
 export function duplicateRange(rows: readonly ReceiptRow[]): { from: LocalDate; to: LocalDate } | null {
   const dates = rows.filter((r) => r.saved === null && isValidLocalDate(r.date)).map((r) => r.date).sort();
   if (dates.length === 0) return null;
-  return { from: addDays(dates[0], -DUPLICATE_DAYS), to: addDays(dates[dates.length - 1], DUPLICATE_DAYS) };
+  return { from: addDays(dates[0], -DUPLICATE_DAYS), to: addDays(dates[dates.length - 1], BOOKED_DAYS) };
 }
 
 /** Whether a loaded range covers [needed]. */

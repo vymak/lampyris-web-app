@@ -4,7 +4,7 @@ import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
 import { account, group, split } from '@/screens/editor/testFixtures';
 import {
-  applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findDuplicate, isRowSelected, newRow, probeOf, rangeCovers, rowAttachment,
+  applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findMatches, isMatchSettled, isRowSelected, missingFields, newRow, rangeCovers, rowAttachment,
   rowDraft, rowProblems, totalOf, type ReceiptRow,
 } from './receiptBatch';
 
@@ -117,19 +117,77 @@ describe('duplicates', () => {
     group([split({ journalId: '3', type: 'DEPOSIT', amount: new Big('1275.50'), date: '2026-12-10T10:00:00+01:00', destinationName: 'Albert' })], null, '102'),
     group([split({ journalId: '4', amount: new Big('300'), date: '2026-12-10T10:00:00+01:00', destinationName: 'Kavárna Kotva', foreignAmount: new Big('12'), foreignCurrency: null })], null, '103'),
   ];
-  const probe = (fields: Partial<ReceiptRow>) => probeOf(row({ amount: '1275,50', merchant: 'Albert', description: 'Nákup potravin', ...fields }));
+  const receipt = (fields: Partial<ReceiptRow> = {}) => row({ amount: '1275,50', merchant: 'Albert', description: 'Nákup potravin', ...fields });
+  /** "<group id>" of a sure match, "<group id>?" of one to confirm, null without any. */
+  const match = (r: ReceiptRow, groups = stored, ignore?: Set<string>) => {
+    const m = findMatches([r], groups, ignore).get(r.key);
+    return m ? `${m.group.id}${m.sure ? '' : '?'}` : null;
+  };
+  const payment = (id: string, date: string, destinationName: string, fields = {}) =>
+    group([split({ journalId: `j${id}`, amount: new Big('294'), date: `${date}T00:00:00+01:00`, destinationName, description: destinationName, ...fields })], null, id);
 
   it('finds the same amount within two days with a similar counterparty', () => {
-    expect(findDuplicate(probe({}), stored)?.id).toBe('100');
-    expect(findDuplicate(probe({ date: '2026-12-12' }), stored)).toBeNull();
-    expect(findDuplicate(probe({ merchant: 'Lidl', description: 'Lidl' }), stored)).toBeNull();
-    expect(findDuplicate(probe({ amount: '1275,60' }), stored)).toBeNull();
-    // Without a merchant or description the amount and the date decide.
-    expect(findDuplicate(probe({ merchant: '', description: '' }), stored)?.id).toBe('100');
-    // Saved from this batch: never a duplicate of itself.
-    expect(findDuplicate(probe({}), stored, new Set(['100']))).toBeNull();
-    // A receipt in another currency is compared by its foreign amount.
-    expect(findDuplicate(probeOf(row({ amount: '', foreignAmount: '12', foreignCurrency: 'EUR', merchant: 'Kavárna Kotva' })), stored)?.id).toBe('103');
+    expect(match(receipt())).toBe('100');
+    expect(match(receipt({ amount: '1275,60' }))).toBeNull();
+    // Used by this batch already.
+    expect(match(receipt(), stored, new Set(['100']))).toBeNull();
+    expect(match(receipt({ saved: { groupId: '100', attachmentFailed: false } }))).toBeNull();
+    // A receipt in another currency is compared by its foreign amount; it needs no amount of its own to be attached.
+    const foreign = row({ amount: '', foreignAmount: '12', foreignCurrency: 'EUR', merchant: 'Kavárna Kotva' });
+    expect(match(foreign)).toBe('103');
+    expect(canSaveRow(foreign)).toBe(false);
+    expect(canSaveRow(foreign, true)).toBe(true);
+  });
+
+  it('knows a merchant with an apostrophe', () => {
+    const mc = receipt({ amount: '294', date: '2026-12-15', merchant: "McDonald's", description: "Občerstvení – McDonald's" });
+    expect(match(mc, [payment('200', '2026-12-15', 'McDonalds 20300102 Praha 9 CZ')])).toBe('200');
+    expect(match({ ...mc, merchant: 'McDonald’s', description: '' }, [payment('200', '2026-12-15', 'MCDONALDS PRAHA')])).toBe('200');
+  });
+
+  it('asks about another counterparty and about a later booking', () => {
+    const r = receipt({ amount: '294', date: '2026-12-10', merchant: 'Bistro', description: '' });
+    expect(match(r, [payment('1', '2026-12-11', 'GASTRO PROVOZ SRO')])).toBe('1?');
+    expect(match({ ...r, merchant: '' }, [payment('1', '2026-12-10', 'Bistro')])).toBe('1?');
+    expect(match(r, [payment('1', '2026-12-16', 'Bistro Praha')])).toBe('1?');
+    expect(match(r, [payment('1', '2026-12-16', 'GASTRO PROVOZ SRO')])).toBeNull();
+    expect(match(r, [payment('1', '2026-12-18', 'Bistro Praha')])).toBeNull();
+    // A receipt is never newer than its payment by more than the tolerance.
+    expect(match(r, [payment('1', '2026-12-06', 'Bistro Praha')])).toBeNull();
+  });
+
+  it('needs the same currency, and an agreement to an uncertain match', () => {
+    const r = receipt({ amount: '294', merchant: 'Bistro', description: '' });
+    const groups = [payment('1', '2026-12-10', 'Bistro')];
+    expect(findMatches([r], groups, new Set(), () => 'CZK').size).toBe(1);
+    expect(findMatches([r], groups, new Set(), () => 'EUR').size).toBe(0);
+    const unsure = findMatches([{ ...r, merchant: 'Jiný' }], groups).get('r1')!;
+    expect(isMatchSettled(r, unsure)).toBe(false);
+    expect(isMatchSettled({ confirmedGroup: '2' }, unsure)).toBe(false);
+    expect(isMatchSettled({ confirmedGroup: '1' }, unsure)).toBe(true);
+  });
+
+  it('gives every transaction to one receipt, the best matches first', () => {
+    const rows = [
+      receipt({ key: 'a', amount: '294', date: '2026-12-11', merchant: 'Neznámý', description: '' }),
+      receipt({ key: 'b', amount: '294', date: '2026-12-10', merchant: 'Bistro', description: '' }),
+      receipt({ key: 'c', amount: '294', date: '2026-12-10', merchant: 'Bistro', description: '' }),
+    ];
+    const found = findMatches(rows, [payment('1', '2026-12-10', 'Bistro'), payment('2', '2026-12-12', 'Bistro')]);
+    expect([...found].map(([key, m]) => [key, m.group.id, m.sure]).sort()).toEqual([['b', '1', true], ['c', '2', true]]);
+  });
+
+  it('attaches to the split with the amount', () => {
+    const g = group([split({ journalId: 'x', amount: new Big('10'), date: '2026-12-10T00:00:00+01:00' }), split({ journalId: 'y', amount: new Big('294'), date: '2026-12-10T00:00:00+01:00', destinationName: 'Bistro' })], 'Oběd', '9');
+    expect(findMatches([receipt({ amount: '294', merchant: 'Bistro' })], [g]).get('r1')?.journalId).toBe('y');
+  });
+
+  it('fills only what the transaction lacks', () => {
+    const r = { category: 'Restaurace', budgetId: '7' };
+    expect(missingFields(r, payment('1', '2026-12-10', 'Bistro', { categoryName: null, budgetId: null }))).toEqual({ categoryName: 'Restaurace', budgetId: '7' });
+    expect(missingFields(r, payment('1', '2026-12-10', 'Bistro', { categoryName: 'Jídlo', budgetId: '3' }))).toEqual({ categoryName: null, budgetId: null });
+    const two = group([split({ journalId: 'x', categoryName: null }), split({ journalId: 'y', categoryName: null })], 'Oběd', '9');
+    expect(missingFields(r, two)).toEqual({ categoryName: null, budgetId: null });
   });
 
   it('flags a receipt that is twice in the batch', () => {
@@ -144,7 +202,7 @@ describe('duplicates', () => {
 
   it('knows which dates it needs', () => {
     const range = duplicateRange([row({ date: '2026-12-10' }), row({ date: '2026-11-30' }), row({ date: 'x' })]);
-    expect(range).toEqual({ from: '2026-11-28', to: '2026-12-12' });
+    expect(range).toEqual({ from: '2026-11-28', to: '2026-12-17' });
     expect(duplicateRange([])).toBeNull();
     expect(rangeCovers({ from: '2026-11-01', to: '2026-12-31' }, range!)).toBe(true);
     expect(rangeCovers({ from: '2026-12-01', to: '2026-12-31' }, range!)).toBe(false);

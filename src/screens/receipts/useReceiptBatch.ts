@@ -1,7 +1,7 @@
 /*
  * State of the receipts batch (web only): the rows, the AI reading them two at a time (after the receipt consent),
- * the duplicate check against stored withdrawals, and saving the selected rows one by one with their receipt
- * attached. The rows live here and are NOT reloaded on data changes (that would lose the user's work).
+ * matching with stored withdrawals, and saving the selected rows one by one: the receipt is attached to the matching
+ * transaction, or a new one is created with it. The rows live here and are NOT reloaded on data changes (that would lose the user's work).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAi, useAiReady } from '@/app/ai';
@@ -9,7 +9,7 @@ import { useData, useLoad } from '@/app/data';
 import { aiErrorMessage } from '@/data/ai';
 import { getSettings } from '@/data/settings';
 import { RECEIPT_JPEG, RECEIPT_PDF } from '@/domain/ai';
-import { runBulk } from '@/domain/bulk';
+import { runBulk, type BulkChange } from '@/domain/bulk';
 import type { AccountSuggestion, TransactionGroup } from '@/domain/models';
 import { mergePage } from '@/domain/transactions';
 import { t } from '@/i18n/i18n';
@@ -21,15 +21,15 @@ import { downscaleToJpeg } from '@/screens/editor/receiptImage';
 import { RECEIPT_MAX_EDGE, receiptErrorMessage } from '@/screens/editor/receiptLogic';
 import { fileIdentity, intakeReceipts, type Rejected } from './fileIntake';
 import {
-  SCAN_CONCURRENCY, applyScan, batchDuplicates, defaultAccountId, duplicateRange, findDuplicate, isRowSelected, newRow, probeOf, rangeCovers,
-  rowAttachment, rowDraft, type ReceiptRow,
+  SCAN_CONCURRENCY, applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findMatches, isMatchSettled, isRowSelected, missingFields, newRow, rangeCovers,
+  rowAttachment, rowDraft, type ReceiptMatch, type ReceiptRow,
 } from './receiptBatch';
 
 /** Pages of withdrawals loaded for the duplicate check (50 splits each). */
 const EXISTING_PAGES = 20;
 const API_EXPENSE = 'Expense account';
 
-export type RowFlag = { kind: 'stored'; group: TransactionGroup } | { kind: 'batch'; of: string };
+export type RowFlag = { kind: 'stored'; match: ReceiptMatch } | { kind: 'batch'; of: string };
 
 export interface BatchProgress {
   done: number;
@@ -290,12 +290,19 @@ export function useReceiptBatch() {
 
   const [existing, setExisting] = useState<{ from: string; to: string; run: number; groups: TransactionGroup[] } | null>(null);
   const [existingRun, setExistingRun] = useState(0);
+  /** The check (range and run) that failed. */
+  const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const needed = duplicateRange(rows);
   const neededKey = needed ? `${needed.from}|${needed.to}` : '';
+  const checkKey = `${neededKey}|${existingRun}`;
+  const checked = !needed || (rangeCovers(existing, needed) && existing?.run === existingRun);
+  const checkError = !checked && checkFailed === checkKey;
+  /** The stored transactions are on their way: saving now could create one that already exists. */
+  const checking = !checked && !checkError;
   const existingSeq = useRef(0);
   useEffect(() => {
     if (!needed) return;
-    if (rangeCovers(existing, needed) && existing?.run === existingRun) return;
+    if (checked) return;
     const n = ++existingSeq.current;
     const timer = window.setTimeout(() => {
       void (async () => {
@@ -307,7 +314,8 @@ export function useReceiptBatch() {
             if (result.items.length === 0 || result.currentPage >= result.totalPages) break;
           }
         } catch {
-          // Without the stored transactions only duplicates inside the batch are flagged.
+          // Without the stored transactions only duplicates inside the batch are found: the screen says so.
+          if (n === existingSeq.current && !unmounted.current) setCheckFailed(checkKey);
           return;
         }
         if (n === existingSeq.current && !unmounted.current) setExisting({ from: needed.from, to: needed.to, run: existingRun, groups });
@@ -322,28 +330,64 @@ export function useReceiptBatch() {
   const flags = useMemo(() => {
     const out = new Map<string, RowFlag>();
     const inBatch = batchDuplicates(rows.filter((r) => r.saved === null));
+    const matches = existing ? findMatches(rows, existing.groups, savedIds, (r) => accounts.find((a) => a.id === r.accountId)?.currency.code ?? null) : new Map<string, ReceiptMatch>();
     for (const row of rows) {
       if (row.saved) continue;
-      const stored = existing ? findDuplicate(probeOf(row), existing.groups, savedIds) : null;
-      if (stored) out.set(row.key, { kind: 'stored', group: stored });
+      const match = matches.get(row.key);
+      if (match) out.set(row.key, { kind: 'stored', match });
       else if (inBatch.has(row.key)) out.set(row.key, { kind: 'batch', of: inBatch.get(row.key)! });
     }
     return out;
-  }, [rows, existing, savedIds]);
+  }, [rows, existing, savedIds, accounts]);
 
-  const isSelected = (row: ReceiptRow) => isRowSelected(row, flags.has(row.key));
+  /** The stored transaction the receipt will be attached to; null = a new transaction. */
+  const attachTo = (row: ReceiptRow): ReceiptMatch | null => {
+    const flag = flags.get(row.key);
+    return flag?.kind === 'stored' && !row.asNew ? flag.match : null;
+  };
+  const isSelected = (row: ReceiptRow) => {
+    const match = attachTo(row);
+    // A tick from before the match was known, or "select all", does not decide about an uncertain one.
+    if (match && !isMatchSettled(row, match)) return false;
+    // A transaction with an attachment may have this very receipt already.
+    const flagged = match ? match.group.splits.some((s) => s.hasAttachments) : flags.has(row.key);
+    return isRowSelected(row, flagged, match !== null);
+  };
+  const isSelectable = (row: ReceiptRow) => canSaveRow(row, attachTo(row) !== null);
   const selected = rows.filter(isSelected);
 
   // ---- Saving ----
 
   const [progress, setProgress] = useState<BatchProgress | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
+  const [summary, setSummary] = useState<{ ok: number; attached: number; failed: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
 
+  /** Fills the category and budget the stored transaction lacks (read again: it may have changed); false = failed. */
+  const fillMissing = async (row: ReceiptRow, groupId: string): Promise<boolean> => {
+    if (!row.category.trim() && !row.budgetId) return true;
+    try {
+      const missing = missingFields(row, await source.firefly.transaction(groupId));
+      const changes: BulkChange[] = [];
+      if (missing.categoryName) changes.push({ kind: 'category', categoryName: missing.categoryName });
+      if (missing.budgetId) changes.push({ kind: 'budget', budgetId: missing.budgetId });
+      for (const change of changes) {
+        const result = await source.firefly.updateTransactions([groupId], change);
+        if (result.items.some((i) => i.status === 'failed')) return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const save = async () => {
-    const keys = rowsRef.current.filter(isSelected).map((r) => r.key);
-    if (keys.length === 0 || progress) return;
+    if (progress || checking) return;
+    const chosen = rowsRef.current.filter(isSelected);
+    const keys = chosen.map((r) => r.key);
+    if (keys.length === 0) return;
+    // Where each receipt goes is settled now, as confirmed: saving changes the flags.
+    const targets = new Map(chosen.map((r) => [r.key, attachTo(r)]));
     const controller = new AbortController();
     abort.current = controller;
     setSummary(null);
@@ -363,6 +407,15 @@ export function useReceiptBatch() {
           } catch {
             attachRow = row;
           }
+        }
+        const match = targets.get(key) ?? null;
+        if (match) {
+          const { file, name } = rowAttachment(attachRow);
+          await source.attachments.upload(match.journalId, file, name);
+          // The receipt is there: from now on the row is saved, whatever happens to the empty fields.
+          const fillFailed = !(await fillMissing(row, match.group.id));
+          update(key, { saved: { groupId: match.group.id, attachmentFailed: false, attached: true, fillFailed }, selected: false, saveError: null });
+          return { status: 'done', group: match.group };
         }
         const group = await source.firefly.createTransaction(rowDraft(row));
         let attachmentFailed = false;
@@ -391,7 +444,8 @@ export function useReceiptBatch() {
         update(item.id, { saveError: item.error ? errorMessage(item.error) : t('common_error_generic'), selected: true });
       }
     }
-    setSummary({ ok, failed });
+    const attached = result.items.filter((i) => i.status === 'done' && targets.get(i.id)).length;
+    setSummary({ ok: ok - attached, attached, failed });
     setProgress(null);
     // The new transactions are stored now: check the remaining rows against them too.
     setExistingRun((x) => x + 1);
@@ -401,7 +455,21 @@ export function useReceiptBatch() {
 
   // ---- Row edits ----
 
-  const setSelected = (key: string, value: boolean) => update(key, { selected: value });
+  const setSelected = (key: string, value: boolean) => {
+    const row = rowOf(key);
+    const match = row && value ? attachTo(row) : null;
+    update(key, { selected: value, ...(match ? { confirmedGroup: match.group.id } : {}) });
+  };
+  /** Rows "select all" can select: an uncertain match waits for the user's decision. */
+  const isSettled = (row: ReceiptRow) => {
+    const match = attachTo(row);
+    return isSelectable(row) && (!match || isMatchSettled(row, match));
+  };
+  /** The user's choice between the matching transaction and a new one; choosing also selects the row. */
+  const setAsNew = (key: string, asNew: boolean) => {
+    const flag = flags.get(key);
+    update(key, { asNew, selected: true, confirmedGroup: !asNew && flag?.kind === 'stored' ? flag.match.group.id : null });
+  };
   const setAllSelected = (value: boolean) =>
     setRows((current) => current.map((r) => (r.saved === null ? { ...r, selected: value } : r)));
 
@@ -416,6 +484,13 @@ export function useReceiptBatch() {
     flags,
     selected,
     isSelected,
+    isSelectable,
+    isSettled,
+    attachTo,
+    setAsNew,
+    checking,
+    checkError,
+    recheck: () => setExistingRun((x) => x + 1),
     reading,
     queued: rows.filter((r) => r.scan === 'queued').length,
     consentFor,

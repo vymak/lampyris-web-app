@@ -2,10 +2,10 @@
  * "Účtenky" (web only, /receipts): a batch of receipt photos and PDFs. Files come by drag and drop anywhere on the
  * screen, by pasting (Ctrl+V), from the file picker, or (?shared=1) from the share target of the installed app
  * (src/pwa/sharedInbox.ts). Each file becomes a row with a thumbnail; with the AI set up it reads them two at a time
- * after the receipt consent, otherwise the user fills the rows by hand. Rows that look like a stored withdrawal (the
- * same amount, the date ±2 days, a similar counterparty) or like another row are flagged and not selected. "Uložit
- * vybrané" creates the withdrawals one by one after a confirmation and attaches each receipt; failed rows stay
- * selected with the reason.
+ * after the receipt consent, otherwise the user fills the rows by hand. A receipt of a stored withdrawal is attached to
+ * it unless the user wants a new one; uncertain matches and rows that repeat another row are not selected. "Uložit
+ * vybrané" attaches the receipts or creates the withdrawals with them, one by one after a confirmation; failed rows
+ * stay selected with the reason.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -25,7 +25,7 @@ import { MAX_ATTACHMENT_BYTES, formatFileSize } from '@/screens/editor/attachmen
 import { useFileDrop, usePasteFiles } from './fileDrop';
 import { sharedIntake } from './fileIntake';
 import { ReceiptEditDialog, ReceiptRowItem } from './ReceiptRows';
-import { canSaveRow, totalOf } from './receiptBatch';
+import { totalOf } from './receiptBatch';
 import { useReceiptBatch, type ReceiptBatch } from './useReceiptBatch';
 import './receipts.css';
 
@@ -72,7 +72,7 @@ export default function ReceiptsScreen() {
   const editingRow = editing ? batch.rows.find((r) => r.key === editing) ?? null : null;
   const savedCount = batch.rows.filter((r) => r.saved).length;
   const idleKeys = batch.rows.filter((r) => !r.saved && (r.scan === 'idle' || r.scan === 'error')).map((r) => r.key);
-  const selectable = batch.rows.filter(canSaveRow);
+  const selectable = batch.rows.filter(batch.isSettled);
   const allSelected = selectable.length > 0 && selectable.every(batch.isSelected);
   const left = batch.reading + batch.queued;
 
@@ -139,7 +139,9 @@ export default function ReceiptsScreen() {
                   preview={batch.previews[row.key] ?? null}
                   flag={batch.flags.get(row.key) ?? null}
                   selected={batch.isSelected(row)}
-                  selectable={canSaveRow(row)}
+                  attachTo={batch.attachTo(row)}
+                  onAsNew={(asNew) => batch.setAsNew(row.key, asNew)}
+                  selectable={batch.isSelectable(row)}
                   account={batch.accounts.find((a) => a.id === row.accountId) ?? null}
                   aiReady={batch.aiReady}
                   busy={busy}
@@ -154,10 +156,25 @@ export default function ReceiptsScreen() {
           </Card>
         ) : null}
 
+        {batch.checkError ? (
+          <InfoBanner
+            tone="warning"
+            text={t('web_receipts_check_failed')}
+            action={
+              <Button variant="text" onClick={batch.recheck}>
+                {t('common_retry')}
+              </Button>
+            }
+          />
+        ) : null}
         {batch.summary ? (
           <InfoBanner
             tone={batch.summary.failed > 0 ? 'error' : 'success'}
-            text={[t('web_receipts_result', batch.summary.ok), batch.summary.failed > 0 ? t('web_receipts_result_failed', batch.summary.failed) : null].filter(Boolean).join(' ')}
+            text={[
+              batch.summary.ok > 0 || batch.summary.attached === 0 ? t('web_receipts_result', batch.summary.ok) : null,
+              batch.summary.attached > 0 ? t('web_receipts_result_attached', batch.summary.attached) : null,
+              batch.summary.failed > 0 ? t('web_receipts_result_failed', batch.summary.failed) : null,
+            ].filter(Boolean).join(' ')}
           />
         ) : null}
 
@@ -170,6 +187,8 @@ export default function ReceiptsScreen() {
                   <div className="lp-progress-bar" style={{ width: `${(100 * batch.progress.done) / Math.max(1, batch.progress.total)}%`, background: 'var(--primary)' }} />
                 </div>
               </div>
+            ) : batch.checking ? (
+              <span className="grow body-medium on-surface-variant" role="status">{t('web_receipts_checking')}</span>
             ) : batch.selected.length === 0 ? (
               <span className="grow body-medium on-surface-variant">{t('web_receipts_nothing_selected')}</span>
             ) : (
@@ -180,7 +199,7 @@ export default function ReceiptsScreen() {
                 {t('web_receipts_stop')}
               </Button>
             ) : null}
-            <Button icon="Check" disabled={batch.selected.length === 0 || busy} busy={busy} onClick={() => setConfirming(true)}>
+            <Button icon="Check" disabled={batch.selected.length === 0 || busy || batch.checking} busy={busy} onClick={() => setConfirming(true)}>
               {t('web_receipts_save_button', batch.selected.length)}
             </Button>
           </div>
@@ -295,14 +314,20 @@ function SharedTextCard({ text, aiReady, onDismiss }: { text: string; aiReady: b
 
 function ConfirmSave({ batch, onConfirm, onDismiss }: { batch: ReceiptBatch; onConfirm: () => void; onDismiss: () => void }) {
   const money = useMoneyString();
-  const rows = batch.selected;
+  const rows = batch.selected.filter((r) => !batch.attachTo(r));
+  const attached = batch.selected.length - rows.length;
   const currencies = new Set(rows.map((r) => batch.accounts.find((a) => a.id === r.accountId)?.currency.code ?? ''));
   const currency = currencies.size === 1 ? (batch.accounts.find((a) => a.id === rows[0]?.accountId)?.currency ?? null) : null;
   return (
     <ConfirmDialog
-      title={t('web_receipts_confirm_title')}
+      title={t(rows.length === 0 ? 'web_receipts_confirm_title_attach' : 'web_receipts_confirm_title')}
       icon="ReceiptLong"
-      text={currency ? t('web_receipts_confirm_text', rows.length, money(totalOf(rows), currency)) : t('web_receipts_confirm_text_mixed', rows.length)}
+      text={[
+        attached > 0 ? t('web_receipts_confirm_attach', attached) : null,
+        rows.length === 0 ? null : currency ? t('web_receipts_confirm_text', rows.length, money(totalOf(rows), currency)) : t('web_receipts_confirm_text_mixed', rows.length),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       confirmLabel={t('common_save')}
       onConfirm={onConfirm}
       onDismiss={onDismiss}

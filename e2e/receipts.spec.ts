@@ -159,7 +159,7 @@ test('files dropped or pasted on the transaction detail are uploaded', async ({ 
   await expect(page.getByRole('button', { name: 'vlozena.png, Otevřít přílohu' })).toBeVisible();
 });
 
-test('a batch of receipts is read, edited and saved with the receipts attached; a duplicate is flagged', async ({ page }) => {
+test('a batch of receipts is read, edited and saved; the receipt of a stored payment is attached to it', async ({ page }) => {
   await aiReady(page);
   const gemini = await fakeGemini(page, [
     { merchant: 'Lékárna Na Rohu', total: 263.9, description: 'Léky', category: 'Zdraví', daysBack: 1 },
@@ -182,11 +182,15 @@ test('a batch of receipts is read, edited and saved with the receipts attached; 
   const bakery = rows.filter({ hasText: 'Pekárna U Mlýna' });
   await expect(pharmacy).toContainText('Připraveno');
   await expect(bakery).toContainText('Připraveno');
-  await expect(cafe).toContainText('Možná už je uložená');
-  await expect(cafe).toContainText('Podobná transakce: E2E káva');
+  await expect(cafe).toContainText('Přiloží se k existující transakci');
+  await expect(cafe).toContainText('Existující transakce: E2E káva');
   expect(gemini.count()).toBe(3);
-  // The duplicate is not selected; the others are.
-  await expect(cafe.getByRole('checkbox')).not.toBeChecked();
+  await expect(cafe.getByRole('checkbox')).toBeChecked();
+  // The user may want a new one, and change their mind.
+  await cafe.getByRole('button', { name: 'Vytvořit novou' }).click();
+  await expect(cafe).toContainText('Možná už je uložená');
+  await cafe.getByRole('button', { name: 'Přiložit k existující' }).click();
+  await expect(cafe).toContainText('Přiloží se k existující transakci');
   await expect(pharmacy.getByRole('checkbox')).toBeChecked();
   await expect(pharmacy).toContainText('-263,90 Kč');
 
@@ -199,22 +203,54 @@ test('a batch of receipts is read, edited and saved with the receipts attached; 
   await expect(dialog).toBeHidden();
   await expect(rows.filter({ hasText: 'E2E léky z účtenky' })).toHaveCount(1);
 
-  // Save the two selected rows.
-  await page.getByRole('button', { name: 'Uložit vybrané (2)' }).click();
+  await page.screenshot({ path: `test-results/receipts-${test.info().project.name}.png`, fullPage: true });
+  // Two new transactions, one receipt for the stored one.
+  await page.getByRole('button', { name: 'Uložit vybrané (3)' }).click();
   const confirm = page.getByRole('dialog', { name: 'Uložit transakce?' });
-  await expect(confirm).toContainText('(2)');
+  await expect(confirm).toContainText('K existujícím transakcím se přiloží účtenky (1)');
+  await expect(confirm).toContainText('Vytvoří se nové výdaje (2)');
   await confirm.getByRole('button', { name: 'Uložit' }).click();
-  await expect(page.getByText('Uloženo: 2.')).toBeVisible();
+  await expect(page.getByText('Uloženo: 2. Přiloženo k existujícím: 1.')).toBeVisible();
   const saved = rows.filter({ hasText: 'E2E léky z účtenky' });
   await expect(saved.getByText('Uloženo', { exact: true })).toBeVisible();
   await expect(bakery.getByText('Uloženo', { exact: true })).toBeVisible();
-  await expect(cafe).toContainText('Možná už je uložená');
+  await expect(cafe.getByText('Přiloženo', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Uložit vybrané (0)' })).toBeDisabled();
 
-  // The saved transaction has its receipt attached.
-  await saved.getByRole('link', { name: 'Otevřít transakci' }).click();
+  // The stored payment: no twin, its receipt attached, the empty category filled in, its own description kept.
+  await cafe.getByRole('link', { name: 'Otevřít transakci' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E káva', level: 2 })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^uctenka-\d{8}\.jpg, Otevřít přílohu$/ })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Restaurace a kavárny');
+  await go(page, '/transactions');
+  await expect(page.getByText('E2E káva')).toHaveCount(1);
+  await expect(page.getByText('Káva a dort')).toHaveCount(0);
+
+  // A new transaction has its receipt too.
+  await page.getByText('E2E léky z účtenky').first().click();
   await expect(page.getByRole('heading', { name: 'E2E léky z účtenky', level: 2 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^uctenka-\d{8}\.jpg, Otevřít přílohu$/ })).toBeVisible();
+});
+
+test('a payment of another counterparty is only offered: nothing is selected until the user decides', async ({ page }) => {
+  await aiReady(page);
+  await fakeGemini(page, [{ merchant: 'Bistro Rohlík', total: 294, description: 'Oběd' }]);
+  await openDemo(page, '/transactions');
+  await createWithdrawal(page, { amount: '294', description: 'E2E platba kartou', counterparty: 'GASTRO PROVOZ 123' });
+  await go(page, '/receipts');
+  await page.getByLabel('Soubory účtenek').setInputFiles([tinyPng('uctenka-9.png')]);
+  await page.getByRole('dialog', { name: 'Odesílat účtenky do Googlu?' }).getByRole('button', { name: 'Rozumím a souhlasím' }).click();
+  const row = page.locator('li.rc-row');
+  await expect(row).toContainText('Možná shoda, zkontrolujte ji');
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Uložit vybrané (0)' })).toBeDisabled();
+  // Either choice selects the row.
+  await row.getByRole('button', { name: 'Vytvořit novou' }).click();
+  await expect(page.getByRole('button', { name: 'Uložit vybrané (1)' })).toBeEnabled();
+  await row.getByRole('button', { name: 'Přiložit k existující' }).click();
+  await page.getByRole('button', { name: 'Uložit vybrané (1)' }).click();
+  await page.getByRole('dialog', { name: 'Přiložit účtenky?' }).getByRole('button', { name: 'Uložit' }).click();
+  await expect(page.getByText('Přiloženo k existujícím: 1.', { exact: true })).toBeVisible();
 });
 
 test('files shared to the installed app wait for the receipts screen; without the AI the rows are filled by hand', async ({ page }) => {

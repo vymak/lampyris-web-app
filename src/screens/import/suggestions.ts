@@ -10,9 +10,9 @@ import type { Rule, Suggestion, TransactionGroup, TransactionType } from '@/doma
 import type { Big } from '@/lib/decimal';
 import { fold } from './statement';
 
-/** Folded to lowercase ASCII words: "ROHLÍK.CZ, Praha" -> "rohlik cz praha". */
+/** Folded to lowercase ASCII words: "ROHLÍK.CZ, Praha" -> "rohlik cz praha", "McDonald's" -> "mcdonalds". */
 export function simplify(text: string | null | undefined): string {
-  return fold(text ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return fold(text ?? '').replace(/['’‘`´]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 /** Whether [a] and [b] name the same party: equal, or one contains the other as whole words (at least 4 letters). */

@@ -11,15 +11,15 @@ import { amountInputFilter } from '@/format/amountExpression';
 import { formatDate } from '@/format/date';
 import { formatNumber } from '@/format/money';
 import { t } from '@/i18n/i18n';
-import { isValidLocalDate } from '@/lib/dates';
+import { dateOf, isValidLocalDate } from '@/lib/dates';
 import { Icon } from '@/ui/Icon';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { Badge } from '@/ui/components/Cards';
 import { Dialog } from '@/ui/components/Dialogs';
-import { AutocompleteField, SelectField, TextArea, TextField } from '@/ui/components/Fields';
+import { AutocompleteField, Chip, SelectField, TextArea, TextField } from '@/ui/components/Fields';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
 import { accountLabel } from '@/screens/import/ImportReview';
-import { rowAmount, rowForeignAmount, rowProblems, type ReceiptRow, type RowProblem } from './receiptBatch';
+import { rowAmount, rowForeignAmount, rowProblems, type ReceiptMatch, type ReceiptRow, type RowProblem } from './receiptBatch';
 import type { RowFlag } from './useReceiptBatch';
 
 const API_EXPENSE = 'Expense account';
@@ -50,6 +50,9 @@ export function ReceiptRowItem(props: {
   row: ReceiptRow;
   preview: string | null;
   flag: RowFlag | null;
+  /** The stored transaction the receipt will be attached to (null = a new one). */
+  attachTo: ReceiptMatch | null;
+  onAsNew: (asNew: boolean) => void;
   selected: boolean;
   selectable: boolean;
   account: Account | null;
@@ -68,7 +71,9 @@ export function ReceiptRowItem(props: {
   const amount = rowAmount(row);
   const foreign = rowForeignAmount(row);
   const readingNow = row.scan === 'queued' || row.scan === 'reading';
-  const problems = row.saved || readingNow ? [] : rowProblems(row);
+  const problems = row.saved || readingNow || props.attachTo ? [] : rowProblems(row);
+  const match = flag?.kind === 'stored' && !row.saved ? flag.match : null;
+  const matchedSplit = match ? (match.group.splits.find((s) => s.journalId === match.journalId) ?? match.group.splits[0]) : null;
   const details = [row.merchant.trim() && row.merchant.trim() !== title ? row.merchant.trim() : null, isValidLocalDate(row.date) ? formatDate(row.date) : null, account?.name ?? null, row.category.trim() || null]
     .filter(Boolean)
     .join(' · ');
@@ -93,23 +98,31 @@ export function ReceiptRowItem(props: {
         {details ? <span className="rc-sub">{details}</span> : null}
         <span className="rc-file">{row.name}</span>
         <div className="rc-badges">
-          <RowStatus row={row} flag={flag} aiReady={props.aiReady} saving={props.saving} hasProblems={problems.length > 0} />
+          <RowStatus row={row} flag={flag} attachTo={props.attachTo} aiReady={props.aiReady} saving={props.saving} hasProblems={problems.length > 0} />
         </div>
-        {flag?.kind === 'stored' && !row.saved ? (
-          <Link className="rc-sub" to={paths.transaction(flag.group.id)} target="_blank" rel="noreferrer">
-            <Icon icon="OpenInNew" size={14} />{' '}
-            {t('web_receipts_duplicate_link', flag.group.splits[0].description, money(flag.group.splits[0].amount, flag.group.splits[0].currency))}
-          </Link>
+        {match && matchedSplit ? (
+          <>
+            <Link className="rc-sub" to={paths.transaction(match.group.id)} target="_blank" rel="noreferrer">
+              <Icon icon="OpenInNew" size={14} />{' '}
+              {t('web_receipts_match_link', matchedSplit.description, money(matchedSplit.amount, matchedSplit.currency), formatDate(dateOf(matchedSplit.date)), matchedSplit.sourceName ?? '')}
+            </Link>
+            {matchedSplit.hasAttachments ? <span className="rc-warn">{t('web_receipts_match_has_attachment')}</span> : null}
+            <div className="row gap-8" role="group" aria-label={t('web_receipts_match_choice', row.name)} style={{ flexWrap: 'wrap', marginTop: 4 }}>
+              <Chip label={t('web_receipts_match_attach')} selected={!row.asNew} disabled={props.busy || readingNow} onClick={() => props.onAsNew(false)} />
+              <Chip label={t('web_receipts_match_new')} selected={row.asNew} disabled={props.busy || readingNow} onClick={() => props.onAsNew(true)} />
+            </div>
+          </>
         ) : null}
         {row.saved ? (
           <Link className="rc-sub" to={paths.transaction(row.saved.groupId)}>
             <Icon icon="OpenInNew" size={14} /> {t('web_receipts_open_transaction')}
           </Link>
         ) : null}
+        {row.saved?.fillFailed ? <span className="rc-warn">{t('web_receipts_fill_failed')}</span> : null}
         {row.saved?.attachmentFailed ? <span className="rc-warn">{t('web_receipts_attachment_failed')}</span> : null}
         {row.scan === 'error' && row.scanError ? <span className="rc-error">{row.scanError}</span> : null}
         {row.saveError ? <span className="rc-error">{t('web_receipts_save_failed', row.saveError)}</span> : null}
-        {row.foreignCurrency && account && !row.saved ? (
+        {row.foreignCurrency && account && !row.saved && !props.attachTo ? (
           <span className="rc-warn">{t('editor_receipt_currency_mismatch', row.foreignCurrency, account.currency.code)}</span>
         ) : null}
         {!row.saved && row.warnings.length > 0 ? (
@@ -138,8 +151,8 @@ export function ReceiptRowItem(props: {
   );
 }
 
-function RowStatus({ row, flag, aiReady, saving, hasProblems }: { row: ReceiptRow; flag: RowFlag | null; aiReady: boolean; saving: boolean; hasProblems: boolean }) {
-  if (row.saved) return <Badge tone="success">{t('common_saved')}</Badge>;
+function RowStatus({ row, flag, attachTo, aiReady, saving, hasProblems }: { row: ReceiptRow; flag: RowFlag | null; attachTo: ReceiptMatch | null; aiReady: boolean; saving: boolean; hasProblems: boolean }) {
+  if (row.saved) return <Badge tone="success">{t(row.saved.attached ? 'web_receipts_status_attached' : 'common_saved')}</Badge>;
   return (
     <>
       {saving ? (
@@ -156,12 +169,16 @@ function RowStatus({ row, flag, aiReady, saving, hasProblems }: { row: ReceiptRo
         <Badge>{t('web_receipts_status_waiting')}</Badge>
       ) : row.scan === 'error' ? (
         <Badge tone="error">{t('web_receipts_status_error')}</Badge>
-      ) : hasProblems ? (
+      ) : attachTo ? null : hasProblems ? (
         !aiReady || row.scan === 'idle' ? <Badge>{t('web_receipts_status_manual')}</Badge> : null
       ) : (
         <Badge tone="success">{t('web_receipts_status_ready')}</Badge>
       )}
-      {flag?.kind === 'stored' ? <Badge tone="warning">{t('web_receipts_status_duplicate')}</Badge> : null}
+      {flag?.kind === 'stored' ? (
+        <Badge tone={flag.match.sure && attachTo ? 'success' : 'warning'}>
+          {t(!attachTo ? 'web_receipts_status_duplicate' : flag.match.sure ? 'web_receipts_status_match' : 'web_receipts_status_maybe')}
+        </Badge>
+      ) : null}
       {flag?.kind === 'batch' ? <Badge tone="warning">{t('web_receipts_status_batch_duplicate')}</Badge> : null}
     </>
   );
