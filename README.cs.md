@@ -137,6 +137,10 @@ Pokud vám banka posílá výpisy e-mailem (například denní výpisy „SEPA X
    konkrétní aplikaci) nebo jakýkoli server IMAP s TLS (993) či STARTTLS (143). Outlook a Microsoft 365 potřebují
    OAuth a zatím podporované nejsou. Vyzkoušejte připojení a přidejte pravidlo pro každou banku: odesílatele
    (`*@csob.cz`), volitelně text předmětu, složku, typy příloh (GPC, XML, CSV, TXT) a heslo k chráněným ZIP.
+   Pravidlo umí číst i **platby kartou z textu e-mailu**: u ČSOB („Moje info - Platba kartou“, i víc plateb v jednom
+   e-mailu) přímo v prohlížeči bez AI, u jiné banky přes Google Gemini API (vlastní klíč a zvláštní souhlas; čísla
+   účtů se předem skryjí). Jde o autorizace: když platba později přijde ve výpisu, import ji pozná podle částky a
+   data; jinou zaúčtovanou částku (cizí měna, spropitné) nebo zrušenou platbu zkontrolujte sami.
 3. **Synchronizovat z e-mailu** najde dosud nezpracované e-maily podle pravidel, rozbalí přílohy ZIP (bez hesla,
    ZipCrypto i WinZip AES s heslem z pravidla) a ukáže kontrolu každého výpisu, seskupenou po e-mailech; soubor,
    který nejde přečíst, ukáže svou chybu a ostatní neblokuje. Po importu dostane e-mail, jehož všechny řádky jsou ve

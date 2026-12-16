@@ -31,6 +31,8 @@ export const FORMAT_LABEL: Record<StatementFormat, string> = {
   CSOB_CSV: 'web_import_format_csob',
   CAMT053: 'web_import_format_camt',
   GPC: 'web_import_format_gpc',
+  CSOB_CARD_MAIL: 'web_import_format_csob_card',
+  AI_CARD_MAIL: 'web_import_format_ai_card',
 };
 
 export function fileErrorText(e: unknown): string {

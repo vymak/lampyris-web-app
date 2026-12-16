@@ -8,6 +8,7 @@ import type { ImportRow } from '../importPlan';
 import type { StatementRow } from '../statement';
 import { camt053Xml, csobCsv, encodeCp1250, encodeUtf8, gpcFile } from '../testStatements';
 import { ZIP_ZIPCRYPTO } from './__fixtures__/zips';
+import { cardMailText } from './testCardMails';
 import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type PlannedFile } from './emailSync';
 
 beforeEach(() => setLanguageForTests('cs'));
@@ -72,6 +73,37 @@ describe('filesOfMessage', () => {
   });
 });
 
+describe('card payments in the text', () => {
+  const body = { html: false, text: cardMailText([{ at: '15.12.2026 17:02:05', amount: '294,00 CZK', place: 'Bistro' }, { at: '15.12.2026 17:07:27', amount: '67,15 CZK', place: 'Bistro' }]) };
+  const csob = { extensions: [], cardPayments: 'csob' as const };
+  const byAi = { extensions: [], cardPayments: 'ai' as const };
+
+  it('are one more file of the message', async () => {
+    const files = await filesOfMessage({ ...message([]), body }, csob, null);
+    expect(files.map((f) => [f.statement?.format, f.statement?.rows.length, f.error])).toEqual([['CSOB_CARD_MAIL', 2, null]]);
+  });
+
+  it('are reported when missing, unless a statement is attached', async () => {
+    const none = { html: false, text: 'Výpis v příloze.' };
+    expect((await filesOfMessage({ ...message([]), body: none }, csob, null)).map((f) => f.error?.code)).toEqual(['noPayments']);
+    expect((await filesOfMessage({ ...message([]), body: null }, csob, null)).map((f) => f.error?.code)).toEqual(['missing']);
+    const attached = await filesOfMessage({ ...message([{ name: 'vypis.csv', size: 1, content: b64(encodeCp1250(CSV)) }]), body: none }, csob, null);
+    expect(attached.map((f) => [f.name, f.error])).toEqual([['vypis.csv', null]]);
+  });
+
+  it('go to the AI only for such a rule, and its failure is shown', async () => {
+    const seen: string[] = [];
+    await filesOfMessage({ ...message([]), body }, csob, null, async () => Promise.reject(new Error('never')));
+    const failedFile = await filesOfMessage({ ...message([]), body }, byAi, null, async (text) => {
+      seen.push(text);
+      throw new Error('Kvóta vyčerpána');
+    });
+    expect(seen).toHaveLength(1);
+    expect(failedFile[0].error).toEqual({ code: 'ai', detail: 'Kvóta vyčerpána' });
+    expect((await filesOfMessage({ ...message([]), body }, byAi, null))[0].error?.code).toBe('ai');
+  });
+});
+
 // ---- batch duplicates and acknowledging ----
 
 const CZK: Currency = { id: '1', code: 'CZK', symbol: 'Kč', decimals: 2, name: 'Czech koruna' };
@@ -121,6 +153,27 @@ describe('batchDuplicates', () => {
     const a = file('a', 'm1', '1', [row('0', '-10', { id: null }), row('1', '-5', { duplicate: true })]);
     const b = file('b', 'm2', '1', [row('0', '-10', { id: null }), row('1', '-5', { duplicate: true })]);
     expect([...batchDuplicates([a, b])]).toEqual([[rowId('b', '0'), rowId('a', '0')]]);
+  });
+});
+
+describe('batchDuplicates with card payments from e-mails', () => {
+  const card = (key: string, amount: string, stamp: string): ImportRow => {
+    const r = row(key, amount, { id: null, date: '2026-12-15' });
+    return { ...r, row: { ...r.row, cardStamp: stamp } };
+  };
+
+  it('prefers the statement, whichever e-mail came first, one row per payment', () => {
+    const mail = file('mail', 'm1', '1', [card('0', '-45', '15.12.2026 08:00:00'), card('1', '-45', '15.12.2026 15:00:00'), card('2', '-99', '15.12.2026 16:00:00')]);
+    const statement = file('st', 'm2', '1', [row('0', '-45', { id: 'A', date: '2026-12-16' }), row('1', '-99', { id: 'B', date: '2026-12-20' })]);
+    // One of two equal payments is booked, the other is still its own; four days apart is another payment.
+    expect([...batchDuplicates([mail, statement])]).toEqual([[rowId('mail', '0'), rowId('st', '0')]]);
+  });
+
+  it('does not match another account, and the same authorisation in two e-mails counts once', () => {
+    const one = file('a', 'm1', '1', [card('0', '-45', '15.12.2026 08:00:00')]);
+    const again = file('b', 'm2', '1', [card('0', '-45', '15.12.2026 08:00:00')]);
+    const other = file('c', 'm3', '2', [row('0', '-45', { date: '2026-12-15' })]);
+    expect([...batchDuplicates([one, again, other])]).toEqual([[rowId('b', '0'), rowId('a', '0')]]);
   });
 });
 

@@ -77,6 +77,8 @@ export interface ImapMessage {
   date: string | null;
   ruleId: string;
   attachments: ImapAttachment[];
+  /** The message's own text, for a rule with card payments; null when the server could not read it. */
+  body?: { html: boolean; text: string } | null;
 }
 
 /** What a scan looked at, to explain an empty result. */
@@ -147,7 +149,7 @@ export const imapApi = {
       'scan',
       {
         account,
-        rules: rules.map((r) => ({ id: r.id, from: r.from.trim(), subject: r.subject.trim(), folder: r.folder.trim() || 'INBOX', extensions: r.extensions })),
+        rules: rules.map((r) => ({ id: r.id, from: r.from.trim(), subject: r.subject.trim(), folder: r.folder.trim() || 'INBOX', extensions: r.extensions, cardPayments: r.cardPayments !== 'off' })),
         processed: o.processed,
         sinceDays: o.sinceDays,
       },

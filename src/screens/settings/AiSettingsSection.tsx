@@ -8,6 +8,7 @@
  * purchase items and "Read shared receipts right away" are left out.
  */
 import { useState } from 'react';
+import { useWebConfig } from '@/app/App';
 import { useAi, useAiSettings } from '@/app/ai';
 import { aiErrorMessage } from '@/data/ai';
 import { t } from '@/i18n/i18n';
@@ -24,6 +25,7 @@ const arrow = <Icon icon="KeyboardArrowRight" />;
 export function AiSettingsSection() {
   const ai = useAi();
   const settings = useAiSettings();
+  const config = useWebConfig();
   const snackbar = useSnackbar();
   const [sheet, setSheet] = useState<AiSheetMode | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -33,7 +35,8 @@ export function AiSettingsSection() {
   const report = (e: unknown) => snackbar.show(aiErrorMessage(e));
 
   const setConsentValue = (kind: AiConsentKind, given: boolean) => {
-    const write = kind === 'receipts' ? ai.setConsent(given) : kind === 'text' ? ai.setTextEntryConsent(given) : ai.setChatConsent(given);
+    const write =
+      kind === 'receipts' ? ai.setConsent(given) : kind === 'text' ? ai.setTextEntryConsent(given) : kind === 'mail' ? ai.setMailConsent(given) : ai.setChatConsent(given);
     write.catch(report);
   };
   // Turning a consent on shows the data-use notice first; off takes effect at once.
@@ -136,6 +139,16 @@ export function AiSettingsSection() {
               onChange={onConsentChange('chat')}
               enabled={!removing}
             />
+            {config.imap ? (
+              <SettingsSwitchItem
+                title={t('web_imap_ai_consent')}
+                icon="Email"
+                supporting={t(settings.mailConsentGiven ? 'web_imap_ai_consent_on' : 'web_imap_ai_consent_off')}
+                checked={settings.mailConsentGiven}
+                onChange={onConsentChange('mail')}
+                enabled={!removing}
+              />
+            ) : null}
             <SettingsItem
               title={t(removing ? 'ai_removing_key' : 'ai_remove_key')}
               icon="KeyOff"

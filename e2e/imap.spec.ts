@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { go, txRow } from './demo';
 import { camt053Xml, csobCsv, encodeCp1250, encodeUtf8, gpcFile } from '../src/screens/import/testStatements';
+import { cardMailHtml } from '../src/screens/import/email/testCardMails';
 import { appendMails, buildMail, createGreenmailUser, flagsByMessageId, zipOf, type MailboxAccess } from '../src/test/imapMail';
 
 const GREENMAIL = process.env.GREENMAIL_HOST ?? '';
@@ -78,11 +79,11 @@ async function openDemoAt(page: Page, url: string) {
 }
 
 /** A stored mailbox (the password in the app's unencrypted format, so the test needs no WebCrypto key). */
-async function presetMailbox(page: Page, user: string) {
+async function presetMailbox(page: Page, user: string, rules: object[] = [{ id: 'csob', from: '*@csob.cz', subject: '', folder: 'INBOX', extensions: ['gpc', 'xml', 'csv'], hasZipPassword: false }]) {
   const secret = JSON.stringify({ plain: Buffer.from(JSON.stringify({ password: PASSWORD, zipPasswords: {} }), 'utf8').toString('base64') });
   const setup = {
     mailbox: { preset: 'custom', host: GREENMAIL, port: 3993, security: 'tls', user, markSeen: false, moveTo: null, sinceDays: 90 },
-    rules: [{ id: 'csob', from: '*@csob.cz', subject: '', folder: 'INBOX', extensions: ['gpc', 'xml', 'csv'], hasZipPassword: false }],
+    rules,
     keywords: null,
     folders: ['INBOX'],
     secret,
@@ -173,7 +174,7 @@ test('sync → review → import → the e-mails are marked; a broken attachment
   await openDemoAt(page, '/import');
 
   await page.getByRole('button', { name: 'Synchronizovat z e-mailu' }).click();
-  await expect(page.getByText('E-mailů s výpisy: 3')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('E-mailů ke zpracování: 3')).toBeVisible({ timeout: 30_000 });
   const brokenMail = page.getByRole('region', { name: 'Výpis rozbitý' });
   await expect(brokenMail.getByRole('alert')).toContainText('Řádek 2: neznámý kód účtování „3“');
   const csvMail = page.getByRole('region', { name: 'Výpis CSV' });
@@ -201,7 +202,7 @@ test('sync → review → import → the e-mails are marked; a broken attachment
 
   // The next sync brings only the broken one back; skipping it marks it too, and then nothing is left.
   await page.getByRole('button', { name: 'Synchronizovat znovu' }).click();
-  await expect(page.getByText('E-mailů s výpisy: 1')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('E-mailů ke zpracování: 1')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('region', { name: 'Výpis rozbitý' }).getByRole('button', { name: 'Přeskočit e-mail' }).click();
   await page.getByRole('dialog', { name: 'Přeskočit tento e-mail?' }).getByRole('button', { name: 'Přeskočit e-mail' }).click();
   await expect(page.getByRole('region', { name: 'Výpis rozbitý' }).getByText('Označeno jako zpracované')).toBeVisible({ timeout: 30_000 });
@@ -213,6 +214,61 @@ test('sync → review → import → the e-mails are marked; a broken attachment
   await go(page, '/transactions');
   await expect(txRow(page, CAFE)).toBeVisible();
   await expect(txRow(page, DEPOSIT)).toBeVisible();
+});
+
+test('card payments from the text of ČSOB e-mails: all of them, and the statement wins over a repeated one', async ({ page }, testInfo) => {
+  const user = await newMailbox(`cards-${testInfo.project.name}`);
+  const at = day.split('-').reverse().join('.');
+  const html = cardMailHtml([
+    { at: `${at} 17:02:05`, amount: '294,00 CZK', place: 'E2E-KARTA Bistro' },
+    { at: `${at} 17:07:27`, amount: '67,15 CZK', place: 'E2E-KARTA Zmrzlina' },
+    { at: `${at} 18:30:00`, amount: '1 234,50 CZK', place: 'E2E-KARTA Hračky' },
+  ]);
+  const csv = csobCsv({ account: '2801234567/2010', rows: [{ date: day, amount: '-67.15', id: 'E2E-KARTA-1', operation: 'Platba kartou', place: 'E2E-KARTA Zmrzlina' }] });
+  await appendMails(access(user), [
+    buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Platba kartou', messageId: 'card@test', html }),
+    buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Výpis z účtu', messageId: 'statement@test', attachments: [{ name: 'vypis.csv', content: encodeCp1250(csv), type: 'text/csv' }] }),
+  ]);
+  await withToken(page);
+  await presetMailbox(page, user, [
+    { id: 'v', from: '*@csob.cz', subject: 'Výpis z účtu', folder: 'INBOX', extensions: ['csv'], hasZipPassword: false },
+    { id: 'k', from: '*@csob.cz', subject: 'Platba kartou', folder: 'INBOX', extensions: [], cardPayments: 'csob', hasZipPassword: false },
+  ]);
+  await openDemoAt(page, '/import');
+  await page.getByRole('button', { name: 'Synchronizovat z e-mailu' }).click();
+  const mail = page.getByRole('region', { name: 'Moje info - Platba kartou' });
+  await expect(mail.getByText('E2E-KARTA Hračky')).toBeVisible({ timeout: 30_000 });
+  await expect(mail.getByText('Nové: 2')).toBeVisible();
+  await expect(mail.getByText('Už v jiném výpisu této synchronizace')).toBeVisible();
+  await page.screenshot({ path: `test-results/cards-${testInfo.project.name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Importovat vybrané (3)' }).click();
+  await page.getByRole('dialog', { name: 'Importovat transakce?' }).getByRole('button', { name: 'Importovat', exact: true }).click();
+  await expect(page.getByText('Importováno: 3.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Ve schránce označeno jako zpracované: 2.', { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect((await flagsByMessageId(access(user))).get('card@test')).toContain(KEYWORD);
+});
+
+test('the rule offers ČSOB and the AI for other banks, the AI only with its own consent', async ({ page }, testInfo) => {
+  await presetMailbox(page, 'nobody@example.test');
+  await openDemoAt(page, '/settings');
+  await page.getByRole('button', { name: /^Pravidla pro banky/ }).click();
+  const rules = page.getByRole('dialog', { name: 'Pravidla pro banky' });
+  const select = rules.getByLabel('Platby kartou z textu e-mailu');
+  await expect(select).toHaveValue('off');
+  await select.selectOption({ label: 'ČSOB (bez AI)' });
+  await expect(rules.getByText('E-maily „Moje info - Platba kartou“', { exact: false })).toBeVisible();
+  await select.selectOption({ label: 'Jiná banka (přes AI)' });
+  await expect(rules.getByText('Platby z e-mailů jiných bank čte AI', { exact: false })).toBeVisible();
+  await page.screenshot({ path: `test-results/rules-${testInfo.project.name}.png` });
+  await rules.getByRole('button', { name: 'Uložit' }).click();
+  const consent = page.getByRole('dialog', { name: 'Odesílat platební e-maily do Googlu?' });
+  await consent.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(rules).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('lampyris.imap'))).not.toContain('"ai"');
+  await rules.getByRole('button', { name: 'Uložit' }).click();
+  await consent.getByRole('button', { name: 'Rozumím a souhlasím' }).click();
+  await expect(rules).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('lampyris.imap'))).toContain('"cardPayments":"ai"');
 });
 
 test('plain http on a LAN address offers no e-mail sync', async ({ page }) => {

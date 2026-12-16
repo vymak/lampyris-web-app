@@ -67,6 +67,10 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   `FIREFLY_URL`, HTTPS and a valid Firefly III token. Processed e-mails get the keyword `$LampyrisImported`
   (optionally \Seen or a move); without keyword support the browser keeps the processed Message-IDs. ZIPs are read in
   the browser (plain, ZipCrypto, WinZip AES). Tests: `npm run test:imap` and `e2e/imap.spec.ts` against GreenMail.
+  - `[x]` Card payments from the text of the e-mails, per rule: ČSOB with an exact parser (`email/csobCardMail.ts`), other
+    banks through the AI with its own consent (`data/ai/mailPayments.ts`; account numbers masked, every amount must be
+    in the text). The authorisation time in the notes keeps equal payments apart; a statement of the same sync wins.
+  - `[ ]` ČSOB e-mails about refused or cancelled card payments: the wording is not known, such an e-mail is reported.
   - `[ ]` Outlook / Microsoft 365: OAuth 2.0 (XOAUTH2) sign-in; the presets show them as not supported.
   - `[ ]` Check Gmail, Seznam and iCloud with a real mailbox of the owner's choice (only GreenMail is tested): app
     passwords, keyword support (PERMANENTFLAGS), folder names with diacritics.

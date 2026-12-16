@@ -12,7 +12,7 @@ import type { Account, Rule, Suggestion, TransactionDraft, TransactionGroup, Tra
 import { groupSignedAmount } from '@/domain/transactions';
 import { addDays, daysBetween, dateOf, makeDateTime, type LocalDate } from '@/lib/dates';
 import { findAccountByNumber } from './accountNumbers';
-import type { StatementRow } from './statement';
+import { cardStampOf, type StatementRow } from './statement';
 import { HistoryIndex, ruleHint, sameParty, type Hint } from './suggestions';
 
 /** Days a booking may be away from an existing transaction's date and still be the same payment. */
@@ -72,6 +72,12 @@ function withinDays(date: LocalDate | null, groupDate: LocalDate): number | null
   return d <= DAY_TOLERANCE ? d : null;
 }
 
+/** Both are card payments from e-mails, authorised at different times: two payments, however similar. */
+function otherCardPayment(row: StatementRow, g: TransactionGroup): boolean {
+  const stamp = row.cardStamp ? cardStampOf(g.splits[0].notes) : null;
+  return stamp !== null && stamp !== row.cardStamp;
+}
+
 /** Plans every row of a statement for review. */
 export function planImport(rows: readonly StatementRow[], ctx: ImportContext): ImportRow[] {
   const accountId = ctx.account.id;
@@ -95,13 +101,14 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
     if (duplicates.has(row.index)) continue;
     let best: { group: TransactionGroup; days: number } | null = null;
     for (const g of ctx.existing) {
-      if (used.has(g.id) || !groupSignedAmount(g, accountId).eq(row.amount)) continue;
+      if (used.has(g.id) || !groupSignedAmount(g, accountId).eq(row.amount) || otherCardPayment(row, g)) continue;
       const ids = externalIdsOf(g);
       if (row.externalId && ids.length > 0 && !ids.includes(row.externalId.trim())) continue;
       const day = dateOf(g.splits[0].date);
       const days = [withinDays(row.date, day), withinDays(row.valueDate, day)].filter((d): d is number => d !== null);
       if (days.length === 0) continue;
-      const closest = Math.min(...days);
+      // The very same authorisation wins over any other transaction of that amount.
+      const closest = row.cardStamp && cardStampOf(g.splits[0].notes) === row.cardStamp ? -1 : Math.min(...days);
       if (!best || closest < best.days) best = { group: g, days: closest };
     }
     if (best) {
@@ -121,7 +128,7 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
     const nearMatch = duplicate
       ? null
       : (ctx.existing.find((g) => {
-          if (used.has(g.id)) return false;
+          if (used.has(g.id) || otherCardPayment(row, g)) return false;
           const day = dateOf(g.splits[0].date);
           const sameAmount = groupSignedAmount(g, accountId).eq(row.amount);
           if (sameAmount && (withinDays(row.date, day) !== null || withinDays(row.valueDate, day) !== null)) return true;
@@ -172,6 +179,7 @@ export function draftOf(r: ImportRow, account: Account): TransactionDraft {
   const description = r.description.trim() || r.row.description;
   const counterparty = r.counterparty.trim() || description;
   const foreign = r.row.foreignAmount && r.row.foreignCurrency ? { foreignAmount: r.row.foreignAmount, foreignCurrencyCode: r.row.foreignCurrency } : {};
+  const [hour, minute] = r.row.cardStamp ? r.row.cardStamp.slice(11, 16).split(':').map(Number) : [0, 0];
   const sides =
     r.type === 'TRANSFER' && r.transferAccount
       ? out
@@ -184,8 +192,9 @@ export function draftOf(r: ImportRow, account: Account): TransactionDraft {
     type: r.type,
     splits: [
       {
-        // Midnight of the booking day in the browser's zone, as a date-only import would store it.
-        date: makeDateTime(r.row.date, 0, 0),
+        // Midnight of the booking day in the browser's zone, as a date-only import would store it; a card payment
+        // from an e-mail has its time.
+        date: makeDateTime(r.row.date, hour, minute),
         amount: r.row.amount.abs(),
         description,
         ...sides,

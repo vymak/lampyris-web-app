@@ -2,7 +2,7 @@
  * Data-use notices shown before something is sent to Google for the first time (Android: AiConsentDialog,
  * AiTextEntryConsentDialog and AiChatConsentDialog in AiSettingsSection.kt). Each feature has its own consent. Like
  * every dialog they do not close themselves: clear your open flag in both callbacks, and call the repository's
- * setConsent / setTextEntryConsent / setChatConsent with true in onAgree.
+ * setConsent / setTextEntryConsent / setChatConsent / setMailConsent with true in onAgree.
  */
 import { t } from '@/i18n/i18n';
 import type { IconName } from '@/ui/Icon';
@@ -10,12 +10,13 @@ import { Button } from '@/ui/components/Buttons';
 import { Dialog } from '@/ui/components/Dialogs';
 import { webTextConsentText } from '@/screens/editor/sentenceLogic';
 
-export type AiConsentKind = 'receipts' | 'text' | 'chat';
+export type AiConsentKind = 'receipts' | 'text' | 'chat' | 'mail';
 
 const CONTENT: Record<AiConsentKind, { icon: IconName; title: string; text: string }> = {
   receipts: { icon: 'CloudUpload', title: 'ai_consent_title', text: 'ai_consent_text' },
   text: { icon: 'TextFields', title: 'ai_text_consent_title', text: 'ai_text_consent_text' },
   chat: { icon: 'Chat', title: 'ai_chat_consent_title', text: 'ai_chat_consent_text' },
+  mail: { icon: 'Email', title: 'web_imap_ai_consent_title', text: 'web_imap_ai_consent_text' },
 };
 
 export function AiConsentDialog({ kind, onAgree, onDismiss }: { kind: AiConsentKind; onAgree: () => void; onDismiss: () => void }) {

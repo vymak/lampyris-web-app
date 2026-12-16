@@ -56,6 +56,29 @@ const ctx = (over: Partial<ImportContext> = {}): ImportContext => ({
   ...over,
 });
 
+describe('card payments from e-mails', () => {
+  const card = (index: number, time: string) => row(index, '2026-12-15', '-45', { valueDate: null, cardStamp: `15.12.2026 ${time}`, notes: `Platba kartou | Autorizace 15.12.2026 ${time}` });
+  const stored = (time: string) => tx('WITHDRAWAL', '2026-12-15', '45', { notes: `Platba kartou *1234 | Autorizace 15.12.2026 ${time}` });
+
+  it('keep two equal payments of one day apart and find the same one again', () => {
+    const morning = stored('08:00:00');
+    const plan = planImport([card(0, '15:00:00'), card(1, '08:00:00')], ctx({ existing: [morning] }));
+    expect(plan.map((r) => [r.duplicate?.group.id ?? null, r.nearMatch?.id ?? null, r.selected])).toEqual([[null, null, true], [morning.id, null, false]]);
+  });
+
+  it('match a payment typed by hand, and a later statement matches them', () => {
+    const typed = tx('WITHDRAWAL', '2026-12-15', '45');
+    expect(planImport([card(0, '15:00:00')], ctx({ existing: [typed] }))[0].duplicate?.group.id).toBe(typed.id);
+    const fromMail = stored('15:00:00');
+    expect(planImport([row(0, '2026-12-17', '-45', { valueDate: '2026-12-15', externalId: 'B-9' })], ctx({ existing: [fromMail] }))[0].duplicate?.group.id).toBe(fromMail.id);
+  });
+
+  it('are stored with their time', () => {
+    const [r] = planImport([card(0, '15:04:59')], ctx());
+    expect(draftOf(r, CHECKING).splits[0].date).toMatch(/^2026-12-15T15:04:00/);
+  });
+});
+
 describe('duplicates', () => {
   it('match by external id first, then by signed amount and the closest date within 3 days', () => {
     const byId = tx('WITHDRAWAL', '2026-11-20', '10', { externalId: 'B-1' }); // date far away: the id decides

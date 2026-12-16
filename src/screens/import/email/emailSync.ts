@@ -3,8 +3,10 @@
  *  - every attachment of a message becomes one or more statement files: a ZIP is unpacked (with the rule's password)
  *    and its entries of the rule's types are read; each file is parsed like an uploaded one, and a file that cannot be
  *    read carries its own error without stopping the others;
+ *  - for a rule with card payments, the payments in the text of the message are one more file (csobCardMail.ts);
  *  - rows that repeat a row of an earlier file of the same sync (the same payment in a daily and a monthly statement,
- *    or the two sides of a transfer between own accounts) are imported once;
+ *    or the two sides of a transfer between own accounts) are imported once; a
+ *    card payment announced by e-mail gives way to the booked row of a statement;
  *  - a message is marked as processed on the mail server only when every row of every file in it is in Firefly III
  *    afterwards (imported now, or found there); anything failed, unreadable or left out keeps it for the next sync.
  */
@@ -12,12 +14,14 @@ import { extensionOf } from '../../../../server/imapRules.mjs';
 import type { ImapMessage } from '@/data/imapClient';
 import type { ImapRule } from '@/data/imapSettings';
 import { daysBetween } from '@/lib/dates';
+import { t } from '@/i18n/i18n';
 import { DAY_TOLERANCE, type ImportRow } from '../importPlan';
 import { parseStatementFile, type TextEncoding } from '../parseStatement';
 import { StatementError, type ParsedStatement } from '../statement';
+import { mailText, parseCsobCardMail } from './csobCardMail';
 import { looksLikeZip, unzip, ZipError, type ZipErrorCode } from './zip';
 
-export type FileErrorCode = ZipErrorCode | 'missing' | 'unknownFormat' | 'noRows' | 'malformed' | 'read' | 'noStatement';
+export type FileErrorCode = ZipErrorCode | 'missing' | 'unknownFormat' | 'noRows' | 'malformed' | 'read' | 'noStatement' | 'noPayments' | 'ai';
 
 export interface EmailFile {
   /** Unique in the sync: "<message>/<n>". */
@@ -46,8 +50,11 @@ function parsed(base: Omit<EmailFile, 'statement' | 'encoding' | 'error'>, bytes
 
 const failed = (base: Omit<EmailFile, 'statement' | 'encoding' | 'error'>, code: FileErrorCode): EmailFile => ({ ...base, statement: null, encoding: null, error: { code } });
 
+/** Reads the payments of an e-mail's text with the AI; throws an Error whose message is shown to the user. */
+export type AiReader = (text: string, message: ImapMessage) => Promise<ParsedStatement[]>;
+
 /** The statement files of [message] (see the top of the file). */
-export async function filesOfMessage(message: ImapMessage, rule: Pick<ImapRule, 'extensions'> | null, zipPassword: string | null): Promise<EmailFile[]> {
+export async function filesOfMessage(message: ImapMessage, rule: (Pick<ImapRule, 'extensions'> & Partial<Pick<ImapRule, 'cardPayments'>>) | null, zipPassword: string | null, readWithAi?: AiReader): Promise<EmailFile[]> {
   const extensions = rule?.extensions ?? [];
   const out: EmailFile[] = [];
   const next = (name: string, archive: string | null) => ({ key: `${message.trackingId}/${out.length}`, messageKey: message.trackingId, name, archive });
@@ -84,6 +91,24 @@ export async function filesOfMessage(message: ImapMessage, rule: Pick<ImapRule, 
       out.push(entry.error || !entry.data ? failed(base, entry.error ?? 'corrupt') : parsed(base, entry.data));
     }
   }
+  if (message.body !== undefined) {
+    const byAi = rule?.cardPayments === 'ai';
+    const name = t(byAi ? 'web_import_format_ai_card' : 'web_import_format_csob_card');
+    if (message.body === null) out.push(failed(next(name, null), 'missing'));
+    else {
+      try {
+        if (byAi && !readWithAi) throw new Error(t('web_imap_ai_not_ready'));
+        const statements = byAi ? await readWithAi!(mailText(message.body), message) : parseCsobCardMail(message.body);
+        for (const statement of statements) out.push({ ...next(name, null), statement, encoding: null, error: null });
+        // Nothing in the text is fine next to an attached statement, otherwise it has to be seen.
+        if (statements.length === 0 && out.length === 0) out.push(failed(next(name, null), 'noPayments'));
+      } catch (e) {
+        const error: EmailFile['error'] =
+          e instanceof StatementError ? { code: e.code, detail: e.message } : byAi ? { code: 'ai', detail: e instanceof Error ? e.message : undefined } : { code: 'read' };
+        out.push({ ...failed(next(name, null), 'read'), error });
+      }
+    }
+  }
   return out;
 }
 
@@ -103,6 +128,9 @@ export const rowId = (fileKey: string, rowKey: string) => `${fileKey}#${rowKey}`
  * found in Firefly III before the sync do not count (the plan already marks them). The same account and bank id, or without an id the same day, amount and
  * description; a transfer between two own accounts also matches the other account's side (opposite sign, same amount,
  * within the duplicate tolerance of days).
+ *
+ * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that amount
+ * within the tolerance (each row stands for one payment), wherever the statement is in [files].
  */
 export function batchDuplicates(files: readonly PlannedFile[]): Map<string, string> {
   const out = new Map<string, string>();
@@ -111,6 +139,7 @@ export function batchDuplicates(files: readonly PlannedFile[]): Map<string, stri
   for (const file of files) {
     if (!file.accountId || !file.rows) continue;
     for (const r of file.rows) {
+      if (r.row.cardStamp) continue;
       // Rows imported in this sync still count: their repeats in later files must stay repeats.
       if (r.duplicate && r.duplicate.reason !== 'imported') continue;
       const id = rowId(file.key, r.key);
@@ -133,6 +162,36 @@ export function batchDuplicates(files: readonly PlannedFile[]): Map<string, stri
       const first = seen.get(signature);
       if (first) out.set(id, first);
       else seen.set(signature, id);
+    }
+  }
+  const taken = new Set<string>();
+  for (const file of files) {
+    if (!file.accountId || !file.rows) continue;
+    for (const r of file.rows) {
+      if (!r.row.cardStamp || (r.duplicate && r.duplicate.reason !== 'imported')) continue;
+      const id = rowId(file.key, r.key);
+      const signature = `card|${file.accountId}|${r.row.cardStamp}|${r.row.amount.toString()}`;
+      const first = seen.get(signature);
+      if (first) {
+        out.set(id, first);
+        continue;
+      }
+      seen.set(signature, id);
+      let best: { id: string; days: number } | null = null;
+      for (const other of files) {
+        if (other.accountId !== file.accountId) continue;
+        for (const s of other.rows ?? []) {
+          const otherId = rowId(other.key, s.key);
+          if (s.row.cardStamp || taken.has(otherId) || out.has(otherId) || !s.row.amount.eq(r.row.amount)) continue;
+          if (s.duplicate && s.duplicate.reason !== 'imported') continue;
+          const days = Math.min(...[s.row.date, s.row.valueDate].filter((d) => d !== null).map((d) => Math.abs(daysBetween(d, r.row.date))));
+          if (days <= DAY_TOLERANCE && (!best || days < best.days)) best = { id: otherId, days };
+        }
+      }
+      if (best) {
+        taken.add(best.id);
+        out.set(id, best.id);
+      }
     }
   }
   return out;

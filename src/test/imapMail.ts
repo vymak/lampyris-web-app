@@ -19,6 +19,8 @@ export interface Mail {
   messageId?: string;
   date?: Date;
   text?: string;
+  /** An HTML body next to the text one (multipart/alternative). */
+  html?: string;
   attachments?: MailAttachment[];
 }
 
@@ -34,6 +36,9 @@ const wrap = (b64: string) => b64.replace(/.{1,76}/g, '$&\r\n');
 /** A raw message (CRLF line ends) with a text part and the attachments, Base64-encoded. */
 export function buildMail(m: Mail): string {
   const boundary = `----lampyris-${Math.random().toString(36).slice(2)}`;
+  const part = (type: string, text: string) => [`Content-Type: ${type}; charset=utf-8`, 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(text, 'utf8').toString('base64'))];
+  const text = m.text ?? 'Výpis z účtu v příloze.';
+  const inner = `${boundary}-alt`;
   const lines = [
     `From: ${m.from}`,
     `To: ${m.to ?? 'test@example.test'}`,
@@ -44,10 +49,9 @@ export function buildMail(m: Mail): string {
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
     '',
     `--${boundary}`,
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap(Buffer.from(m.text ?? 'Výpis z účtu v příloze.', 'utf8').toString('base64')),
+    ...(m.html === undefined
+      ? part('text/plain', text)
+      : [`Content-Type: multipart/alternative; boundary="${inner}"`, '', `--${inner}`, ...part('text/plain', text), `--${inner}`, ...part('text/html', m.html), `--${inner}--`]),
   ];
   for (const a of m.attachments ?? []) {
     const bytes = typeof a.content === 'string' ? Buffer.from(a.content, 'utf8') : Buffer.from(a.content);

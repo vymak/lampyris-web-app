@@ -29,6 +29,8 @@ export function fileProblemText(error: NonNullable<EmailFile['error']>): string 
       return t('web_import_error_empty');
     case 'malformed':
       return t('web_import_error_malformed', error.detail ?? '');
+    case 'ai':
+      return t('web_imap_file_error_ai', error.detail ?? '');
     case 'read':
       return t('web_import_error_read');
     default:

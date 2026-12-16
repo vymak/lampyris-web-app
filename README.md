@@ -136,6 +136,11 @@ banking), the import can fetch them from your mailbox over IMAP: **Import výpis
    app-specific password) or any IMAP server with TLS (993) or STARTTLS (143). Outlook and Microsoft 365 need OAuth
    and are not supported yet. Test the connection, then add a rule per bank: the sender (`*@csob.cz`), optionally
    a text of the subject, the folder, the attachment types (GPC, XML, CSV, TXT) and a password for protected ZIPs.
+   A rule can also read **card payments from the text of the e-mail**: for ČSOB ("Moje info - Platba kartou", several
+   payments in one e-mail included) right in the browser without AI, for another bank through the Google Gemini API
+   (your own key and a separate consent; account numbers are hidden first). These are authorisations: when the payment
+   later comes in a statement, the import recognises it by amount and date; check a different booked amount (foreign
+   currency, tips) or a cancelled payment yourself.
 3. **Sync from e-mail** finds the e-mails matching your rules that were not processed yet, unpacks ZIP attachments
    (plain, ZipCrypto or WinZip AES with the rule's password) and shows one review per statement, grouped by e-mail; a
    file that cannot be read shows its error without blocking the others. After the import, an e-mail whose rows are

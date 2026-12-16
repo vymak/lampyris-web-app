@@ -275,6 +275,19 @@ describe.skipIf(!ENABLED)('IMAP endpoints against GreenMail', () => {
     expect(stale.json.results[0]).toMatchObject({ ok: false, error: 'stale' });
   }, 60_000);
 
+  it('sends the text of an e-mail only for a rule with card payments', async () => {
+    await createGreenmailUser(api, 'cards@example.test', PASSWORD);
+    const cards = { ...access(), user: 'cards@example.test' };
+    await appendMails(cards, [buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Platba kartou', messageId: 'card-1@test', text: 'text', html: '<p>Částka transakce</p>' })]);
+    const mailbox = account({ user: 'cards@example.test' });
+    expect((await call('scan', { account: mailbox, rules: [RULE] })).json.messages).toEqual([]);
+    const r = await call('scan', { account: mailbox, rules: [{ ...RULE, extensions: [], cardPayments: true }] });
+    expect(r.json.messages).toHaveLength(1);
+    expect(r.json.messages[0]).toMatchObject({ attachments: [], body: { html: true } });
+    expect(r.json.messages[0].body.text.trim()).toBe('<p>Částka transakce</p>');
+    expect((await call('scan', { account: mailbox, rules: [{ ...RULE, extensions: [] }] })).status).toBe(400);
+  }, 60_000);
+
   it('returns at most 20 messages per scan and says more are waiting', async () => {
     await createGreenmailUser(api, 'many@example.test', PASSWORD);
     const many = { ...access(), user: 'many@example.test' };

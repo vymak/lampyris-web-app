@@ -14,7 +14,7 @@ interface Call {
 
 /** A fake AI: settings in memory, chat() answers only when the test says so. Never calls Gemini. */
 class FakeAi {
-  settings: AiSettings = { hasKey: true, modelId: 'gemini-test', modelDisplayName: 'Gemini Test', consentGiven: false, textEntryConsentGiven: false, chatConsentGiven: false };
+  settings: AiSettings = { hasKey: true, modelId: 'gemini-test', modelDisplayName: 'Gemini Test', consentGiven: false, textEntryConsentGiven: false, chatConsentGiven: false, mailConsentGiven: false };
   listeners = new Set<() => void>();
   calls: Call[] = [];
 
@@ -51,6 +51,8 @@ class FakeAi {
       scanReceipt: unused,
       parseTransaction: unused,
       suggestRules: unused,
+      setMailConsent: unused,
+      readMailPayments: unused,
     };
   }
 

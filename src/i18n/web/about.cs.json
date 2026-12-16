@@ -15,5 +15,5 @@
   "web_about_lib_vite_text": "Sestavení",
   "web_about_license_mit": "Licence MIT",
   "web_about_license_ofl": "SIL Open Font License 1.1",
-  "web_about_privacy_ai_text": "Jen když si nastavíte vlastní klíč Google AI Studio: prohlížeč pak posílá přímo do Google Gemini API (bez serveru této aplikace) fotku nebo PDF účtenky, zadanou větu s názvy vašich účtů, kategorií a rozpočtů, údaje pro návrhy pravidel a otázky z chatu s daty, která si chat přečte. Každá funkce se před prvním odesláním zeptá na souhlas. Klíč je v prohlížeči uložený šifrovaně a po uložení se už nezobrazí. Chat data jen čte, nikdy je nemění."
+  "web_about_privacy_ai_text": "Jen když si nastavíte vlastní klíč Google AI Studio: prohlížeč pak posílá přímo do Google Gemini API (bez serveru této aplikace) fotku nebo PDF účtenky, zadanou větu s názvy vašich účtů, kategorií a rozpočtů, údaje pro návrhy pravidel, texty platebních e-mailů, které pro AI vybere vaše pravidlo, a otázky z chatu s daty, která si chat přečte. Každá funkce se před prvním odesláním zeptá na souhlas. Klíč je v prohlížeči uložený šifrovaně a po uložení se už nezobrazí. Chat data jen čte, nikdy je nemění."
 }

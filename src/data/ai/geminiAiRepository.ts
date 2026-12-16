@@ -13,7 +13,7 @@
  * function throws AiError only (plus an AbortError DOMException when the caller's signal aborts a chat).
  */
 import {
-  AiError, type AiModel, type AiRepository, type AiSettings, type ChatAnswer, type ChatContext, type ChatHistory, type ChatToolbox,
+  AiError, type AiModel, type AiRepository, type AiSettings, type ChatAnswer, type ChatContext, type ChatHistory, type ChatToolbox, type MailPayment,
   type JsonObject, type ParsedTransaction, RECEIPT_JPEG, RECEIPT_PDF, type ReceiptScan, type RuleCandidate, type RuleSuggestion,
   type TransactionParseContext,
 } from '@/domain/ai';
@@ -24,6 +24,7 @@ import * as chat from './chatRequests';
 import { aiErrors, fromHttp } from './geminiErrors';
 import { receiptRequest, receiptThinkingLevel, smokeTestRequest } from './geminiRequests';
 import { isJsonObject } from './json';
+import { mailPaymentsRequest, maskedMail, toMailPayments } from './mailPayments';
 import { type GeminiModelDto, MODEL_ID, receiptModels } from './modelCatalog';
 import { NameChoices, ReceiptCategories } from './nameChoices';
 import { answerJson, decodeResponse, normalizeCurrency, parseReceipt } from './receiptParser';
@@ -69,6 +70,7 @@ const settingsOf = (stored: StoredAiSettings): AiSettings => ({
   consentGiven: stored.consentGiven,
   textEntryConsentGiven: stored.textEntryConsentGiven,
   chatConsentGiven: stored.chatConsentGiven,
+  mailConsentGiven: stored.mailConsentGiven,
 });
 
 const sameSettings = (a: AiSettings, b: AiSettings) =>
@@ -77,7 +79,8 @@ const sameSettings = (a: AiSettings, b: AiSettings) =>
   a.modelDisplayName === b.modelDisplayName &&
   a.consentGiven === b.consentGiven &&
   a.textEntryConsentGiven === b.textEntryConsentGiven &&
-  a.chatConsentGiven === b.chatConsentGiven;
+  a.chatConsentGiven === b.chatConsentGiven &&
+  a.mailConsentGiven === b.mailConsentGiven;
 
 const label = (model: AiModel) => model.displayName.trim() || model.id;
 
@@ -194,6 +197,10 @@ export class GeminiAiRepository implements AiRepository {
     this.updateStore((s) => ({ ...s, chatConsentGiven: given }));
   }
 
+  async setMailConsent(given: boolean): Promise<void> {
+    this.updateStore((s) => ({ ...s, mailConsentGiven: given }));
+  }
+
   // ---- Features ----
 
   async scanReceipt(document: Blob, categories: string[], preferredCurrency: string | null, mimeType?: string): Promise<ReceiptScan> {
@@ -261,6 +268,15 @@ export class GeminiAiRepository implements AiRepository {
       ruleSuggestionRequest(batch, categoryChoices, budgetChoices, thinking),
     );
     return parseRuleSuggestions(answerJson(body), batch, categoryChoices, budgetChoices);
+  }
+
+  async readMailPayments(text: string): Promise<MailPayment[]> {
+    const saved = await this.savedConfig();
+    const modelId = saved.modelId;
+    if (modelId === null) throw aiErrors.notConfigured();
+    const sent = maskedMail(text);
+    const body = await this.generateStructured(saved.key, modelId, false, (thinking) => mailPaymentsRequest(sent, thinking));
+    return toMailPayments(answerJson(body), sent);
   }
 
   /**

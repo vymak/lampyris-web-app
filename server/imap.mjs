@@ -4,6 +4,7 @@
  *
  *   POST /imap/test   log in, list the folders, say whether the server keeps custom keywords
  *   POST /imap/scan   messages matching the rules and not marked yet, with their statement attachments (Base64)
+ *                     and, for rules with card payments, the text of the message
  *   POST /imap/ack    mark messages as processed: keyword $LampyrisImported, optionally \Seen, optionally move
  *
  * The mailbox credentials come with every request from the browser (where they are stored encrypted) and are
@@ -30,6 +31,7 @@ const LIMITS = {
   candidates: 5000,
   messages: 20,
   fileBytes: 5 * 1024 * 1024,
+  bodyBytes: 1024 * 1024,
   totalBytes: 20 * 1024 * 1024,
   ack: 200,
   deadline: { test: 30_000, scan: 120_000, ack: 60_000 },
@@ -153,8 +155,9 @@ function rulesOf(body) {
     const subject = str(r?.subject ?? '', 200) ?? '';
     const folder = (str(r?.folder ?? 'INBOX', 300) ?? '').trim() || 'INBOX';
     const extensions = normalizeExtensions(r?.extensions);
-    if (!id || !from || extensions.length === 0) throw new RequestError(400, 'bad-request');
-    return { id, from, subject, folder, extensions };
+    const cardPayments = r?.cardPayments === true;
+    if (!id || !from || (extensions.length === 0 && !cardPayments)) throw new RequestError(400, 'bad-request');
+    return { id, from, subject, folder, extensions, cardPayments };
   });
 }
 
@@ -168,6 +171,22 @@ function attachmentParts(node, out = []) {
   const name = node.dispositionParameters?.filename ?? node.parameters?.name;
   if (name && node.part) out.push({ part: node.part, name: String(name), size: Number(node.size ?? 0), encoding: String(node.encoding ?? '').toLowerCase() });
   return out;
+}
+
+/** The part with the message's own text: the first HTML one, otherwise plain text; null when there is none. */
+export function bodyPart(root) {
+  const found = { html: null, text: null };
+  const walk = (node) => {
+    // A forwarded message is an attachment, not the text of this one.
+    if (!node || node.type === 'message/rfc822') return;
+    if (Array.isArray(node.childNodes) && node.childNodes.length > 0) return node.childNodes.forEach(walk);
+    if (node.disposition === 'attachment' || node.dispositionParameters?.filename || node.parameters?.name) return;
+    // A message that is not multipart has no part number; its text is part 1.
+    if (node.type === 'text/html') found.html ??= { part: node.part ?? '1', html: true };
+    else if (node.type === 'text/plain') found.text ??= { part: node.part ?? '1', html: false };
+  };
+  walk(root);
+  return found.html ?? found.text;
 }
 
 async function readAll(stream, max) {
@@ -370,7 +389,8 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
           const fetched = await client.fetchOne(String(msg.uid), { uid: true, bodyStructure: true }, { uid: true });
           const all = attachmentParts(fetched ? fetched.bodyStructure : null);
           const parts = all.filter((p) => wantedAttachment(p.name, msg.rule.extensions));
-          if (parts.length === 0) {
+          const textPart = msg.rule.cardPayments ? bodyPart(fetched ? fetched.bodyStructure : null) : null;
+          if (parts.length === 0 && !textPart) {
             for (const p of all) if (stats.otherAttachments.length < 5 && !stats.otherAttachments.includes(p.name)) stats.otherAttachments.push(p.name.slice(0, 120));
             continue;
           }
@@ -391,6 +411,14 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
             size += data.length;
             attachments.push({ name: p.name, size: data.length, content: data.toString('base64') });
           }
+          let body;
+          if (textPart) {
+            // Decoded to UTF-8 by ImapFlow. Too long or missing: null, the app reports it.
+            const download = await client.download(String(msg.uid), textPart.part, { uid: true, maxBytes: LIMITS.bodyBytes + 1 });
+            const data = download?.content ? await readAll(download.content, LIMITS.bodyBytes) : null;
+            body = data ? { html: textPart.html, text: data.toString('utf8') } : null;
+            size += data?.length ?? 0;
+          }
           if (messages.length > 0 && total + size > LIMITS.totalBytes) {
             more = true;
             break;
@@ -407,6 +435,7 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
             date: msg.date,
             ruleId: msg.rule.id,
             attachments,
+            ...(body === undefined ? {} : { body }),
           });
         }
       } finally {

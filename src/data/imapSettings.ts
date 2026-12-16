@@ -53,6 +53,9 @@ export interface ImapMailbox {
   sinceDays: number;
 }
 
+/** Who reads card payments from the text of the e-mails: nobody, the parser for ČSOB, or the AI (any other bank). */
+export type CardPayments = 'off' | 'csob' | 'ai';
+
 export interface ImapRule {
   id: string;
   /** Sender pattern: "*@csob.cz", "vypisy@csob.cz" or a domain "csob.cz". */
@@ -61,6 +64,7 @@ export interface ImapRule {
   subject: string;
   folder: string;
   extensions: string[];
+  cardPayments: CardPayments;
   /** A password for ZIP attachments is stored (encrypted) for this rule. */
   hasZipPassword: boolean;
 }
@@ -100,6 +104,7 @@ function sanitizeRule(value: unknown): ImapRule | null {
     subject: typeof r.subject === 'string' ? r.subject : '',
     folder: typeof r.folder === 'string' && r.folder.trim() ? r.folder : 'INBOX',
     extensions: Array.isArray(r.extensions) ? r.extensions.filter((x): x is string => typeof x === 'string') : [...DEFAULT_EXTENSIONS],
+    cardPayments: r.cardPayments === 'csob' || r.cardPayments === 'ai' ? r.cardPayments : 'off',
     hasZipPassword: r.hasZipPassword === true,
   };
 }
@@ -298,5 +303,5 @@ export function newRuleId(): string {
 
 /** A new rule with the defaults. */
 export function emptyRule(): ImapRule {
-  return { id: newRuleId(), from: '', subject: '', folder: 'INBOX', extensions: [...DEFAULT_EXTENSIONS], hasZipPassword: false };
+  return { id: newRuleId(), from: '', subject: '', folder: 'INBOX', extensions: [...DEFAULT_EXTENSIONS], cardPayments: 'off', hasZipPassword: false };
 }

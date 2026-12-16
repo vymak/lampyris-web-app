@@ -1,16 +1,23 @@
 /*
  * Settings → E-mailové výpisy → the rules per bank: which e-mails carry statements (sender pattern, optional subject
- * text), in which folder, which attachment types to read (ZIP archives are always unpacked), and an optional password
+ * text), in which folder, whether to read card payments from their text, which attachment types to read (ZIP archives are always unpacked), and an optional password
  * for password-protected ZIPs (stored encrypted with the mailbox password; an empty field keeps a saved one).
  */
 import { useState } from 'react';
-import { OFFERED_EXTENSIONS, emptyRule, getImapSetup, saveRules, type ImapRule } from '@/data/imapSettings';
+import { useAi, useAiReady } from '@/app/ai';
+import { OFFERED_EXTENSIONS, emptyRule, getImapSetup, saveRules, type CardPayments, type ImapRule } from '@/data/imapSettings';
 import { t } from '@/i18n/i18n';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { InfoBanner } from '@/ui/components/Cards';
 import { BottomSheet } from '@/ui/components/Dialogs';
 import { Chip, SelectField, TextField } from '@/ui/components/Fields';
+import { AiConsentDialog } from './AiConsentDialogs';
 
+const CARD_OPTIONS: { value: CardPayments; label: string }[] = [
+  { value: 'off', label: 'web_imap_rule_card_off' },
+  { value: 'csob', label: 'web_imap_rule_card_csob' },
+  { value: 'ai', label: 'web_imap_rule_card_ai' },
+];
 const BG = 'var(--surface-container-low)';
 
 interface Draft extends ImapRule {
@@ -21,6 +28,9 @@ interface Draft extends ImapRule {
 
 export function EmailRulesSheet({ onDismiss }: { onDismiss: () => void }) {
   const setup = getImapSetup();
+  const ai = useAi();
+  const aiReady = useAiReady();
+  const [askConsent, setAskConsent] = useState(false);
   const [rules, setRules] = useState<Draft[]>(() =>
     (setup.rules.length > 0 ? setup.rules : [emptyRule()]).map((r) => ({ ...r, zipPassword: '', removeZipPassword: false })),
   );
@@ -31,17 +41,22 @@ export function EmailRulesSheet({ onDismiss }: { onDismiss: () => void }) {
   const change = (id: string, patch: Partial<Draft>) => setRules((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const problems = (r: Draft) => ({
     from: r.from.trim() === '' ? t('web_imap_rule_error_from') : null,
-    types: r.extensions.length === 0 ? t('web_imap_rule_error_types') : null,
+    types: r.extensions.length === 0 && r.cardPayments === 'off' ? t('web_imap_rule_error_types') : null,
     folder: r.folder.trim() === '' ? t('web_imap_error_folder_required') : null,
   });
   const valid = rules.every((r) => Object.values(problems(r)).every((p) => p === null));
 
-  const save = async () => {
+  const save = async (consented = false) => {
     setSubmitted(true);
     if (!valid) return;
+    if (!consented && rules.some((r) => r.cardPayments === 'ai') && !ai.getSettings().mailConsentGiven) {
+      setAskConsent(true);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
+      if (consented) await ai.setMailConsent(true);
       const passwords: Record<string, string> = {};
       for (const r of rules) {
         if (r.zipPassword) passwords[r.id] = r.zipPassword;
@@ -115,6 +130,17 @@ export function EmailRulesSheet({ onDismiss }: { onDismiss: () => void }) {
                 </div>
                 {submitted && p.types ? <span className="body-small" style={{ color: 'var(--error)' }}>{p.types}</span> : null}
               </div>
+              <SelectField
+                label={t('web_imap_rule_card')}
+                value={r.cardPayments}
+                onChange={(v) => change(r.id, { cardPayments: v as CardPayments })}
+                options={CARD_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+                leadingIcon="CreditCard"
+                supportingText={r.cardPayments === 'off' ? undefined : t(r.cardPayments === 'csob' ? 'web_imap_rule_card_csob_hint' : 'web_imap_rule_card_ai_hint')}
+                labelBackground={BG}
+                disabled={saving}
+              />
+              {r.cardPayments === 'ai' && !aiReady ? <InfoBanner tone="warning" text={t('web_imap_ai_not_ready')} /> : null}
               <TextField
                 label={t('web_imap_rule_zip_password')}
                 value={r.zipPassword}
@@ -137,6 +163,16 @@ export function EmailRulesSheet({ onDismiss }: { onDismiss: () => void }) {
         <Button variant="text" icon="Add" disabled={saving} onClick={() => setRules((list) => [...list, { ...emptyRule(), zipPassword: '', removeZipPassword: false }])} style={{ alignSelf: 'flex-start' }}>
           {t('web_imap_rule_add')}
         </Button>
+        {askConsent ? (
+          <AiConsentDialog
+            kind="mail"
+            onAgree={() => {
+              setAskConsent(false);
+              void save(true);
+            }}
+            onDismiss={() => setAskConsent(false)}
+          />
+        ) : null}
         {error ? <InfoBanner tone="error" text={error} /> : null}
         <div className="row gap-8" style={{ justifyContent: 'flex-end' }}>
           <Button variant="text" onClick={onDismiss} disabled={saving}>

@@ -74,6 +74,8 @@
   "web_import_show_account": "Open account",
   "web_import_default_description": "Bank transaction",
   "web_import_no_rows_in_filter": "No rows.",
+  "web_import_format_csob_card": "Card payments (ČSOB)",
+  "web_import_format_ai_card": "Card payments (read by AI)",
   "web_import_format_gpc": "GPC (ABO)",
   "web_import_error_line": "Line %1$d: %2$s",
   "web_import_error_entry": "Entry %1$d: %2$s",

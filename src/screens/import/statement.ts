@@ -6,7 +6,7 @@ import { t } from '@/i18n/i18n';
 import type { LocalDate } from '@/lib/dates';
 import type { Big } from '@/lib/decimal';
 
-export type StatementFormat = 'KB_CSV' | 'CSOB_CSV' | 'CAMT053' | 'GPC';
+export type StatementFormat = 'KB_CSV' | 'CSOB_CSV' | 'CAMT053' | 'GPC' | 'CSOB_CARD_MAIL' | 'AI_CARD_MAIL';
 
 export interface StatementRow {
   /** 0-based position in the file. */
@@ -34,6 +34,16 @@ export interface StatementRow {
   foreignCurrency: string | null;
   /** Symbols and messages for the notes ("Platba kartou | VS:123 | zpráva"). */
   notes: string | null;
+  /** A card payment read from an e-mail: when it was authorised ("15.12.2026 17:02:05"); it has no bank id. */
+  cardStamp?: string;
+}
+
+/** The note that tells an authorised card payment from another one of the same amount (language-independent). */
+export const cardStampNote = (stamp: string) => `Autorizace ${stamp}`;
+
+/** The authorisation time in the notes of a transaction imported from a card payment e-mail, or null. */
+export function cardStampOf(notes: string | null | undefined): string | null {
+  return /Autorizace (\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2})/.exec(notes ?? '')?.[1] ?? null;
 }
 
 export interface ParsedStatement {

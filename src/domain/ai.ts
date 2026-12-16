@@ -32,6 +32,8 @@ export interface AiSettings {
   textEntryConsentGiven: boolean;
   /** Chat questions and the data the AI reads to answer them may be sent. */
   chatConsentGiven: boolean;
+  /** Texts of the payment e-mails a rule picks for the AI may be sent (web only). */
+  mailConsentGiven: boolean;
 }
 
 export const isAiReady = (s: AiSettings) => s.hasKey && s.modelId !== null;
@@ -117,6 +119,19 @@ export interface RuleSuggestion {
   confidence: number;
 }
 
+/** A card payment the AI read from a bank's e-mail; amounts are positive and were found in the text. */
+export interface MailPayment {
+  amount: Big;
+  currency: string;
+  /** What is taken from the account, when the e-mail gives it in another currency than [amount]. */
+  accountAmount: Big | null;
+  accountCurrency: string | null;
+  date: LocalDate | null;
+  /** "HH:MM:SS" */
+  time: string | null;
+  merchant: string | null;
+}
+
 export type AiErrorKind =
   | 'notConfigured'
   | 'invalidKey' // 400 API_KEY_INVALID
@@ -200,6 +215,7 @@ export interface AiRepository {
   setConsent(given: boolean): Promise<void>;
   setTextEntryConsent(given: boolean): Promise<void>;
   setChatConsent(given: boolean): Promise<void>;
+  setMailConsent(given: boolean): Promise<void>;
 
   /** Reads a receipt or invoice: a JPEG (downscaled to ~1600 px) or a PDF. */
   scanReceipt(document: Blob, categories: string[], preferredCurrency: string | null, mimeType?: string): Promise<ReceiptScan>;
@@ -207,6 +223,8 @@ export interface AiRepository {
   parseTransaction(text: string, context: TransactionParseContext): Promise<ParsedTransaction>;
   /** Proposes rules for uncategorised transactions; invalid proposals are dropped. */
   suggestRules(transactions: RuleCandidate[], categories: string[], budgets: string[]): Promise<RuleSuggestion[]>;
+  /** Reads every completed card payment in the text of a bank's e-mail (account numbers are masked before sending). */
+  readMailPayments(text: string): Promise<MailPayment[]>;
   /** One chat turn with read-only tool calls (bounded rounds) until the model answers in text. */
   chat(history: ChatHistory, message: string, context: ChatContext, toolbox: ChatToolbox, onToolCall?: (name: string) => void, signal?: AbortSignal): Promise<ChatAnswer>;
 }

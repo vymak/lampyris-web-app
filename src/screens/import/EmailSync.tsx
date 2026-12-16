@@ -12,6 +12,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useAi } from '@/app/ai';
+import { aiErrorMessage } from '@/data/ai';
+import { AiError, isAiReady } from '@/domain/ai';
 import { useWebConfig } from '@/app/App';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -32,7 +35,8 @@ import { findAccountByNumber, normalizeAccount } from './accountNumbers';
 import { loadImportContext, writeImport } from './importData';
 import { canImport, planImport, rowsToImport, type ImportRow } from './importPlan';
 import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, isFresh, type Filter } from './ImportReview';
-import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type EmailFile, type PlannedFile } from './email/emailSync';
+import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type AiReader, type EmailFile, type PlannedFile } from './email/emailSync';
+import { statementsOfPayments } from './email/aiCardMail';
 import { emptyScanText, imapErrorText, fileProblemText } from './email/emailTexts';
 
 export function EmailSyncEntry({ onStart }: { onStart: () => void }) {
@@ -76,7 +80,7 @@ interface FileState extends EmailFile {
   filter: Filter;
 }
 
-type Phase = { kind: 'scanning' } | { kind: 'error'; error: unknown } | { kind: 'ready'; scan: ImapScanResult };
+type Phase = { kind: 'scanning'; ai?: boolean } | { kind: 'error'; error: unknown } | { kind: 'ready'; scan: ImapScanResult };
 
 function localDateTime(iso: string): string {
   const d = new Date(iso);
@@ -97,6 +101,7 @@ function sumText(rows: { amount: Big; currency: Currency }[], money: (a: Big, c:
 
 export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { accounts: Account[]; allAccounts: Account[]; accountsError: unknown; onClose: () => void }) {
   const source = useData();
+  const ai = useAi();
   const money = useMoneyString();
   const [phase, setPhase] = useState<Phase>({ kind: 'scanning' });
   const [messages, setMessages] = useState<ImapMessage[]>([]);
@@ -131,9 +136,27 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
       const scan = await imapApi.scan(account, setup.rules, { processed: processedIds(setup.mailbox), sinceDays: setup.mailbox.sinceDays }, controller.signal);
       setImapStatus({ keywords: scan.keywords });
       const found: FileState[] = [];
+      const aiSettings = ai.getSettings();
+      // A used up quota or a refused key fails the same way for every e-mail: ask Google once, not twenty times.
+      let aiDown: string | null = null;
+      const readWithAi: AiReader | undefined =
+        isAiReady(aiSettings) && aiSettings.mailConsentGiven
+          ? async (text, message) => {
+              if (aiDown !== null) throw new Error(aiDown);
+              setPhase({ kind: 'scanning', ai: true });
+              try {
+                return statementsOfPayments(await ai.readMailPayments(text), text, localDateTime(message.date ?? new Date().toISOString()));
+              } catch (e) {
+                const shown = aiErrorMessage(e);
+                if (e instanceof AiError && e.kind !== 'unreadable' && e.kind !== 'blocked') aiDown = shown;
+                throw new Error(shown);
+              }
+            }
+          : undefined;
       for (const message of scan.messages) {
+        if (cancelled) return;
         const rule = setup.rules.find((r) => r.id === message.ruleId) ?? null;
-        for (const f of await filesOfMessage(message, rule, rule ? (secrets?.zipPasswords[rule.id] ?? null) : null)) {
+        for (const f of await filesOfMessage(message, rule, rule ? (secrets?.zipPasswords[rule.id] ?? null) : null, readWithAi)) {
           found.push({ ...f, accountId: null, matched: false, rows: null, plannedFor: null, budgets: [], contextError: null, results: new Map(), filter: 'all' });
         }
       }
@@ -313,7 +336,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
             <h2 className="title-medium" style={{ margin: 0 }}>{t('web_imap_sync_title')}</h2>
             <span className="body-small on-surface-variant" role="status">
               {phase.kind === 'scanning'
-                ? t('web_imap_sync_scanning')
+                ? t(phase.ai ? 'web_imap_sync_ai' : 'web_imap_sync_scanning')
                 : phase.kind === 'ready'
                   ? messages.length === 0
                     ? t('web_imap_sync_none')
@@ -487,6 +510,7 @@ function EmailFileView(props: {
           <span className="body-small on-surface-variant">
             {[
               f.statement && f.encoding ? t('web_import_file_line', t(FORMAT_LABEL[f.statement.format]), formatPeriodOf(f.statement), f.encoding === 'utf-8' ? 'UTF-8' : 'Windows-1250') : null,
+              f.statement && !f.encoding ? formatPeriodOf(f.statement) : null,
               f.archive ? t('web_imap_file_from_zip', f.archive) : null,
             ]
               .filter(Boolean)
@@ -495,6 +519,7 @@ function EmailFileView(props: {
         </div>
       </div>
       {f.error ? <InfoBanner tone="error" text={fileProblemText(f.error)} /> : null}
+      {f.statement?.format === 'AI_CARD_MAIL' ? <InfoBanner tone="info" text={t('web_imap_ai_check')} /> : null}
       {f.statement ? (
         <StatementCard
           bare

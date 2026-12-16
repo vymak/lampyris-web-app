@@ -1,6 +1,6 @@
 /* Pure helpers of the server's e-mail sync (server/imap.mjs); the endpoints themselves: imapServer.test.ts. */
 import { describe, expect, it } from 'vitest';
-import { cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
+import { bodyPart, cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
 
 const req = (headers: Record<string, string>, remoteAddress = '10.0.0.5', encrypted = false) => ({ headers, socket: { remoteAddress, encrypted } });
 
@@ -55,6 +55,18 @@ describe('imapErrorCode', () => {
     expect(imapErrorCode({ code: 'ENOTFOUND' })).toBe('connect-failed');
     expect(imapErrorCode({ mailboxMissing: true })).toBe('folder-missing');
     expect(imapErrorCode(new Error('something with user@example.test'))).toBe('imap-error');
+  });
+});
+
+describe('bodyPart', () => {
+  const html = { type: 'text/html', part: '1.2' };
+  const text = { type: 'text/plain', part: '1.1' };
+
+  it('prefers HTML, skips attachments and forwarded messages', () => {
+    expect(bodyPart({ type: 'multipart/mixed', childNodes: [{ type: 'multipart/alternative', childNodes: [text, html] }, { type: 'text/html', part: '2', disposition: 'attachment' }] })).toEqual({ part: '1.2', html: true });
+    expect(bodyPart({ type: 'multipart/mixed', childNodes: [{ type: 'message/rfc822', part: '1', childNodes: [html] }, { type: 'text/plain', part: '2' }] })).toEqual({ part: '2', html: false });
+    expect(bodyPart({ type: 'text/html' })).toEqual({ part: '1', html: true });
+    expect(bodyPart({ type: 'application/pdf', part: '1' })).toBeNull();
   });
 });
 
