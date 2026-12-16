@@ -103,25 +103,29 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
       duplicates.set(row.index, { group, reason: 'externalId' });
     }
   }
-  // Layer 2: exact signed amount, closest date first.
+  // Layer 2: exact signed amount, the closest pairs of all rows first, so a row never takes the transaction that fits
+  // another row better. The day of the purchase counts before the booking day.
+  const pairs: { row: StatementRow; group: TransactionGroup; distance: number }[] = [];
   for (const row of rows) {
     if (duplicates.has(row.index)) continue;
-    let best: { group: TransactionGroup; days: number } | null = null;
     for (const g of ctx.existing) {
       if (used.has(g.id) || !groupSignedAmount(g, accountId).eq(row.amount) || otherCardPayment(row, g)) continue;
       const ids = externalIdsOf(g);
       if (row.externalId && ids.length > 0 && !ids.includes(row.externalId.trim())) continue;
       const day = dateOf(g.splits[0].date);
-      const days = [withinDays(row.date, day), withinDays(row.valueDate, day)].filter((d): d is number => d !== null);
-      if (days.length === 0) continue;
+      const bought = withinDays(row.valueDate ?? row.date, day);
+      const booked = withinDays(row.date, day);
+      if (bought === null && booked === null) continue;
       // The very same authorisation wins over any other transaction of that amount.
-      const closest = row.cardStamp && cardStampOf(g.splits[0].notes) === row.cardStamp ? -1 : Math.min(...days);
-      if (!best || closest < best.days) best = { group: g, days: closest };
+      const same = row.cardStamp && cardStampOf(g.splits[0].notes) === row.cardStamp;
+      pairs.push({ row, group: g, distance: same ? -1 : Math.min(bought ?? Infinity, (booked ?? Infinity) + 0.5) });
     }
-    if (best) {
-      used.add(best.group.id);
-      duplicates.set(row.index, { group: best.group, reason: 'amountDate' });
-    }
+  }
+  pairs.sort((a, b) => a.distance - b.distance);
+  for (const { row, group } of pairs) {
+    if (duplicates.has(row.index) || used.has(group.id)) continue;
+    used.add(group.id);
+    duplicates.set(row.index, { group, reason: 'amountDate' });
   }
 
   return rows.map((row) => {
@@ -130,8 +134,8 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
     const type: ImportRow['type'] = transferAccount ? 'TRANSFER' : row.amount.lt(0) ? 'WITHDRAWAL' : 'DEPOSIT';
     // Layer 3, for a manual decision: (a) the same amount and date but ANOTHER bank id: a different payment, or the
     // same payment imported before from another format of the bank (CSV vs GPC vs XML ids may differ); (b) a similar
-    // transaction (same counterparty, another amount, or the same amount up to NEAR_DAYS away). Transfers only by (a): regular transfers to the same own
-    // account would all look "similar".
+    // transaction (same counterparty, another amount, or the same amount up to NEAR_DAYS away). Transfers only by (a):
+    // regular transfers to the same own account would all look "similar".
     const nearMatch = duplicate
       ? null
       : (ctx.existing.find((g) => {
@@ -176,9 +180,9 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
   });
 }
 
-/** Whether the AI may be asked about the row: it will be imported and its category (or an expense's budget) is empty. */
+/** Whether the AI may be asked about the row: it is ticked for the import and its category (or an expense's budget) is empty. */
 export const needsCategory = (r: ImportRow) =>
-  !r.duplicate && !r.batchDuplicate && r.type !== 'TRANSFER' && (r.categoryName.trim() === '' || (r.type === 'WITHDRAWAL' && r.budgetId === ''));
+  r.selected && !r.duplicate && !r.batchDuplicate && r.type !== 'TRANSFER' && (r.categoryName.trim() === '' || (r.type === 'WITHDRAWAL' && r.budgetId === ''));
 
 /** [r] with the AI's choice in its EMPTY fields only: rules, earlier transactions and the user always win. */
 export function withAiChoice(r: ImportRow, choice: { category: string | null; budget: Suggestion | null }): ImportRow {

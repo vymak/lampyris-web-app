@@ -25,4 +25,5 @@ export interface ImapCandidate {
 }
 export declare function findCandidates(client: unknown, since: Date, limit?: number): Promise<{ candidates: ImapCandidate[]; truncated: boolean }>;
 export declare function bodyPart(root: unknown): { part: string; html: boolean } | null;
+export declare function markProcessed(client: unknown, uids: number[], options: { keywords: boolean; markSeen: boolean }): Promise<boolean>;
 export declare function createImapHandler(options: unknown): ((req: IncomingMessage, res: ServerResponse, op: string) => Promise<void>) | null;

@@ -279,6 +279,8 @@ test('one e-mail is imported alone: the card payments without the statement, eve
     buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Výpis z účtu', messageId: 'alone-statement@test', attachments: [{ name: 'vypis.csv', content: encodeCp1250(csv), type: 'text/csv' }] }),
   ]);
   await withToken(page);
+  await presetAi(page);
+  const sent = await fakeCategories(page, 'Restaurace a kavárny');
   await presetMailbox(page, user, [{ id: 'k', from: '*@csob.cz', subject: '', folder: 'INBOX', extensions: ['csv'], cardPayments: 'csob', hasZipPassword: false }]);
   await openDemoAt(page, '/import');
   await page.getByRole('button', { name: 'Synchronizovat z e-mailu' }).click();
@@ -294,7 +296,25 @@ test('one e-mail is imported alone: the card payments without the statement, eve
   await expect(statement.getByRole('button', { name: 'Importovat jen tyto (1)' })).toBeVisible();
   await coffee.click();
   await expect(statement.getByRole('button', { name: 'Importovat jen tyto (2)' })).toBeVisible();
+  // Clearing the whole table gives the payment back to the statement too.
   await coffee.click();
+  if (testInfo.project.name === 'desktop') {
+    // The phone layout has no table header and so no "select all".
+    const all = cards.getByRole('checkbox', { name: 'Vybrat všechny nové' });
+    await all.click();
+    await expect(statement.getByRole('button', { name: 'Importovat jen tyto (2)' })).toBeVisible();
+    await all.click();
+    await coffee.click();
+  }
+
+  // Only ticked rows go to the AI.
+  await statement.getByRole('checkbox', { name: /E2E-SAM Nábytek/ }).click();
+  await page.getByRole('button', { name: 'Doplnit přes AI' }).click();
+  await page.getByRole('dialog', { name: 'Odesílat transakce do Googlu?' }).getByRole('button', { name: 'Rozumím a souhlasím' }).click();
+  await expect(page.getByText('AI doplnila kategorie:', { exact: false })).toBeVisible();
+  expect(sent[0]).toContain('E2E-SAM Oběd');
+  expect(sent[0]).not.toContain('E2E-SAM Nábytek');
+  await statement.getByRole('checkbox', { name: /E2E-SAM Nábytek/ }).click();
   await page.screenshot({ path: `test-results/alone-${testInfo.project.name}.png`, fullPage: true });
 
   await cards.getByRole('button', { name: 'Importovat jen tyto (2)' }).click();

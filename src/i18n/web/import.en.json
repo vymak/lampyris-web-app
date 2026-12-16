@@ -54,7 +54,7 @@
   "web_import_suggested_rule": "by a rule",
   "web_import_suggested_history": "by earlier transactions",
   "web_import_suggested_ai": "suggested by AI",
-  "web_import_ai_text": "Rows without a category or budget: %1$d. The AI can fill them in by the name of the transaction.",
+  "web_import_ai_text": "Selected rows without a category or budget: %1$d. The AI can fill them in by the name of the transaction.",
   "web_import_ai_button": "Fill in with AI",
   "web_import_ai_running": "The AI is choosing categories and budgets…",
   "web_import_ai_done": "The AI filled in categories: %1$d, budgets: %2$d. Check them before importing.",

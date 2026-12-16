@@ -54,7 +54,7 @@
   "web_import_suggested_rule": "podle pravidla",
   "web_import_suggested_history": "podle dřívějších transakcí",
   "web_import_suggested_ai": "navrhla AI",
-  "web_import_ai_text": "Řádků bez kategorie nebo rozpočtu: %1$d. AI je může doplnit podle názvu transakce.",
+  "web_import_ai_text": "Vybraných řádků bez kategorie nebo rozpočtu: %1$d. AI je může doplnit podle názvu transakce.",
   "web_import_ai_button": "Doplnit přes AI",
   "web_import_ai_running": "AI vybírá kategorie a rozpočty…",
   "web_import_ai_done": "AI doplnila kategorie: %1$d, rozpočty: %2$d. Před importem je zkontrolujte.",

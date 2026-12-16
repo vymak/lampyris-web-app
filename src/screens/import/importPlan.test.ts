@@ -62,6 +62,7 @@ describe('the choices of the AI', () => {
   it('fill only empty fields', () => {
     const [r] = planImport([row(0, '2026-12-02', '-50')], ctx());
     expect(needsCategory(r)).toBe(true);
+    expect(needsCategory({ ...r, selected: false })).toBe(false);
     expect(withAiChoice(r, choice)).toMatchObject({ categoryName: 'Restaurace', budgetId: '7', budgetName: 'Domácnost', suggestedBy: 'ai' });
     expect(withAiChoice({ ...r, categoryName: 'Knihy' }, choice)).toMatchObject({ categoryName: 'Knihy', budgetId: '7' });
     const complete = { ...r, categoryName: 'Knihy', budgetId: '8' };
@@ -107,6 +108,15 @@ describe('payments booked days later', () => {
     const typed = tx('WITHDRAWAL', '2026-12-10', '189.25', { destinationName: 'Hosting' });
     const [r] = planImport([row(0, '2026-12-14', '-189.25', { valueDate: '2026-12-10', externalId: 'B-1', description: 'HOSTING HOSTING.TEST' })], ctx({ existing: [typed] }));
     expect([r.duplicate?.group.id, r.duplicate?.reason, r.selected]).toEqual([typed.id, 'amountDate', false]);
+  });
+
+  it('give a stored payment to the row bought on that day, not to one booked on it', () => {
+    const typed = tx('WITHDRAWAL', '2026-12-12', '45');
+    const plan = planImport(
+      [row(0, '2026-12-12', '-45', { valueDate: '2026-12-10', externalId: 'A' }), row(1, '2026-12-14', '-45', { valueDate: '2026-12-12', externalId: 'B' })],
+      ctx({ existing: [typed] }),
+    );
+    expect(plan.map((r) => r.duplicate?.group.id ?? null)).toEqual([null, typed.id]);
   });
 
   it('are flagged up to 7 days away at the same counterparty, never matched silently', () => {

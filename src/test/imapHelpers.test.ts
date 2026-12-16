@@ -1,6 +1,6 @@
 /* Pure helpers of the server's e-mail sync (server/imap.mjs); the endpoints themselves: imapServer.test.ts. */
 import { describe, expect, it } from 'vitest';
-import { bodyPart, cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
+import { bodyPart, cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, markProcessed, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
 
 const req = (headers: Record<string, string>, remoteAddress = '10.0.0.5', encrypted = false) => ({ headers, socket: { remoteAddress, encrypted } });
 
@@ -67,6 +67,32 @@ describe('bodyPart', () => {
     expect(bodyPart({ type: 'multipart/mixed', childNodes: [{ type: 'message/rfc822', part: '1', childNodes: [html] }, { type: 'text/plain', part: '2' }] })).toEqual({ part: '2', html: false });
     expect(bodyPart({ type: 'text/html' })).toEqual({ part: '1', html: true });
     expect(bodyPart({ type: 'application/pdf', part: '1' })).toBeNull();
+  });
+});
+
+describe('markProcessed', () => {
+  /** A server that answers STORE with [accepts] and then shows [keeps] on every message. */
+  const server = (accepts: boolean, keeps: string[]) => {
+    const stored: string[][] = [];
+    return {
+      stored,
+      messageFlagsAdd: async (_range: string, flags: string[]) => {
+        stored.push(flags);
+        return accepts;
+      },
+      async *fetch(range: string) {
+        for (const uid of range.split(',').map(Number)) yield { uid, flags: new Set(keeps) };
+      },
+    };
+  };
+
+  it('says yes only when every message carries the keyword afterwards', async () => {
+    const good = server(true, ['$lampyrisimported']);
+    expect(await markProcessed(good, [1, 2], { keywords: true, markSeen: true })).toBe(true);
+    expect(good.stored).toEqual([['\\Seen'], ['$LampyrisImported']]);
+    expect(await markProcessed(server(false, []), [1], { keywords: true, markSeen: false })).toBe(false);
+    expect(await markProcessed(server(true, []), [1], { keywords: true, markSeen: false })).toBe(false);
+    expect(await markProcessed(server(true, []), [1], { keywords: false, markSeen: false })).toBe(false);
   });
 });
 

@@ -473,9 +473,11 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
                       });
                     updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (r.key === key ? { ...r, selected: value } : r)) ?? null }));
                   }}
-                  onToggleAll={(value) =>
-                    updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (isFresh(r) && canImport(r) && !repeats.has(rowId(x.key, r.key)) ? { ...r, selected: value } : r)) ?? null }))
-                  }
+                  onToggleAll={(value) => {
+                    // Cleared, the payments taken over from a statement go back to it.
+                    if (!value) setTakenOver((current) => new Set([...current].filter((id) => !f.rows?.some((r) => rowId(f.key, r.key) === id))));
+                    updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (isFresh(r) && canImport(r) && !repeats.has(rowId(x.key, r.key)) ? { ...r, selected: value } : r)) ?? null }));
+                  }}
                   onEdit={(row) => setEditing({ file: f.key, row })}
                   selectedCount={selectedIn(f.key).length}
                   importing={progress !== null && importedFile === f.key}

@@ -260,6 +260,19 @@ export async function findCandidates(client, since, limit = LIMITS.candidates) {
 }
 
 /**
+ * Marks the messages [uids] of the open folder as processed; whether every one of them really carries KEYWORD then.
+ * A server may offer custom keywords and still refuse or drop them: the browser has to remember the messages instead.
+ */
+export async function markProcessed(client, uids, { keywords, markSeen }) {
+  const range = uids.join(',');
+  if (markSeen) await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
+  if (!keywords || !(await client.messageFlagsAdd(range, [KEYWORD], { uid: true }))) return false;
+  const marked = new Set();
+  for await (const m of client.fetch(range, { uid: true, flags: true }, { uid: true })) if (hasKeyword(m.flags)) marked.add(m.uid);
+  return uids.every((uid) => marked.has(uid));
+}
+
+/**
  * The request handler for /imap/<op>, or null when the feature is off. [forwardedHeaders] gives the custom headers of
  * a request for Firefly III (the same the proxy passes on).
  */
@@ -484,15 +497,17 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
       }
       try {
         const keywords = client.mailbox?.permanentFlags?.has('\\*') ?? false;
-        keywordSupport.push(keywords);
         const current = String(client.mailbox?.uidValidity ?? '');
         // Another UIDVALIDITY means the UIDs may name other messages now: touch nothing.
         const valid = mine.filter((i) => !i.uidValidity || i.uidValidity === current);
         for (const i of mine) if (!valid.includes(i)) results.push({ folder, uid: i.uid, ok: false, error: 'stale' });
-        if (valid.length === 0) continue;
-        const range = valid.map((i) => i.uid).join(',');
-        const flags = [...(keywords ? [KEYWORD] : []), ...(markSeen ? ['\\Seen'] : [])];
-        if (flags.length > 0) await client.messageFlagsAdd(range, flags, { uid: true });
+        if (valid.length === 0) {
+          keywordSupport.push(keywords);
+          continue;
+        }
+        const uids = valid.map((i) => i.uid);
+        const range = uids.join(',');
+        keywordSupport.push(await markProcessed(client, uids, { keywords, markSeen }));
         if (target && target !== folder) await client.messageMove(range, target, { uid: true });
         for (const i of valid) results.push({ folder, uid: i.uid, ok: true });
       } finally {
