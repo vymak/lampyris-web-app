@@ -56,6 +56,11 @@ export interface BulkOptions {
   onProgress?: (finished: number, total: number) => void;
   /** Groups not started when it fires are reported as cancelled; running requests finish. */
   signal?: AbortSignal;
+  /**
+   * After a group failed because the server cannot be reached or refuses the token, the groups not started yet are
+   * reported as cancelled instead of each waiting for its own timeout.
+   */
+  stopWhenDisconnected?: boolean;
 }
 
 export const DEFAULT_BULK_CONCURRENCY = 4;
@@ -159,11 +164,12 @@ export async function runBulk(
   const limit = Math.max(1, Math.floor(options.concurrency ?? DEFAULT_BULK_CONCURRENCY));
   let next = 0;
   let finished = 0;
+  let disconnected = false;
   const worker = async () => {
     while (next < unique.length) {
       const index = next++;
       const id = unique[index];
-      if (options.signal?.aborted) {
+      if (disconnected || options.signal?.aborted) {
         results[index] = { id, status: 'cancelled' };
       } else {
         try {
@@ -172,6 +178,8 @@ export async function runBulk(
           results[index] = isAbort(e) ? { id, status: 'cancelled' } : { id, status: 'failed', error: asFireflyError(e) };
         }
       }
+      const kind = results[index].error?.kind;
+      if (options.stopWhenDisconnected && (kind === 'network' || kind === 'unauthorized')) disconnected = true;
       finished++;
       try {
         options.onProgress?.(finished, unique.length);

@@ -52,6 +52,7 @@ describe('figures', () => {
   });
 
   it('drops what the font cannot print', () => {
+    expect([printable('🎉'), printable(' ')]).toEqual(['–', '']);
     expect(printable('Kavárna ☕️🎉 – oběd\n  pro dva')).toBe('Kavárna – oběd pro dva');
   });
 });

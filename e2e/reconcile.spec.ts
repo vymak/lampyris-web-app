@@ -22,7 +22,7 @@ test('an account is reconciled with a correction and its protocol is saved', asy
 
   // The statement fits: nothing is left to explain.
   await page.getByLabel('Konečný zůstatek na výpisu').fill(czk(balance));
-  await expect(page.getByText('Sedí na haléř. Stačí potvrdit.')).toBeVisible();
+  await expect(page.getByText('Sedí přesně. Stačí potvrdit.')).toBeVisible();
 
   // One transaction is not on it: unticking it changes the difference and the app finds it.
   const boxes = page.getByRole('region', { name: 'V období výpisu' }).getByRole('checkbox');

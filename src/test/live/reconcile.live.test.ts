@@ -1,6 +1,6 @@
 /* Reconciliation against the Firefly III TEST user: marks, taking a mark off, the correction and the balances. */
 import { describe, expect, it } from 'vitest';
-import { dateOf } from '@/lib/dates';
+import { dateOf, makeDateTime } from '@/lib/dates';
 import { Big } from '@/lib/decimal';
 import { correctionDraft, reconcileRows, reconcileSums, unmarkedRows } from '@/screens/reconcile/reconcileLogic';
 import { LIVE } from '../live';
@@ -41,7 +41,7 @@ describe.skipIf(!LIVE)('live: reconciliation', () => {
     const start = opening ? new Big(0) : new Big(1000);
     const { difference } = reconcileSums(marked, choices, start, new Big('872.5'), start);
     expectAmount(difference, '2.5');
-    const correction = await k.create(correctionDraft(checking, difference, day, k.name('reconcile correction'), null, k.name('Reconcile party')));
+    const correction = await k.create(correctionDraft(checking, difference, makeDateTime(day, 0, 0), k.name('reconcile correction'), null, k.name('Reconcile party')));
     expect(correction.splits[0]).toMatchObject({ type: 'DEPOSIT', reconciled: true });
     expectAmount((await k.f.account(checking.id)).balance, '852.5');
 

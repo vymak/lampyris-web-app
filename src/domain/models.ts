@@ -41,6 +41,11 @@ export interface Account {
   currency: Currency;
   /** Current balance in the account's own currency. Liabilities are usually negative. */
   balance: Big;
+  /**
+   * Firefly III's virtual balance (e.g. a card's credit limit); absent = none. The server counts it into [balance]
+   * and into every balance history, but no bank statement has it. The demo balances do not contain it.
+   */
+  virtualBalance?: Big;
   /** Balance in the primary currency when the server provides it (pc_current_balance), else null. */
   balanceInPrimary: Big | null;
   active: boolean;

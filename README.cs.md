@@ -87,8 +87,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
   zůstatky, odmítne i s řádkem a důvodem.
 - **Odsouhlasení účtu s výpisem** (detail účtu → Odsouhlasit s výpisem, nebo po importu): zadáte období a zůstatky
-  z výpisu, odškrtáte transakce a aplikace průběžně počítá rozdíl a poradí, která transakce ho vysvětluje. Po potvrzení
-  označí transakce ve Firefly III jako odsouhlasené, zbylý rozdíl umí vyrovnat opravnou transakcí a výsledek uloží jako
+  z výpisu, odškrtáte transakce a aplikace průběžně počítá rozdíl a poradí, která transakce ho vysvětluje. Virtuální
+  zůstatek účtu nepočítá, protože na výpisu není. Po potvrzení označí transakce ve Firefly III jako odsouhlasené, zbylý rozdíl umí vyrovnat opravnou transakcí a výsledek uloží jako
   **protokol v PDF**. Opravnou transakci, která se nepočítá do příjmů ani výdajů, dovolí Firefly III přes API až poté,
   co ji u účtu jednou vytvoříte v jeho webu; do té doby aplikace nabídne běžný výdaj nebo příjem.
 - **Přehled financí v PDF** (Export → Přehled): příjmy a výdaje, srovnání s předchozím obdobím, kategorie, obchodníci,

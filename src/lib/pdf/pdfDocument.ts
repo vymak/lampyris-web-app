@@ -68,7 +68,7 @@ const FOOTER = 44;
 const ASCENT = 0.93;
 
 /** Characters Roboto does not have (emoji, pictograms) would print as boxes. */
-export const printable = (text: string) => text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu, '').replace(/\s*\n\s*/g, ' ').replace(/ {2,}/g, ' ').trim();
+export const printable = (text: string) => text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu, '').replace(/\s*\n\s*/g, ' ').replace(/ {2,}/g, ' ').trim() || (text.trim() ? '–' : '');
 
 export class PdfDocument {
   readonly doc: jsPDF;

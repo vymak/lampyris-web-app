@@ -36,8 +36,8 @@
   "web_reconcile_leave_text": "You will look for it later.",
   "web_reconcile_correct": "Correct the difference %1$s",
   "web_reconcile_correct_own": "A reconciliation transaction of Firefly III is created. It counts neither as income nor as an expense.",
-  "web_reconcile_correct_deposit": "It is created as an ordinary deposit and counts as income. A correction outside the income is possible through the API only for an account that has had one made in the web interface of Firefly III (under its present name).",
-  "web_reconcile_correct_withdrawal": "It is created as an ordinary withdrawal and counts as an expense. A correction outside the expenses is possible through the API only for an account that has had one made in the web interface of Firefly III (under its present name).",
+  "web_reconcile_correct_deposit": "It is created as an ordinary deposit and counts as income. A correction outside the income is possible through the API only for an account that has had one made in the web interface of Firefly III.",
+  "web_reconcile_correct_withdrawal": "It is created as an ordinary withdrawal and counts as an expense. A correction outside the expenses is possible through the API only for an account that has had one made in the web interface of Firefly III.",
   "web_reconcile_correction_text": "Balance correction for the statement %1$s – %2$s",
   "web_reconcile_correction_party": "Balance correction",
   "web_reconcile_demo_account": "%1$s reconciliation (%2$s)",
@@ -59,5 +59,10 @@
   "web_reconcile_changed": "The transactions have changed meanwhile, nothing was written. Check the difference and confirm again.",
   "web_reconcile_correct_action": "Correct the difference",
   "web_reconcile_no_balance": "Firefly III did not return the balance of the account as of %1$s.",
-  "web_reconcile_too_many": "The period has too many transactions. Choose a shorter one."
+  "web_reconcile_too_many": "The period has too many transactions. Choose a shorter one.",
+  "web_reconcile_virtual": "The balances of Firefly III are shown without the virtual balance of the account (%1$s), which no statement has.",
+  "web_reconcile_stopped": "Stopped. Transactions left to mark: %1$d. Those already marked stay marked.",
+  "web_reconcile_not_corrected": "The transactions are marked, but the correction of the difference could not be saved. %1$s",
+  "web_reconcile_saved_not_reloaded": "Saved. The list could not be loaded again, though, so it still shows the old state. %1$s",
+  "web_reconcile_not_reloaded": "The list could not be loaded again and may be out of date. %1$s"
 }

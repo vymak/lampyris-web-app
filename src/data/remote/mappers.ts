@@ -146,6 +146,7 @@ export function toAccount(r: Resource): Account {
     role: nonBlank(a.account_role),
     currency,
     balance: scaledTo(amountOf(a.current_balance) ?? ZERO, currency.decimals),
+    virtualBalance: scaledTo(amountOf(a.virtual_balance) ?? ZERO, currency.decimals),
     balanceInPrimary: balanceInPrimary ? scaledTo(balanceInPrimary, primaryDecimals) : null,
     active: bool(a.active) ?? true,
     includeInNetWorth: bool(a.include_net_worth) ?? true,

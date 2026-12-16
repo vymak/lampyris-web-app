@@ -161,7 +161,9 @@ export default function ImportScreen() {
     setProgress(null);
     if (file?.statement.closingBalance != null) {
       try {
-        setBalance((await source.firefly.account(account.id)).balance);
+        const stored = await source.firefly.account(account.id);
+        // No statement has the virtual balance, which the server counts in.
+        setBalance(stored.balance.minus(stored.virtualBalance ?? 0));
       } catch {
         setBalance(null);
       }

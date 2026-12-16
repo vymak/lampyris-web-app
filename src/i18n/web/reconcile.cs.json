@@ -13,7 +13,7 @@
   "web_reconcile_stored": "Ve Firefly III: %1$s",
   "web_reconcile_amount_invalid": "Zadejte částku.",
   "web_reconcile_enter_closing": "Zadejte konečný zůstatek z výpisu.",
-  "web_reconcile_fits": "Sedí na haléř. Stačí potvrdit.",
+  "web_reconcile_fits": "Sedí přesně. Stačí potvrdit.",
   "web_reconcile_hint_untick": "Rozdíl odpovídá transakci „%1$s“ (%2$s). Je na výpisu?",
   "web_reconcile_hint_tick": "Rozdíl vysvětluje nezaškrtnutá transakce „%1$s“ (%2$s).",
   "web_reconcile_hint_more": "Na výpisu je o %1$s víc. Možná chybí příjem nebo je některý výdaj zapsaný dvakrát.",
@@ -36,8 +36,8 @@
   "web_reconcile_leave_text": "Dohledáte ho později.",
   "web_reconcile_correct": "Vyrovnat rozdíl %1$s",
   "web_reconcile_correct_own": "Zapíše se opravná transakce Firefly III. Do příjmů ani výdajů se nepočítá.",
-  "web_reconcile_correct_deposit": "Zapíše se jako běžný příjem a započítá se do příjmů. Opravnou transakci mimo příjmy umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III (pod dnešním názvem účtu).",
-  "web_reconcile_correct_withdrawal": "Zapíše se jako běžný výdaj a započítá se do výdajů. Opravnou transakci mimo výdaje umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III (pod dnešním názvem účtu).",
+  "web_reconcile_correct_deposit": "Zapíše se jako běžný příjem a započítá se do příjmů. Opravnou transakci mimo příjmy umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III.",
+  "web_reconcile_correct_withdrawal": "Zapíše se jako běžný výdaj a započítá se do výdajů. Opravnou transakci mimo výdaje umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III.",
   "web_reconcile_correction_text": "Vyrovnání zůstatku podle výpisu %1$s – %2$s",
   "web_reconcile_correction_party": "Vyrovnání zůstatku",
   "web_reconcile_demo_account": "%1$s – vyrovnání (%2$s)",
@@ -59,5 +59,10 @@
   "web_reconcile_changed": "Transakce se mezitím změnily, nic se nezapsalo. Zkontrolujte rozdíl a potvrďte znovu.",
   "web_reconcile_correct_action": "Vyrovnat rozdíl",
   "web_reconcile_no_balance": "Firefly III nevrátil zůstatek účtu k %1$s.",
-  "web_reconcile_too_many": "Období má příliš mnoho transakcí. Zvolte kratší."
+  "web_reconcile_too_many": "Období má příliš mnoho transakcí. Zvolte kratší.",
+  "web_reconcile_virtual": "Zůstatky z Firefly III jsou tu bez virtuálního zůstatku účtu (%1$s), protože na výpisu není.",
+  "web_reconcile_stopped": "Zastaveno. Zbývá označit transakce: %1$d. Už označené zůstávají.",
+  "web_reconcile_not_corrected": "Transakce jsou označené, vyrovnání rozdílu se ale nepodařilo zapsat. %1$s",
+  "web_reconcile_saved_not_reloaded": "Zapsáno. Seznam se ale nepodařilo znovu načíst, takže ještě ukazuje starý stav. %1$s",
+  "web_reconcile_not_reloaded": "Seznam se nepodařilo znovu načíst a nemusí být aktuální. %1$s"
 }

@@ -10,7 +10,7 @@
  */
 import type { Account, TransactionDraft, TransactionGroup, TransactionType } from '@/domain/models';
 import type { Period } from '@/domain/period';
-import { addDays, dateOf, makeDateTime, type LocalDate } from '@/lib/dates';
+import { addDays, dateOf, epochMillis, makeDateTime, type DateTime, type LocalDate } from '@/lib/dates';
 import { ZERO, type Big } from '@/lib/decimal';
 
 /** Days before and after the period whose transactions are offered too. */
@@ -106,11 +106,22 @@ export function explainingRows(rows: readonly ReconcileRow[], choices: ReadonlyM
 export const unmarkedRows = (rows: readonly ReconcileRow[], choices: ReadonlyMap<string, boolean>) => rows.filter((r) => !r.reconciled && isTicked(r, choices));
 
 /**
- * The correction that books the difference, dated on the statement's last day and reconciled.
+ * The start of [day] on the server, as the offset of its closest transaction says (without any, the browser's): the
+ * server converts times to its own zone, where the browser's midnight may still be the day before.
+ */
+export function serverMidnight(groups: readonly TransactionGroup[], day: LocalDate): DateTime {
+  const distance = (date: DateTime) => Math.abs(epochMillis(`${dateOf(date)}T00:00:00Z`) - epochMillis(`${day}T00:00:00Z`));
+  const closest = groups.flatMap((g) => g.splits.map((s) => s.date)).sort((a, b) => distance(a) - distance(b))[0];
+  const offset = closest?.match(/(Z|[+-]\d{2}:\d{2})$/)?.[1];
+  return offset ? `${day}T00:00:00${offset}` : makeDateTime(day, 0, 0);
+}
+
+/**
+ * The correction that books the difference, dated [date] (see serverMidnight) and reconciled.
  * With [reconciliationAccountId] it is Firefly III's own reconciliation (no income or expense); without it only an
  * ordinary withdrawal or deposit with [party] can be created through the API.
  */
-export function correctionDraft(account: Account, difference: Big, end: LocalDate, description: string, reconciliationAccountId: string | null, party: string): TransactionDraft {
+export function correctionDraft(account: Account, difference: Big, date: DateTime, description: string, reconciliationAccountId: string | null, party: string): TransactionDraft {
   const up = difference.gt(0);
   const other = reconciliationAccountId !== null ? { id: reconciliationAccountId, name: null } : { id: null, name: party };
   return {
@@ -118,7 +129,7 @@ export function correctionDraft(account: Account, difference: Big, end: LocalDat
     applyRules: false,
     splits: [
       {
-        date: makeDateTime(end, 0, 0),
+        date,
         amount: difference.abs(),
         description,
         reconciled: true,

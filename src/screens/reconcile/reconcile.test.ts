@@ -9,7 +9,7 @@ import { setLanguageForTests } from '@/i18n/i18n';
 import { Big, ZERO } from '@/lib/decimal';
 import { EUR, account, group, split } from '@/screens/editor/testFixtures';
 import { pdfAssets, openPdf } from '@/test/pdf';
-import { correctionDraft, explainingRows, isTicked, listedRange, reconcileReport, reconcileRows, reconcileSums, unmarkedRows } from './reconcileLogic';
+import { correctionDraft, explainingRows, isTicked, listedRange, reconcileReport, reconcileRows, reconcileSums, serverMidnight, unmarkedRows } from './reconcileLogic';
 import { reconcileFileName, reconcilePdf } from './reconcilePdf';
 
 beforeEach(() => setLanguageForTests('cs'));
@@ -110,8 +110,15 @@ describe('what is written', () => {
     expect(planBulkChange(groups[1], { kind: 'reconcile', journalIds: ['b'], reconciled: false })).toEqual({ status: 'change', patches: [{ journalId: 'b', reconciled: false }] });
   });
 
+  it('dates the correction by the midnight of the server', () => {
+    expect(serverMidnight(groups, PERIOD.end)).toBe('2026-12-15T00:00:00+01:00');
+    const utc = groups.map((g) => ({ ...g, splits: g.splits.map((s) => ({ ...s, date: `${s.date.slice(0, 19)}Z` })) }));
+    expect(serverMidnight(utc, PERIOD.end)).toBe('2026-12-15T00:00:00Z');
+    expect(serverMidnight([], PERIOD.end)).toBe('2026-12-15T00:00:00+01:00');
+  });
+
   it('corrects through the reconciliation account, or with an ordinary transaction without one', () => {
-    const body = (difference: number, own: string | null) => createTransactionRequest(correctionDraft(checking, new Big(difference), '2026-12-15', 'Vyrovnání', own, 'Vyrovnání zůstatku')).transactions[0];
+    const body = (difference: number, own: string | null) => createTransactionRequest(correctionDraft(checking, new Big(difference), '2026-12-15T00:00:00+01:00', 'Vyrovnání', own, 'Vyrovnání zůstatku')).transactions[0];
     expect(body(3, '77')).toMatchObject({ type: 'reconciliation', amount: '3', source_id: '77', destination_id: '1', reconciled: true });
     expect(body(-3, '77')).toMatchObject({ type: 'reconciliation', amount: '3', source_id: '1', destination_id: '77', reconciled: true });
     expect(body(3, null)).toMatchObject({ type: 'deposit', source_name: 'Vyrovnání zůstatku', destination_id: '1' });
@@ -139,7 +146,7 @@ describe('on the demo data', () => {
     const toMark = unmarkedRows(rows, none);
     const result = await ds.firefly.updateTransactions([...new Set(toMark.map((r) => r.groupId))], { kind: 'reconcile', journalIds: toMark.map((r) => r.journalId), reconciled: true });
     expect(result.items.every((i) => i.status === 'done')).toBe(true);
-    await ds.firefly.createTransaction(correctionDraft(own, sums.difference, PERIOD.end, 'Vyrovnání', await ds.firefly.reconciliationAccountId(own), 'x'));
+    await ds.firefly.createTransaction(correctionDraft(own, sums.difference, serverMidnight([], PERIOD.end), 'Vyrovnání', await ds.firefly.reconciliationAccountId(own), 'x'));
 
     const after = await load();
     expect(after.filter((r) => r.place === 'in').every((r) => r.reconciled)).toBe(true);

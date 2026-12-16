@@ -101,7 +101,10 @@ export function reportPdf(assets: PdfAssets, r: Report): Blob {
         ];
       }),
     );
-    if (r.truncated) pdf.text(t('web_report_truncated'), pdf.left, pdf.y - 8, { size: 8, color: COLORS.warning });
+    if (r.truncated) {
+      pdf.ensure(12);
+      pdf.text(t('web_report_truncated'), pdf.left, pdf.y, { size: 8, color: COLORS.warning });
+    }
   }
   return pdf.finish();
 }

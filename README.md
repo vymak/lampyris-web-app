@@ -87,7 +87,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
 - **Account reconciliation** (account detail → reconcile with a statement, or after an import): enter the period and the
   balances of the statement and tick off the transactions; the app keeps the difference up to date and names the
-  transaction that explains it. Confirming marks the transactions as reconciled in Firefly III, can book the rest as a
+  transaction that explains it. A virtual balance of the account is left out, as no statement has it. Confirming marks the transactions as reconciled in Firefly III, can book the rest as a
   correction and saves the result as a **PDF report**. A correction that counts neither as income nor as an expense is
   possible through the API only after one was made for the account in Firefly III's own web UI; until then the app offers
   an ordinary withdrawal or deposit.

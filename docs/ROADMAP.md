@@ -82,7 +82,9 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
 - `[x]` **Account reconciliation** against a statement balance (`/accounts/:id/reconcile`, `src/screens/reconcile/`).
   Verified on a throwaway v6.7.18: marks go through PUT `reconciled`; a `reconciliation` transaction needs the account's
   reconciliation account, which the API cannot create (one-sided requests answer 422/500), so without it the correction
-  is an ordinary withdrawal or deposit.
+  is an ordinary withdrawal or deposit. Whose reconciliation account it is say its transactions, so a renamed account
+  is fine. The server counts the account's virtual balance into every balance (code: `Steam`); the reconciliation takes
+  it out. What the demo cannot show is tested against a fake server (`e2e/reconcile-server.spec.ts`).
 - `[ ]` **Budget planning grid:** months × budgets, edit limits at once, copy from last month.
 - `[ ]` **Pivot report** categories × months, year-over-year, averages.
 - `[~]` **Export and print:** the financial overview and the reconciliation report as PDF are done (jsPDF, loaded on

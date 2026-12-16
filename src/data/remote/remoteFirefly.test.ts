@@ -73,6 +73,28 @@ describe('RemoteFireflyRepository', () => {
     expect(Object.keys(validation.fieldErrors).length).toBeGreaterThan(0);
   });
 
+  it('finds the reconciliation account by its transactions, else by the longest account name in it', async () => {
+    const accounts = (type: string, items: [id: string, name: string, currency: string][]) => json({
+      data: items.map(([id, name, currency_code]) => ({ type: 'accounts', id, attributes: { name, type, currency_code, currency_id: '1', currency_decimal_places: 2, current_balance: '50007', virtual_balance: '50000.00', active: true } })),
+      meta: { pagination: { total: items.length, count: items.length, per_page: 50, current_page: 1, total_pages: 1 } },
+    });
+    const corrections = (own: string) => json({ data: [{ type: 'transactions', id: '90', attributes: { transactions: [{ transaction_journal_id: '91', type: 'reconciliation', date: '2026-01-01T00:00:00+01:00', amount: '1', description: 'x', currency_code: 'CZK', source_id: own, destination_id: '7' }] } }] });
+    const own: [string, string, string][] = [['1', 'Cash', 'CZK'], ['2', 'Cash EU', 'EUR'], ['3', 'Renamed', 'CZK']];
+    const reconciliation: [string, string, string][] = [['7', 'Cash drawer reconciliation (CZK)', 'CZK'], ['8', 'Cash EU reconciliation (EUR)', 'EUR'], ['9', 'Cash reconciliation (CZK)', 'CZK']];
+    const answer: typeof fetch = async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://x');
+      if (url.pathname.endsWith('accounts/7/transactions')) return corrections('3'); // of an account renamed since
+      if (/accounts\/[89]\/transactions$/.test(url.pathname)) return json({ data: [] });
+      return url.searchParams.get('type') === 'asset' ? accounts('asset', own) : accounts('reconciliation', reconciliation);
+    };
+    vi.stubGlobal('fetch', answer);
+    const assets = await source.firefly.accounts('asset');
+    expect(assets[0].virtualBalance?.toFixed(2)).toBe('50000.00');
+    const found: (string | null)[] = [];
+    for (const a of assets) found.push(await source.firefly.reconciliationAccountId(a));
+    expect(found).toEqual(['9', '8', '7']);
+  });
+
   it('turns an unreadable answer into a server error', async () => {
     server.enqueue(json({ data: 'nonsense' }));
     const error = await rejection(source.firefly.account('1'));

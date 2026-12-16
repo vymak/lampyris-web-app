@@ -34,6 +34,8 @@ export interface Loaded<T> {
   reload: (silent?: boolean) => void;
   /** A silent reload is running. */
   refreshing: boolean;
+  /** Why the last silent reload failed (the data shown may be out of date); null after a success. */
+  reloadError: unknown;
 }
 
 /**
@@ -49,6 +51,7 @@ export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unkno
   const source = useData();
   const [state, setState] = useState<LoadState<T>>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  const [reloadError, setReloadError] = useState<unknown>(null);
   const seq = useRef(0);
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -59,11 +62,15 @@ export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unkno
     (silent: boolean) => {
       const n = ++seq.current;
       if (silent) setRefreshing(true);
-      else setState({ status: 'loading' });
+      else {
+        setState({ status: 'loading' });
+        setReloadError(null);
+      }
       loadRef.current(source).then(
         (data) => {
           if (n !== seq.current) return;
           setState({ status: 'success', data });
+          setReloadError(null);
           setRefreshing(false);
         },
         (error) => {
@@ -71,7 +78,10 @@ export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unkno
           setRefreshing(false);
           // A failed silent reload keeps the data on screen.
           setState((prev) => (silent && prev.status === 'success' ? prev : { status: 'error', error }));
-          if (silent) console.warn(error);
+          if (silent) {
+            console.warn(error);
+            setReloadError(error);
+          }
         },
       );
     },
@@ -91,7 +101,7 @@ export function useLoad<T>(load: (source: DataSource) => Promise<T>, deps: unkno
     [source, run],
   );
 
-  return { state, data: state.status === 'success' ? state.data : undefined, reload: (silent = false) => run(silent), refreshing };
+  return { state, data: state.status === 'success' ? state.data : undefined, reload: (silent = false) => run(silent), refreshing, reloadError };
 }
 
 export interface PagedTransactions {

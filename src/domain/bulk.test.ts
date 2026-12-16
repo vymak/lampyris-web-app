@@ -47,6 +47,21 @@ describe('planBulkChange', () => {
 });
 
 describe('runBulk', () => {
+  it('can end the run when the connection is lost', async () => {
+    const tried: string[] = [];
+    const run = (stopWhenDisconnected: boolean) => {
+      tried.length = 0;
+      return runBulk(['1', '2', '3', '4'], async (id) => {
+        tried.push(id);
+        if (id === '2') throw new FireflyError('network', 'gone');
+        return { status: 'done' };
+      }, { concurrency: 1, stopWhenDisconnected });
+    };
+    expect((await run(true)).items.map((i) => i.status)).toEqual(['done', 'failed', 'cancelled', 'cancelled']);
+    expect(tried).toEqual(['1', '2']);
+    expect((await run(false)).items.map((i) => i.status)).toEqual(['done', 'failed', 'done', 'done']);
+  });
+
   it('limits concurrency, keeps the order, dedupes ids and reports every failure', async () => {
     let running = 0;
     let peak = 0;

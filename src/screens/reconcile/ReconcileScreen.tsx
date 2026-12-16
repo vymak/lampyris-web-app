@@ -3,7 +3,7 @@
  * transactions to tick off and the difference that is left. Saving marks the ticked ones as reconciled in Firefly III
  * and, when the user wants it, books the rest of the difference as a correction. The result can be kept as a PDF.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useData, useLoad } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -26,7 +26,7 @@ import { Screen } from '@/ui/components/Screen';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { EmptyState, ErrorState, SkeletonList } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
-import { correctionDraft, explainingRows, isTicked, listedRange, reconcileReport, reconcileRows, reconcileSums, unmarkedRows, type ReconcileReport, type ReconcileRow } from './reconcileLogic';
+import { correctionDraft, explainingRows, isTicked, listedRange, reconcileReport, reconcileRows, reconcileSums, serverMidnight, unmarkedRows, type ReconcileReport, type ReconcileRow } from './reconcileLogic';
 import './reconcile.css';
 
 /** Safety stop (50 splits a page). */
@@ -55,8 +55,15 @@ async function transactionsOf(source: DataSource, accountId: string, range: Peri
 }
 
 async function loadStatement(source: DataSource, accountId: string, period: Period) {
-  const [before, stored, groups] = await Promise.all([balanceAt(source, accountId, addDays(period.start, -1)), balanceAt(source, accountId, period.end), transactionsOf(source, accountId, listedRange(period))]);
-  return { period, before, stored, groups };
+  const [before, stored, groups, account] = await Promise.all([
+    balanceAt(source, accountId, addDays(period.start, -1)),
+    balanceAt(source, accountId, period.end),
+    transactionsOf(source, accountId, listedRange(period)),
+    source.firefly.account(accountId),
+  ]);
+  // The server counts it into every balance; the bank does not know it.
+  const virtual = account.virtualBalance ?? ZERO;
+  return { period, before: before.minus(virtual), stored: stored.minus(virtual), virtual, groups };
 }
 
 /** An unfinished reconciliation, kept while the user looks at one of its transactions. */
@@ -118,6 +125,12 @@ function Reconcile({ account }: { account: Account }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The last action stored something: a list that cannot be read again then shows the state before it. */
+  const [written, setWritten] = useState(false);
+  /** [error] is about the correction, which may have been stored all the same when only the answer got lost. */
+  const [notCorrected, setNotCorrected] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const stop = useRef<AbortController | null>(null);
 
   const validPeriod = isValidLocalDate(start) && isValidLocalDate(end) && start <= end;
   const load = useLoad(
@@ -134,7 +147,13 @@ function Reconcile({ account }: { account: Account }) {
   const hints = sums ? explainingRows(rows, choices, sums) : [];
   /** Everything on the statement is marked; a difference may be left. */
   const finished = sums !== null && unmarked.length === 0 && rows.some((r) => isTicked(r, choices));
-  const changed = () => setError(null);
+  /** Something was stored that the list does not show: what it says about the difference no longer holds. */
+  const stale = written && load.reloadError != null && !busy;
+  const changed = () => {
+    setError(null);
+    setWritten(false);
+    setNotCorrected(false);
+  };
   const changePeriod = () => {
     changed();
     // The ticks belong to the statement they were made for.
@@ -150,34 +169,69 @@ function Reconcile({ account }: { account: Account }) {
     setChoices(value ? new Map() : new Map(rows.map((r) => [r.journalId, false])));
   };
 
+  /** Sets or takes off the marks of [rows]; returns what went wrong. */
+  const mark = async (rows: readonly ReconcileRow[], reconciled: boolean): Promise<string | null> => {
+    const ids = [...new Set(rows.map((r) => r.groupId))];
+    const controller = new AbortController();
+    stop.current = controller;
+    if (ids.length > 1) setProgress({ done: 0, total: ids.length });
+    try {
+      const result = await source.firefly.updateTransactions(ids, { kind: 'reconcile', journalIds: rows.map((r) => r.journalId), reconciled }, {
+        signal: controller.signal,
+        stopWhenDisconnected: true,
+        onProgress: (done, total) => total > 1 && setProgress({ done, total }),
+      });
+      if (result.items.some((i) => i.status === 'done')) setWritten(true);
+      const open = result.items.filter((i) => i.status !== 'done' && i.status !== 'unchanged');
+      if (open.length === 0) return null;
+      // Counted like everywhere on the screen: a split transaction can have several rows.
+      const openIds = new Set(open.map((i) => i.id));
+      const left = rows.filter((r) => openIds.has(r.groupId)).length;
+      const cause = open.find((i) => i.error)?.error;
+      return !cause && controller.signal.aborted ? t('web_reconcile_stopped', left) : t('web_reconcile_failed', left, cause ? errorMessage(cause) : '');
+    } finally {
+      stop.current = null;
+      setProgress(null);
+    }
+  };
+
   const save = async (correct: boolean) => {
     if (!data || !opening || !closing || !sums) return;
     setConfirming(false);
     setBusy(true);
-    setError(null);
+    changed();
     try {
       // Read again: a transaction changed elsewhere, or a list that could not reload after the last save, would book a
       // wrong (or a second) correction.
       const fresh = await loadStatement(source, account.id, data.period);
       const freshRows = reconcileRows(fresh.groups, account, fresh.period);
       const now = reconcileSums(freshRows, choices, opening, closing, fresh.before);
-      if (!now.difference.eq(sums.difference)) {
+      const toMark = unmarkedRows(freshRows, choices);
+      const ids = (list: readonly ReconcileRow[]) => list.map((r) => r.journalId).sort().join();
+      // Changes that cancel out leave the difference as it is, but the user has not seen them.
+      if (!now.difference.eq(sums.difference) || ids(toMark) !== ids(unmarked)) {
         setError(t('web_reconcile_changed'));
         load.reload(true);
         return;
       }
-      const toMark = unmarkedRows(freshRows, choices);
       // Asked before anything is written: without the account the correction is another kind of transaction.
-      const correction = correct && !now.difference.eq(0) ? correctionDraft(account, now.difference, data.period.end, t('web_reconcile_correction_text', formatDate(data.period.start), formatDate(data.period.end)), await source.firefly.reconciliationAccountId(account), t('web_reconcile_correction_party')) : null;
+      const correction = correct && !now.difference.eq(0) ? correctionDraft(account, now.difference, serverMidnight(fresh.groups, data.period.end), t('web_reconcile_correction_text', formatDate(data.period.start), formatDate(data.period.end)), await source.firefly.reconciliationAccountId(account), t('web_reconcile_correction_party')) : null;
       if (toMark.length > 0) {
-        const result = await source.firefly.updateTransactions([...new Set(toMark.map((r) => r.groupId))], { kind: 'reconcile', journalIds: toMark.map((r) => r.journalId), reconciled: true });
-        const failed = result.items.filter((i) => i.status === 'failed');
-        if (failed.length > 0) {
-          setError(t('web_reconcile_failed', failed.length, failed[0].error ? errorMessage(failed[0].error) : ''));
+        const problem = await mark(toMark, true);
+        if (problem) {
+          setError(problem);
           return;
         }
       }
-      if (correction) await source.firefly.createTransaction(correction);
+      if (correction) {
+        try {
+          await source.firefly.createTransaction(correction);
+          setWritten(true);
+        } catch (e) {
+          setError(t('web_reconcile_not_corrected', errorMessage(e)));
+          setNotCorrected(true);
+        }
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -189,9 +243,8 @@ function Reconcile({ account }: { account: Account }) {
     changed();
     setBusy(true);
     try {
-      const result = await source.firefly.updateTransactions([row.groupId], { kind: 'reconcile', journalIds: [row.journalId], reconciled: false });
-      const failed = result.items.find((i) => i.status === 'failed');
-      if (failed?.error) setError(errorMessage(failed.error));
+      const problem = await mark([row], false);
+      if (problem) setError(problem);
       // Taken off because it is not on the statement: it must not be marked again by the next save.
       else setChoices((current) => new Map(current).set(row.journalId, false));
     } finally {
@@ -251,6 +304,7 @@ function Reconcile({ account }: { account: Account }) {
               supportingText={data ? t('web_reconcile_stored', money(data.stored, account.currency)) : undefined}
             />
           </div>
+          {data && !data.virtual.eq(0) ? <span className="body-small on-surface-variant">{t('web_reconcile_virtual', money(data.virtual, account.currency))}</span> : null}
         </div>
       </Card>
 
@@ -269,14 +323,27 @@ function Reconcile({ account }: { account: Account }) {
               {sums ? <MoneyText amount={sums.difference} currency={account.currency} showPlusSign color={sums.difference.eq(0) ? 'var(--income)' : 'var(--expense)'} /> : '–'}
             </Sum>
             <span className="grow" />
-            <Button icon="Verified" busy={busy} disabled={busy || !sums || (unmarked.length === 0 && sums.difference.eq(0))} onClick={() => setConfirming(true)}>
+            <Button icon="Verified" busy={busy} disabled={busy || stale || !sums || (unmarked.length === 0 && sums.difference.eq(0))} onClick={() => setConfirming(true)}>
               {finished && !sums.difference.eq(0) ? t('web_reconcile_correct_action') : t('web_reconcile_save', unmarked.length)}
             </Button>
           </div>
 
-          {error ? <InfoBanner tone="error" text={error} /> : null}
-          {sums && !sums.gap.eq(0) ? <InfoBanner tone="warning" text={t('web_reconcile_gap', money(sums.gap, account.currency, true))} /> : null}
-          {finished && sums && opening && closing ? (
+          {progress ? (
+            <div className="row gap-12" role="status">
+              <span className="body-medium grow">{t('web_table_bulk_progress', progress.done, progress.total)}</span>
+              <Button variant="text" onClick={() => stop.current?.abort()}>{t('web_table_bulk_stop')}</Button>
+            </div>
+          ) : null}
+          {error && !(notCorrected && sums?.difference.eq(0)) ? <InfoBanner tone="error" text={error} /> : null}
+          {load.reloadError != null && !busy ? (
+            <InfoBanner
+              tone="warning"
+              text={t(written ? 'web_reconcile_saved_not_reloaded' : 'web_reconcile_not_reloaded', errorMessage(load.reloadError))}
+              action={<Button variant="text" onClick={() => load.reload(true)}>{t('common_retry')}</Button>}
+            />
+          ) : null}
+          {sums && !stale && !sums.gap.eq(0) ? <InfoBanner tone="warning" text={t('web_reconcile_gap', money(sums.gap, account.currency, true))} /> : null}
+          {stale ? null : finished && sums && opening && closing ? (
             <InfoBanner
               tone={sums.difference.eq(0) && sums.gap.eq(0) ? 'success' : 'warning'}
               text={sums.difference.eq(0) ? t(sums.gap.eq(0) ? 'web_reconcile_done' : 'web_reconcile_done_gap', formatDate(data.period.end)) : t('web_reconcile_done_difference', money(sums.difference, account.currency, true))}
@@ -291,7 +358,7 @@ function Reconcile({ account }: { account: Account }) {
           ) : sums?.difference.eq(0) ? (
             <InfoBanner tone={sums.gap.eq(0) ? 'success' : 'info'} text={t(sums.gap.eq(0) ? 'web_reconcile_fits' : 'web_reconcile_fits_gap')} />
           ) : null}
-          {sums && !sums.difference.eq(0) ? (
+          {sums && !stale && !sums.difference.eq(0) ? (
             <InfoBanner
               tone="warning"
               text={
