@@ -69,7 +69,7 @@ test('every screen of the More page opens', async ({ page }, info) => {
     [/^Opakované transakce/, 'Opakované transakce'],
     [/^Pravidla/, 'Pravidla'],
     [/^Účtenky/, 'Účtenky'],
-    [/^Export transakcí/, 'Export transakcí do CSV'],
+    [/^Export transakcí/, 'Export'],
     [/^Nastavení/, 'Nastavení'],
     [/^O aplikaci/, 'O aplikaci'],
   ];

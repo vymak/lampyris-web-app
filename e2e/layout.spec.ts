@@ -46,7 +46,7 @@ test.describe('desktop', () => {
       ['Pravidla', 'Pravidla'],
       ['Import výpisu', 'Import výpisu'],
       ['Účtenky', 'Účtenky'],
-      ['Export transakcí', 'Export transakcí do CSV'],
+      ['Export transakcí', 'Export'],
       ['Nastavení', 'Nastavení'],
       ['O aplikaci', 'O aplikaci'],
       ['Přehled', 'Přehled'],

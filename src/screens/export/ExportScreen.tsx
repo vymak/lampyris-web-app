@@ -165,9 +165,10 @@ export default function ExportScreen() {
                 ariaLabel={t('web_report_format')}
                 value={format}
                 onChange={setFormat}
+                // No icons, as on Android: on a phone the labels need the room.
                 segments={[
-                  { value: 'csv', label: t('web_report_format_csv'), icon: 'Description' },
-                  { value: 'pdf', label: t('web_report_format_pdf'), icon: 'PictureAsPdf' },
+                  { value: 'csv', label: t('web_report_format_csv') },
+                  { value: 'pdf', label: t('web_report_format_pdf') },
                 ]}
               />
               <span className="label-large">{t('export_period')}</span>

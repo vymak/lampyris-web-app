@@ -55,10 +55,13 @@ Rounded.CurrencyExchange
 Rounded.DarkMode
 Rounded.Dashboard
 Rounded.DateRange
+Rounded.Delete
 Rounded.DeleteForever
 Rounded.DeleteOutline
 Rounded.Description
+Rounded.Deselect
 Rounded.Dns
+Rounded.DocumentScanner
 Rounded.DonutLarge
 Rounded.DriveFileRenameOutline
 Rounded.Edit
@@ -75,6 +78,7 @@ Rounded.ExpandLess
 Rounded.ExpandMore
 Rounded.Explore
 Rounded.FileDownload
+Rounded.FilterAlt
 Rounded.FilterAltOff
 Rounded.Fingerprint
 Rounded.Flag
@@ -153,6 +157,7 @@ Rounded.Share
 Rounded.ShortText
 Rounded.SouthWest
 Rounded.SportsScore
+Rounded.Store
 Rounded.Storefront
 Rounded.SwapHoriz
 Rounded.SwapVert

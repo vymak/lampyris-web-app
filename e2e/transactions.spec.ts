@@ -85,6 +85,6 @@ test('a row opens the detail and the menu opens the export', async ({ page }) =>
   await expect(txRow(page, name).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Další možnosti' }).click();
-  await page.getByRole('menuitem', { name: 'Exportovat CSV' }).click();
-  await expect(title(page, 'Export transakcí do CSV')).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Exportovat (CSV, PDF)' }).click();
+  await expect(title(page, 'Export')).toBeVisible();
 });

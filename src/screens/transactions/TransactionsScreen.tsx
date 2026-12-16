@@ -1,7 +1,7 @@
 /*
  * All transactions (Android: ui/transactions/TransactionsScreen.kt + TransactionsViewModel.kt): search (Firefly III
  * search syntax, debounced), type filter chips, an optional period, day sections with the day's net sum and infinite
- * scrolling. The FAB opens the editor; the overflow menu has "Exportovat CSV".
+ * scrolling. The FAB opens the editor; the overflow menu has "Exportovat (CSV, PDF)".
  *
  * The filters live in the URL (?q=, ?type=, ?period=), so going back from a detail restores them. On desktop the
  * list stays beside the open detail (MasterDetail), which keeps the filters while the URL is the detail's, and is a

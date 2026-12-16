@@ -8,6 +8,8 @@
  *
  * The output is committed; run this again after the Android texts change. Texts only the web app needs live in
  * src/i18n/web.en.json and web.cs.json (prefix web_) and are never overwritten here.
+ *
+ * The files in OWN_TEXTS are left out: these features were in the web app first and have their own web_ texts.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -15,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const res = process.argv[2] ?? process.env.ANDROID_RES ?? '/mnt/c/Users/vymet/AndroidStudio/firefly-iii/app/src/main/res';
+
+/** Android features ported from the web, whose texts here are src/i18n/web/<feature>.*.json. */
+const OWN_TEXTS = new Set(['imap', 'import', 'receipts', 'reconcile', 'report', 'search'].map((name) => `strings_${name}.xml`));
 
 /** Decodes the Android string escapes and XML entities of one resource value. */
 function decode(raw) {
@@ -47,7 +52,7 @@ function attr(tag, name) {
 function parseDir(dir) {
   const strings = {};
   const plurals = {};
-  const files = readdirSync(dir).filter((f) => /^strings.*\.xml$/.test(f)).sort();
+  const files = readdirSync(dir).filter((f) => /^strings.*\.xml$/.test(f) && !OWN_TEXTS.has(f)).sort();
   for (const file of files) {
     const xml = readFileSync(join(dir, file), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
     for (const m of xml.matchAll(/<string\b([^>]*)>([\s\S]*?)<\/string>/g)) {

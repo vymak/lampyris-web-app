@@ -4,7 +4,10 @@ import { test, expect, openDemo, title } from './demo';
 
 test('this month is exported and downloaded as CSV', async ({ page }) => {
   await openDemo(page, '/export');
-  await expect(title(page, 'Export transakcí do CSV')).toBeVisible();
+  await expect(title(page, 'Export')).toBeVisible();
+  // The whole label fits, also on a phone.
+  const label = page.getByRole('button', { name: 'Transakce (CSV)' }).locator('span').last();
+  expect(await label.evaluate((s) => s.scrollWidth > s.clientWidth)).toBe(false);
   const periods = page.getByRole('radiogroup', { name: 'Období' });
   await expect(periods.getByRole('radio', { name: /^Tento měsíc/ })).toBeChecked();
   await page.getByRole('button', { name: 'Exportovat' }).click();
