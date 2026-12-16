@@ -47,8 +47,13 @@ describe('CSV', () => {
   });
 
   it('reads the place and day of a ČSOB card payment', () => {
-    expect(csobCardDetails('Místo: Kavárna U Mostu, Částka: 89,00 CZK 07.12.2026')).toEqual({ valueDate: '2026-12-07', merchant: 'Kavárna U Mostu' });
-    expect(csobCardDetails(null)).toEqual({ valueDate: null, merchant: null });
+    expect(csobCardDetails('Místo: Kavárna U Mostu, Částka: 89,00 CZK 07.12.2026')).toMatchObject({ valueDate: '2026-12-07', merchant: 'Kavárna U Mostu', currency: 'CZK' });
+    expect(csobCardDetails(null)).toEqual({ valueDate: null, merchant: null, amount: null, currency: null });
+    // GPC and XML: no commas, no diacritics; GPC may cut the text inside the currency or the date.
+    for (const text of ['Misto: HOSTING HOSTING.TEST Castka: 8.2 USD 10.12.2026', 'Misto: HOSTING HOSTING.TEST Castka: 8.2 U SD 10.12.20 26']) {
+      const d = csobCardDetails(text);
+      expect([d.valueDate, d.merchant, d.amount?.toString(), d.currency]).toEqual(['2026-12-10', 'HOSTING HOSTING.TEST', '8.2', 'USD']);
+    }
   });
 });
 

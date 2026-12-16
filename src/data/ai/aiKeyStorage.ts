@@ -16,6 +16,7 @@ export interface StoredAiSettings {
   textEntryConsentGiven: boolean;
   chatConsentGiven: boolean;
   mailConsentGiven: boolean;
+  importConsentGiven: boolean;
 }
 
 export const EMPTY_STORED_AI_SETTINGS: StoredAiSettings = {
@@ -26,6 +27,7 @@ export const EMPTY_STORED_AI_SETTINGS: StoredAiSettings = {
   textEntryConsentGiven: false,
   chatConsentGiven: false,
   mailConsentGiven: false,
+  importConsentGiven: false,
 };
 
 /** Synchronous settings store (localStorage in the app, in memory in tests). */
@@ -60,6 +62,7 @@ function sanitize(value: unknown): StoredAiSettings {
     textEntryConsentGiven: v.textEntryConsentGiven === true,
     chatConsentGiven: v.chatConsentGiven === true,
     mailConsentGiven: v.mailConsentGiven === true,
+    importConsentGiven: v.importConsentGiven === true,
   };
 }
 

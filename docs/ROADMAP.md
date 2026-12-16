@@ -67,6 +67,8 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   `FIREFLY_URL`, HTTPS and a valid Firefly III token. Processed e-mails get the keyword `$LampyrisImported`
   (optionally \Seen or a move); without keyword support the browser keeps the processed Message-IDs. ZIPs are read in
   the browser (plain, ZipCrypto, WinZip AES). Tests: `npm run test:imap` and `e2e/imap.spec.ts` against GreenMail.
+  - `[x]` "Doplnit přes AI" in the review (files and e-mails): categories and budgets for rows without them, from the
+    user's own names, empty fields only, with its own consent (`import/AiCategories.tsx`, `data/ai/categorySuggestions.ts`).
   - `[x]` Card payments from the text of the e-mails, per rule: ČSOB with an exact parser (`email/csobCardMail.ts`), other
     banks through the AI with its own consent (`data/ai/mailPayments.ts`; account numbers masked, every amount must be
     in the text). The authorisation time in the notes keeps equal payments apart; a statement of the same sync wins.

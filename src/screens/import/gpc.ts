@@ -16,7 +16,7 @@
  *   type ("Odchozí úhrada okamžitá", "Trvalý příkaz elektronicky").
  * 078 / 079: messages of the preceding item (4-38 and 39-73, 35 characters each).
  *
- * Row texts: description = the counterparty name, else the message (078/079), else the payment type (076); the
+ * Row texts: description = the merchant of a card payment message ("Misto: … Castka: …"), else the counterparty name, else the message (078/079), else the payment type (076); the
  * external id = the 076 transaction id, else "account:document number" (unique within the file).
  *
  * Nothing is guessed: an unknown record, a non-numeric amount or date, an unknown accounting code, an item of
@@ -27,6 +27,7 @@
 import { t } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
 import { normalizeAccount } from './accountNumbers';
+import { csobCardMessage } from './csvStatements';
 import { fold, StatementError, type ParsedStatement, type StatementRow } from './statement';
 
 export const GPC_LINE_LENGTH = 128;
@@ -273,14 +274,15 @@ export function parseGpc(text: string): ParsedStatement {
     const message = item.messages.length > 0 ? item.messages.join(' ') : null;
     const reversal = item.reversal ? t('web_import_gpc_reversal') : null;
     const operation = item.paymentType ?? item.operationShort ?? reversal;
-    const description = counterpartyName ?? message ?? operation ?? item.name ?? t('web_import_default_description');
+    const card = csobCardMessage(message, item.currency);
+    const description = card?.merchant ?? counterpartyName ?? message ?? operation ?? item.name ?? t('web_import_default_description');
     const short = item.operationShort && (!item.paymentType || firstWord(item.operationShort) !== firstWord(item.paymentType)) ? item.operationShort : null;
     const notes = [reversal, item.paymentType, short, ...item.symbols, message !== description ? message : null].filter((x): x is string => !!x);
     const base = item.bankId ?? (item.document ? `${accountKey}:${item.document}` : null);
     return {
       index,
       date: item.date,
-      valueDate: item.valueDate ?? item.date,
+      valueDate: card?.valueDate ?? item.valueDate ?? item.date,
       amount: item.amount,
       currency: item.currency,
       counterpartyAccount: item.counterpartyAccount,
@@ -289,8 +291,8 @@ export function parseGpc(text: string): ParsedStatement {
       operation,
       bankCategory: null,
       externalId: base ? unique(base) : null,
-      foreignAmount: null,
-      foreignCurrency: null,
+      foreignAmount: card?.foreign?.amount ?? null,
+      foreignCurrency: card?.foreign?.currency ?? null,
       notes: notes.length > 0 ? [...new Set(notes)].join(' | ') : null,
     };
   });

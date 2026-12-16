@@ -155,7 +155,7 @@ describe('saveKey / setModel / removeKey', () => {
     expect(store.state.modelDisplayName).toBe('Gemini 3.5 Flash-Lite');
     expect(repo.getSettings()).toEqual({
       hasKey: true, modelId: 'gemini-3.5-flash-lite', modelDisplayName: 'Gemini 3.5 Flash-Lite',
-      consentGiven: false, textEntryConsentGiven: false, chatConsentGiven: false, mailConsentGiven: false,
+      consentGiven: false, textEntryConsentGiven: false, chatConsentGiven: false, mailConsentGiven: false, importConsentGiven: false,
     });
     expect(isAiReady(repo.getSettings())).toBe(true);
     expect(notified).toBe(1);

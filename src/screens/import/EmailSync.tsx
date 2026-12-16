@@ -5,12 +5,12 @@
  * by e-mail, with per-file errors that never block the other files. After the confirmed import, the e-mails whose
  * rows are all in Firefly III are acknowledged on the mail server (keyword $LampyrisImported, optionally \Seen or a
  * move); failed or partly imported ones stay for the next sync. An e-mail can also be skipped (acknowledged without
- * import) after a confirmation.
+ * import) after a confirmation. Each file can be imported alone (e.g. two card payments without the statement).
  *
  * EmailSyncEntry is the button on the import screen: only when the server has the feature on (IMAP_ENABLED), the page
  * is a secure context and a mailbox with rules is set up.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useAi } from '@/app/ai';
 import { aiErrorMessage } from '@/data/ai';
@@ -31,9 +31,10 @@ import { Badge, Card, InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { useMoneyString } from '@/ui/components/Money';
 import { ErrorState } from '@/ui/components/States';
+import { AiCategories } from './AiCategories';
 import { findAccountByNumber, normalizeAccount } from './accountNumbers';
 import { loadImportContext, writeImport } from './importData';
-import { canImport, planImport, rowsToImport, type ImportRow } from './importPlan';
+import { canImport, planImport, rowsToImport, withAiChoice, type ImportRow } from './importPlan';
 import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, isFresh, type Filter } from './ImportReview';
 import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type AiReader, type EmailFile, type PlannedFile } from './email/emailSync';
 import { statementsOfPayments } from './email/aiCardMail';
@@ -108,12 +109,18 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
   const [files, setFiles] = useState<FileState[]>([]);
   const [run, setRun] = useState(0);
   const [editing, setEditing] = useState<{ file: string; row: string } | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  /** The import to confirm: one file, or (null) everything selected. */
+  const [confirming, setConfirming] = useState<{ file: string | null } | null>(null);
+  /** The file the last import was started from; its outcome is shown there (null = at the end). */
+  const [importedFile, setImportedFile] = useState<string | null>(null);
+  /** Card payments the user chose over the same row of a statement. */
+  const [takenOver, setTakenOver] = useState<ReadonlySet<string>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
   const [acked, setAcked] = useState<Set<string>>(new Set());
   const [ackState, setAckState] = useState<{ done: number; local: boolean; kept: number; error: string | null } | null>(null);
   const [acking, setAcking] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const [skipping, setSkipping] = useState<string | null>(null);
   const planning = useRef(new Set<string>());
 
@@ -127,6 +134,9 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     setSummary(null);
     setAckState(null);
     setAcked(new Set());
+    setTakenOver(new Set());
+    setImportedFile(null);
+    setAiBusy(false);
     planning.current.clear();
     (async () => {
       const setup = getImapSetup();
@@ -229,10 +239,15 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
       })),
     [files],
   );
-  const repeats = useMemo(() => batchDuplicates(planned), [planned]);
+  const repeats = useMemo(() => batchDuplicates(planned, takenOver), [planned, takenOver]);
+  /** Rows of statements not imported yet: a card payment repeating one of them may be chosen instead. */
+  const yielding = useMemo(() => new Set(planned.flatMap((p) => (p.rows ?? []).filter((r) => !r.row.cardStamp && !r.duplicate).map((r) => rowId(p.key, r.key)))), [planned]);
   /** The rows as shown: a repeat of an earlier statement's row is not imported again. */
   const rowsOf = (f: FileState): ImportRow[] | null =>
-    f.rows?.map((r) => (repeats.has(rowId(f.key, r.key)) ? { ...r, batchDuplicate: true, selected: false } : r)) ?? null;
+    f.rows?.map((r) => {
+      const origin = repeats.get(rowId(f.key, r.key));
+      return origin === undefined ? r : { ...r, batchDuplicate: true, canTakeOver: !!r.row.cardStamp && !r.duplicate && yielding.has(origin), selected: false };
+    }) ?? null;
   const shownPlan: PlannedFile[] = planned.map((p, i) => ({ ...p, rows: p.rows ? rowsOf(files[i]) : null }));
 
   const selected = files.flatMap((f) => {
@@ -240,6 +255,9 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     const rows = f.plannedFor === f.accountId ? rowsOf(f) : null;
     return account && rows ? rowsToImport(rows).map((r) => ({ file: f, account, row: r })) : [];
   });
+  const selectedIn = (file: string | null) => (file === null ? selected : selected.filter((s) => s.file.key === file));
+  /** With one file the button at the end says the same. */
+  const perFile = files.filter((f) => f.statement).length > 1;
   const stillPlanning = files.some((f) => f.statement && f.accountId && f.plannedFor !== f.accountId);
   const open = messages.filter((m) => !acked.has(m.trackingId));
   const ackable = ackableMessages(
@@ -247,7 +265,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     shownPlan,
     repeats,
   );
-  const busy = progress !== null || acking;
+  const busy = progress !== null || acking || aiBusy;
 
   const updateFile = (key: string, change: (f: FileState) => FileState) => setFiles((current) => current.map((f) => (f.key === key ? change(f) : f)));
 
@@ -272,15 +290,19 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     }
   }
 
-  const runImport = async () => {
-    setConfirming(false);
+  const runImport = async (only: string | null) => {
+    setConfirming(null);
+    setImportedFile(only);
+    setSummary(null);
+    setAckState(null);
+    const chosen = selectedIn(only);
     const groups = new Map<string, { file: FileState; account: Account; rows: ImportRow[] }>();
-    for (const s of selected) {
+    for (const s of chosen) {
       const g = groups.get(s.file.key) ?? { file: s.file, account: s.account, rows: [] };
       g.rows.push(s.row);
       groups.set(s.file.key, g);
     }
-    const total = selected.length;
+    const total = chosen.length;
     let done = 0;
     let ok = 0;
     setProgress({ done: 0, total });
@@ -308,8 +330,10 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     setProgress(null);
     // Acknowledge what is now completely in Firefly III (computed from the new rows, not the old render).
     const nextPlanned: PlannedFile[] = nextFiles.map((f) => ({ key: f.key, messageKey: f.messageKey, accountId: f.accountId || null, rows: f.plannedFor === f.accountId ? f.rows : null, failed: !!f.error || !!f.contextError }));
-    const nextRepeats = batchDuplicates(nextPlanned);
-    const keys = ackableMessages(open.map((m) => m.trackingId), nextPlanned, nextRepeats);
+    const nextRepeats = batchDuplicates(nextPlanned, takenOver);
+    // An import of one file touches only its own e-mail.
+    const message = only === null ? null : files.find((f) => f.key === only)?.messageKey;
+    const keys = ackableMessages(open.map((m) => m.trackingId).filter((m) => message === null || m === message), nextPlanned, nextRepeats);
     if (keys.length > 0) await acknowledge(keys);
     else setAckState({ done: 0, local: false, kept: open.length, error: null });
   };
@@ -320,12 +344,36 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
   const editingAccount = editingFile ? accounts.find((a) => a.id === editingFile.accountId) : null;
   const editingRow = editingFile?.rows?.find((r) => r.key === editing?.row);
 
-  const confirmText = () => {
-    const names = [...new Set(selected.map((s) => s.account.name))].join(', ');
-    const income = sumText(selected.filter((s) => s.row.row.amount.gt(0)).map((s) => ({ amount: s.row.row.amount, currency: s.account.currency })), money);
-    const expenses = sumText(selected.filter((s) => s.row.row.amount.lt(0)).map((s) => ({ amount: s.row.row.amount.abs(), currency: s.account.currency })), money);
-    return t('web_imap_confirm_text', selected.length, income, expenses, names);
+  const confirmText = (file: string | null) => {
+    const chosen = selectedIn(file);
+    const names = [...new Set(chosen.map((s) => s.account.name))].join(', ');
+    const income = sumText(chosen.filter((s) => s.row.row.amount.gt(0)).map((s) => ({ amount: s.row.row.amount, currency: s.account.currency })), money);
+    const expenses = sumText(chosen.filter((s) => s.row.row.amount.lt(0)).map((s) => ({ amount: s.row.row.amount.abs(), currency: s.account.currency })), money);
+    return t('web_imap_confirm_text', chosen.length, income, expenses, names);
   };
+
+  const outcome = (
+    <>
+      {summary ? (
+        <InfoBanner
+          tone={summary.failed > 0 ? 'error' : 'success'}
+          text={[t('web_import_result_ok', summary.ok), summary.failed > 0 ? t('web_import_result_failed', summary.failed) : null].filter(Boolean).join(' ')}
+        />
+      ) : null}
+      {ackState ? (
+        <InfoBanner
+          tone={ackState.error ? 'error' : 'success'}
+          text={
+            ackState.error
+              ? t('web_imap_ack_failed', ackState.error)
+              : [ackState.done > 0 ? t('web_imap_ack_done', ackState.done) : null, ackState.local && ackState.done > 0 ? t('web_imap_ack_local') : null, ackState.kept > 0 ? t('web_imap_ack_kept', ackState.kept) : null]
+                  .filter(Boolean)
+                  .join(' ')
+          }
+        />
+      ) : null}
+    </>
+  );
 
   return (
     <div className="stack gap-16" style={{ paddingTop: 8, paddingBottom: 24 }}>
@@ -361,6 +409,25 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
       {phase.kind === 'ready' && phase.scan.truncated ? <InfoBanner tone="warning" text={t('web_imap_sync_truncated')} /> : null}
       {accountsError ? <ErrorState error={accountsError} /> : null}
 
+      {phase.kind === 'ready' ? (
+        <AiCategories
+          key={run}
+          rows={files.flatMap((f) => (f.accountId && f.plannedFor === f.accountId ? (rowsOf(f) ?? []).map((row) => ({ id: rowId(f.key, row.key), row })) : []))}
+          disabled={busy || stillPlanning}
+          busy={aiBusy}
+          onBusy={setAiBusy}
+          onChoices={(choices) =>
+            setFiles((current) =>
+              current.map((f) =>
+                f.rows?.some((r) => choices.has(rowId(f.key, r.key)))
+                  ? { ...f, rows: f.rows.map((r) => (choices.has(rowId(f.key, r.key)) ? withAiChoice(r, choices.get(rowId(f.key, r.key))!) : r)) }
+                  : f,
+              ),
+            )
+          }
+        />
+      ) : null}
+
       {messages.map((m) => {
         const mine = files.filter((f) => f.messageKey === m.trackingId);
         const done = acked.has(m.trackingId);
@@ -394,11 +461,26 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
                   onAccount={(id) => updateFile(f.key, (x) => ({ ...x, accountId: id, matched: false, rows: null, plannedFor: null, contextError: null, results: new Map() }))}
                   onRetry={() => updateFile(f.key, (x) => ({ ...x, plannedFor: null, contextError: null }))}
                   onFilter={(filter) => updateFile(f.key, (x) => ({ ...x, filter }))}
-                  onToggle={(key, value) => updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (r.key === key ? { ...r, selected: value } : r)) ?? null }))}
+                  onToggle={(key, value) => {
+                    const id = rowId(f.key, key);
+                    const row = rowsOf(f)?.find((r) => r.key === key);
+                    if (value ? row?.canTakeOver : takenOver.has(id))
+                      setTakenOver((current) => {
+                        const next = new Set(current);
+                        if (value) next.add(id);
+                        else next.delete(id);
+                        return next;
+                      });
+                    updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (r.key === key ? { ...r, selected: value } : r)) ?? null }));
+                  }}
                   onToggleAll={(value) =>
                     updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (isFresh(r) && canImport(r) && !repeats.has(rowId(x.key, r.key)) ? { ...r, selected: value } : r)) ?? null }))
                   }
                   onEdit={(row) => setEditing({ file: f.key, row })}
+                  selectedCount={selectedIn(f.key).length}
+                  importing={progress !== null && importedFile === f.key}
+                  onImport={perFile && rowsOf(f)?.some((r) => canImport(r) && isFresh(r)) ? () => setConfirming({ file: f.key }) : null}
+                  outcome={importedFile === f.key ? outcome : null}
                 />
               ))}
             </div>
@@ -406,24 +488,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
         );
       })}
 
-      {summary ? (
-        <InfoBanner
-          tone={summary.failed > 0 ? 'error' : 'success'}
-          text={[t('web_import_result_ok', summary.ok), summary.failed > 0 ? t('web_import_result_failed', summary.failed) : null].filter(Boolean).join(' ')}
-        />
-      ) : null}
-      {ackState ? (
-        <InfoBanner
-          tone={ackState.error ? 'error' : 'success'}
-          text={
-            ackState.error
-              ? t('web_imap_ack_failed', ackState.error)
-              : [ackState.done > 0 ? t('web_imap_ack_done', ackState.done) : null, ackState.local && ackState.done > 0 ? t('web_imap_ack_local') : null, ackState.kept > 0 ? t('web_imap_ack_kept', ackState.kept) : null]
-                  .filter(Boolean)
-                  .join(' ')
-          }
-        />
-      ) : null}
+      {importedFile === null ? outcome : null}
 
       {phase.kind === 'ready' && open.length > 0 ? (
         <div className="imp-actions">
@@ -444,7 +509,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
               {t('web_imap_mark_processed', ackable.length)}
             </Button>
           ) : (
-            <Button icon="UploadFile" disabled={selected.length === 0 || stillPlanning || busy} busy={progress !== null || acking} onClick={() => setConfirming(true)}>
+            <Button icon="UploadFile" disabled={selected.length === 0 || stillPlanning || busy} busy={(progress !== null && importedFile === null) || acking} onClick={() => setConfirming({ file: null })}>
               {t('web_import_import_button', selected.length)}
             </Button>
           )}
@@ -465,7 +530,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
         />
       ) : null}
       {confirming ? (
-        <ConfirmDialog title={t('web_import_confirm_title')} icon="UploadFile" text={confirmText()} confirmLabel={t('web_import_confirm')} onConfirm={() => void runImport()} onDismiss={() => setConfirming(false)} />
+        <ConfirmDialog title={t('web_import_confirm_title')} icon="UploadFile" text={confirmText(confirming.file)} confirmLabel={t('web_import_confirm')} onConfirm={() => void runImport(confirming.file)} onDismiss={() => setConfirming(null)} />
       ) : null}
       {skipping ? (
         <ConfirmDialog
@@ -497,6 +562,12 @@ function EmailFileView(props: {
   onToggle: (key: string, value: boolean) => void;
   onToggleAll: (value: boolean) => void;
   onEdit: (rowKey: string) => void;
+  selectedCount: number;
+  importing: boolean;
+  /** Imports only this file; null when there is nothing to import in it. */
+  onImport: (() => void) | null;
+  /** The outcome of the import started here. */
+  outcome: ReactNode;
 }) {
   const { file: f } = props;
   const account = props.accounts.find((a) => a.id === f.accountId) ?? null;
@@ -552,6 +623,12 @@ function EmailFileView(props: {
           onEdit={props.onEdit}
         />
       ) : null}
+      {props.onImport ? (
+        <Button variant="tonal" icon="UploadFile" disabled={props.busy || props.selectedCount === 0} busy={props.importing} onClick={props.onImport} style={{ alignSelf: 'flex-end' }}>
+          {t('web_imap_import_file', props.selectedCount)}
+        </Button>
+      ) : null}
+      {props.outcome}
     </div>
   );
 }

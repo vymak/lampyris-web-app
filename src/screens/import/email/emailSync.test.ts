@@ -169,6 +169,17 @@ describe('batchDuplicates with card payments from e-mails', () => {
     expect([...batchDuplicates([mail, statement])]).toEqual([[rowId('mail', '0'), rowId('st', '0')]]);
   });
 
+  it('gives way to a card payment the user took over or imported alone, but not once the statement is imported', () => {
+    const payment = card('0', '-45', '15.12.2026 08:00:00');
+    const booked = row('0', '-45', { id: 'A', date: '2026-12-15' });
+    const done = (r: ImportRow): ImportRow => ({ ...r, duplicate: { group: { id: 'new' } as unknown as TransactionGroup, reason: 'imported' }, selected: false });
+    const pair = (c: ImportRow, s: ImportRow) => [file('mail', 'm1', '1', [c]), file('st', 'm2', '1', [s])];
+    const chosen = new Set([rowId('mail', '0')]);
+    expect([...batchDuplicates(pair(payment, booked), chosen)]).toEqual([[rowId('st', '0'), rowId('mail', '0')]]);
+    expect([...batchDuplicates(pair(done(payment), booked))]).toEqual([[rowId('st', '0'), rowId('mail', '0')]]);
+    expect([...batchDuplicates(pair(payment, done(booked)), chosen)]).toEqual([[rowId('mail', '0'), rowId('st', '0')]]);
+  });
+
   it('does not match another account, and the same authorisation in two e-mails counts once', () => {
     const one = file('a', 'm1', '1', [card('0', '-45', '15.12.2026 08:00:00')]);
     const again = file('b', 'm2', '1', [card('0', '-45', '15.12.2026 08:00:00')]);

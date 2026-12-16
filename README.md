@@ -85,7 +85,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
   earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
-- **Statements from e-mail** (optional, see below): the import fetches the statements your bank e-mails you.
+- **Statements from e-mail** (optional, see below): the import fetches the statements your bank e-mails you; import
+  all of them at once or each one alone.
 - **Receipts by drag and drop or Ctrl+V**: drop an image or PDF anywhere on the transaction editor or the transaction
   detail, or paste a screenshot or copied image, and it is attached (in a text field Ctrl+V still pastes text). With
   the AI set up, the editor offers **Vytěžit** right away.
@@ -159,7 +160,7 @@ LAN address) the app does not offer the feature at all. PDF statements are not r
 
 With your own [Google AI Studio](https://aistudio.google.com/app/apikey) key (**Settings → Artificial intelligence**)
 the web version reads receipts and invoices (a photo or PDF), turns a typed or dictated sentence into a transaction,
-suggests rules for uncategorised transactions and answers questions about your data in a chat. Unlike the Android
+suggests rules for uncategorised transactions, fills in missing categories and budgets in the import review and answers questions about your data in a chat. Unlike the Android
 app, no purchase is needed. Each feature asks for its own consent before anything is sent; the browser then talks to
 the Google Gemini API directly (the key never passes through the Lampyris container) and the chat can only read your
 data, never change it. The key is stored encrypted in the browser like the Firefly III token.

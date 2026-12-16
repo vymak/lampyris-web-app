@@ -190,6 +190,7 @@ export function Review(props: {
 function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: ImportRow; account: Account; result: BulkItemResult | null; busy: boolean; onToggle: (key: string, value: boolean) => void; onEdit: (key: string) => void }) {
   const money = useMoneyString();
   const importable = canImport(r);
+  const selectable = importable || !!r.canTakeOver;
   const counterparty =
     r.type === 'TRANSFER' && r.transferAccount
       ? t(r.row.amount.lt(0) ? 'web_import_status_transfer_out' : 'web_import_status_transfer_in', r.transferAccount.name)
@@ -204,7 +205,7 @@ function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: I
           className="lp-checkbox"
           aria-label={t('web_import_select_row', r.description)}
           checked={r.selected && importable}
-          disabled={busy || !importable}
+          disabled={busy || !selectable}
           onChange={(e) => onToggle(r.key, e.target.checked)}
         />
       </td>
@@ -235,7 +236,7 @@ function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: I
           <div className="imp-desc">
             <span>{r.categoryName || t('data_no_category')}</span>
             {r.type === 'WITHDRAWAL' ? <span className="imp-sub">{r.budgetName ?? t('data_no_budget')}</span> : null}
-            {r.suggestedBy ? <span className="imp-sub">{t(r.suggestedBy === 'rule' ? 'web_import_suggested_rule' : 'web_import_suggested_history')}</span> : null}
+            {r.suggestedBy ? <span className="imp-sub">{t(`web_import_suggested_${r.suggestedBy}`)}</span> : null}
           </div>
         )}
       </td>

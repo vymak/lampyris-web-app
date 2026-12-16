@@ -5,6 +5,7 @@
  * XML statement is recognised by its IBAN.
  */
 import { accountBalance, expect, go, openDemo, test, title, txRow } from './demo';
+import { fakeCategories, presetAi } from './fakeGemini';
 import { camt053Xml, csobCsv, encodeCp1250, encodeUtf8, gpcFile } from '../src/screens/import/testStatements';
 
 /** A day two days back (never in the future in any time zone). */
@@ -26,6 +27,34 @@ const csv = csobCsv({
   ],
 });
 const file = { name: 'vypis-csob.csv', mimeType: 'text/csv', buffer: Buffer.from(encodeCp1250(csv)) };
+
+test('the AI fills in categories and budgets; income gets no budget, a declined consent sends nothing', async ({ page }) => {
+  await presetAi(page);
+  const sent = await fakeCategories(page, 'Restaurace a kavárny');
+  await openDemo(page);
+  await go(page, '/import');
+  await page.getByLabel('Soubor výpisu').setInputFiles(file);
+  const button = page.getByRole('button', { name: 'Doplnit přes AI' });
+  await button.click();
+  const consent = page.getByRole('dialog', { name: 'Odesílat transakce do Googlu?' });
+  await consent.getByRole('button', { name: 'Zrušit' }).click();
+  expect(sent).toHaveLength(0);
+  await button.click();
+  await consent.getByRole('button', { name: 'Rozumím a souhlasím' }).click();
+  await expect(page.getByText('AI doplnila kategorie: 2, rozpočty: 1.', { exact: false })).toBeVisible();
+  expect(sent[0]).toContain(CARD);
+  expect(sent[0]).not.toContain(TRANSFER);
+  await expect(button).toHaveCount(0); // nothing is missing any more
+  await expect(page.getByText('navrhla AI')).toHaveCount(2);
+});
+
+test('without the AI set up the import offers no AI button', async ({ page }) => {
+  await openDemo(page);
+  await go(page, '/import');
+  await page.getByLabel('Soubor výpisu').setInputFiles(file);
+  await expect(page.getByText('Nové: 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Doplnit přes AI' })).toHaveCount(0);
+});
 
 test('a ČSOB statement is imported into the demo and found again on a re-import', async ({ page }) => {
   await openDemo(page);

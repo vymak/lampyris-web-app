@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Account, Currency, Rule, TransactionGroup, TransactionSplit, TransactionType } from '@/domain/models';
 import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
-import { draftOf, planImport, rowsToImport, type ImportContext } from './importPlan';
+import { draftOf, needsCategory, planImport, rowsToImport, withAiChoice, type ImportContext } from './importPlan';
 import type { StatementRow } from './statement';
 import { HistoryIndex, ruleHint, sameParty, simplify } from './suggestions';
 
@@ -56,6 +56,29 @@ const ctx = (over: Partial<ImportContext> = {}): ImportContext => ({
   ...over,
 });
 
+describe('the choices of the AI', () => {
+  const choice = { category: 'Restaurace', budget: { id: '7', name: 'Domácnost' } };
+
+  it('fill only empty fields', () => {
+    const [r] = planImport([row(0, '2026-12-02', '-50')], ctx());
+    expect(needsCategory(r)).toBe(true);
+    expect(withAiChoice(r, choice)).toMatchObject({ categoryName: 'Restaurace', budgetId: '7', budgetName: 'Domácnost', suggestedBy: 'ai' });
+    expect(withAiChoice({ ...r, categoryName: 'Knihy' }, choice)).toMatchObject({ categoryName: 'Knihy', budgetId: '7' });
+    const complete = { ...r, categoryName: 'Knihy', budgetId: '8' };
+    expect(needsCategory(complete)).toBe(false);
+    expect(withAiChoice(complete, choice)).toBe(complete);
+    expect(withAiChoice(r, { category: null, budget: null })).toBe(r);
+  });
+
+  it('give income no budget and leave transfers and duplicates alone', () => {
+    const plan = planImport([row(0, '2026-12-02', '50'), row(1, '2026-12-02', '-9', { counterpartyAccount: '283746519/0300' })], ctx());
+    expect(withAiChoice(plan[0], choice)).toMatchObject({ categoryName: 'Restaurace', budgetId: '' });
+    expect(plan[1].type).toBe('TRANSFER');
+    expect(needsCategory(plan[1])).toBe(false);
+    expect(needsCategory({ ...plan[0], batchDuplicate: true })).toBe(false);
+  });
+});
+
 describe('card payments from e-mails', () => {
   const card = (index: number, time: string) => row(index, '2026-12-15', '-45', { valueDate: null, cardStamp: `15.12.2026 ${time}`, notes: `Platba kartou | Autorizace 15.12.2026 ${time}` });
   const stored = (time: string) => tx('WITHDRAWAL', '2026-12-15', '45', { notes: `Platba kartou *1234 | Autorizace 15.12.2026 ${time}` });
@@ -76,6 +99,22 @@ describe('card payments from e-mails', () => {
   it('are stored with their time', () => {
     const [r] = planImport([card(0, '15:04:59')], ctx());
     expect(draftOf(r, CHECKING).splits[0].date).toMatch(/^2026-12-15T15:04:00/);
+  });
+});
+
+describe('payments booked days later', () => {
+  it('match by the day of the purchase', () => {
+    const typed = tx('WITHDRAWAL', '2026-12-10', '189.25', { destinationName: 'Hosting' });
+    const [r] = planImport([row(0, '2026-12-14', '-189.25', { valueDate: '2026-12-10', externalId: 'B-1', description: 'HOSTING HOSTING.TEST' })], ctx({ existing: [typed] }));
+    expect([r.duplicate?.group.id, r.duplicate?.reason, r.selected]).toEqual([typed.id, 'amountDate', false]);
+  });
+
+  it('are flagged up to 7 days away at the same counterparty, never matched silently', () => {
+    const typed = tx('WITHDRAWAL', '2026-12-07', '189.25', { destinationName: 'Hosting' });
+    const plan = (date: string, description = 'HOSTING HOSTING.TEST') => planImport([row(0, date, '-189.25', { description })], ctx({ existing: [typed] }))[0];
+    expect([plan('2026-12-14').duplicate, plan('2026-12-14').nearMatch?.id, plan('2026-12-14').selected]).toEqual([null, typed.id, false]);
+    expect(plan('2026-12-15').nearMatch).toBeNull();
+    expect(plan('2026-12-14', 'Pekárna').nearMatch).toBeNull();
   });
 });
 

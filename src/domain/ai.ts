@@ -34,6 +34,8 @@ export interface AiSettings {
   chatConsentGiven: boolean;
   /** Texts of the payment e-mails a rule picks for the AI may be sent (web only). */
   mailConsentGiven: boolean;
+  /** Texts and amounts of imported transactions may be sent to suggest categories and budgets (web only). */
+  importConsentGiven: boolean;
 }
 
 export const isAiReady = (s: AiSettings) => s.hasKey && s.modelId !== null;
@@ -104,6 +106,13 @@ export interface RuleCandidate {
   amount: Big;
   /** "withdrawal", "deposit" or "transfer". */
   type: string;
+}
+
+/** The category and budget the AI chose for one transaction: names from the given lists, or null when none fits. */
+export interface CategorySuggestion {
+  id: string;
+  category: string | null;
+  budget: string | null;
 }
 
 /** A rule proposed by the AI: one trigger and one action from a safe subset of Firefly III keys. */
@@ -216,6 +225,7 @@ export interface AiRepository {
   setTextEntryConsent(given: boolean): Promise<void>;
   setChatConsent(given: boolean): Promise<void>;
   setMailConsent(given: boolean): Promise<void>;
+  setImportConsent(given: boolean): Promise<void>;
 
   /** Reads a receipt or invoice: a JPEG (downscaled to ~1600 px) or a PDF. */
   scanReceipt(document: Blob, categories: string[], preferredCurrency: string | null, mimeType?: string): Promise<ReceiptScan>;
@@ -223,6 +233,8 @@ export interface AiRepository {
   parseTransaction(text: string, context: TransactionParseContext): Promise<ParsedTransaction>;
   /** Proposes rules for uncategorised transactions; invalid proposals are dropped. */
   suggestRules(transactions: RuleCandidate[], categories: string[], budgets: string[]): Promise<RuleSuggestion[]>;
+  /** Chooses a category and (for expenses) a budget for each transaction, at most MAX_CANDIDATES of them per call. */
+  suggestCategories(transactions: RuleCandidate[], categories: string[], budgets: string[]): Promise<CategorySuggestion[]>;
   /** Reads every completed card payment in the text of a bank's e-mail (account numbers are masked before sending). */
   readMailPayments(text: string): Promise<MailPayment[]>;
   /** One chat turn with read-only tool calls (bounded rounds) until the model answers in text. */

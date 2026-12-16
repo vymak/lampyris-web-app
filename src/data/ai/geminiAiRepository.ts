@@ -13,7 +13,7 @@
  * function throws AiError only (plus an AbortError DOMException when the caller's signal aborts a chat).
  */
 import {
-  AiError, type AiModel, type AiRepository, type AiSettings, type ChatAnswer, type ChatContext, type ChatHistory, type ChatToolbox, type MailPayment,
+  AiError, type AiModel, type AiRepository, type AiSettings, type ChatAnswer, type ChatContext, type ChatHistory, type ChatToolbox, type CategorySuggestion, type MailPayment,
   type JsonObject, type ParsedTransaction, RECEIPT_JPEG, RECEIPT_PDF, type ReceiptScan, type RuleCandidate, type RuleSuggestion,
   type TransactionParseContext,
 } from '@/domain/ai';
@@ -24,6 +24,7 @@ import * as chat from './chatRequests';
 import { aiErrors, fromHttp } from './geminiErrors';
 import { receiptRequest, receiptThinkingLevel, smokeTestRequest } from './geminiRequests';
 import { isJsonObject } from './json';
+import { categoryRequest, toCategorySuggestions } from './categorySuggestions';
 import { mailPaymentsRequest, maskedMail, toMailPayments } from './mailPayments';
 import { type GeminiModelDto, MODEL_ID, receiptModels } from './modelCatalog';
 import { NameChoices, ReceiptCategories } from './nameChoices';
@@ -71,6 +72,7 @@ const settingsOf = (stored: StoredAiSettings): AiSettings => ({
   textEntryConsentGiven: stored.textEntryConsentGiven,
   chatConsentGiven: stored.chatConsentGiven,
   mailConsentGiven: stored.mailConsentGiven,
+  importConsentGiven: stored.importConsentGiven,
 });
 
 const sameSettings = (a: AiSettings, b: AiSettings) =>
@@ -80,7 +82,8 @@ const sameSettings = (a: AiSettings, b: AiSettings) =>
   a.consentGiven === b.consentGiven &&
   a.textEntryConsentGiven === b.textEntryConsentGiven &&
   a.chatConsentGiven === b.chatConsentGiven &&
-  a.mailConsentGiven === b.mailConsentGiven;
+  a.mailConsentGiven === b.mailConsentGiven &&
+  a.importConsentGiven === b.importConsentGiven;
 
 const label = (model: AiModel) => model.displayName.trim() || model.id;
 
@@ -201,6 +204,10 @@ export class GeminiAiRepository implements AiRepository {
     this.updateStore((s) => ({ ...s, mailConsentGiven: given }));
   }
 
+  async setImportConsent(given: boolean): Promise<void> {
+    this.updateStore((s) => ({ ...s, importConsentGiven: given }));
+  }
+
   // ---- Features ----
 
   async scanReceipt(document: Blob, categories: string[], preferredCurrency: string | null, mimeType?: string): Promise<ReceiptScan> {
@@ -268,6 +275,20 @@ export class GeminiAiRepository implements AiRepository {
       ruleSuggestionRequest(batch, categoryChoices, budgetChoices, thinking),
     );
     return parseRuleSuggestions(answerJson(body), batch, categoryChoices, budgetChoices);
+  }
+
+  async suggestCategories(transactions: RuleCandidate[], categories: string[], budgets: string[]): Promise<CategorySuggestion[]> {
+    const saved = await this.savedConfig();
+    const modelId = saved.modelId;
+    if (modelId === null) throw aiErrors.notConfigured();
+    const batch = new RuleBatch(transactions);
+    const categoryChoices = new NameChoices(categories);
+    const budgetChoices = new NameChoices(budgets);
+    if (batch.rows.length === 0 || (categoryChoices.isEmpty && budgetChoices.isEmpty)) return [];
+    const body = await this.generateStructured(saved.key, modelId, true, (thinking, inPrompt) =>
+      categoryRequest(batch, inPrompt ? categoryChoices.listedInPrompt() : categoryChoices, inPrompt ? budgetChoices.listedInPrompt() : budgetChoices, thinking),
+    );
+    return toCategorySuggestions(answerJson(body), batch, categoryChoices, budgetChoices);
   }
 
   async readMailPayments(text: string): Promise<MailPayment[]> {

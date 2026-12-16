@@ -2,7 +2,7 @@
  * The review plan of a statement import (the firefly-import-statement skill's logic):
  * 1. duplicates in three layers: the same external_id; the same signed amount within ±3 days of the booking or the
  *    value date (a group with ANOTHER external id is never matched automatically); near matches (that group with
- *    another id, or the same counterparty with another amount) are flagged, unselected, for a manual decision;
+ *    another id, the same counterparty with another amount, or with this amount within 7 days) are flagged, unselected, for a manual decision;
  * 2. transfers: a counterparty account that is another own asset account makes a transfer (out = from the statement
  *    account, in = to it), so a transfer already stored from the other account's statement is found as a duplicate;
  * 3. suggestions: rules first (the server runs them on store anyway), then earlier transactions of the counterparty;
@@ -17,13 +17,18 @@ import { HistoryIndex, ruleHint, sameParty, type Hint } from './suggestions';
 
 /** Days a booking may be away from an existing transaction's date and still be the same payment. */
 export const DAY_TOLERANCE = 3;
+/**
+ * The same amount at the same counterparty up to this many days away is only flagged for the user: a late booking, or
+ * the next payment of a weekly habit.
+ */
+export const NEAR_DAYS = 7;
 
 export interface ImportContext {
   /** The account the statement belongs to. */
   account: Account;
   /** Every asset account (to recognise transfers). */
   ownAccounts: readonly Account[];
-  /** Transactions of [account] around the statement period (start - 3 days .. end + 3 days). */
+  /** Transactions of [account] around the statement period (see existingRange). */
   existing: readonly TransactionGroup[];
   /** Earlier transactions (any account) for the suggestions. */
   history: readonly TransactionGroup[];
@@ -53,10 +58,12 @@ export interface ImportRow {
   /** Name of [budgetId] for display. */
   budgetName: string | null;
   notes: string;
-  suggestedBy: Hint['source'] | null;
+  suggestedBy: Hint['source'] | 'ai' | null;
   selected: boolean;
   /** E-mail sync: the same payment is in an earlier statement of this sync and is imported from there. */
   batchDuplicate?: boolean;
+  /** A [batchDuplicate] card payment the user may still choose: the statement's row then gives way to it. */
+  canTakeOver?: boolean;
 }
 
 const externalIdsOf = (g: TransactionGroup) => g.splits.map((s) => s.externalId?.trim()).filter((x): x is string => !!x);
@@ -66,10 +73,10 @@ function counterpartyOfGroup(g: TransactionGroup, accountId: string): string | n
   return s.sourceId === accountId ? s.destinationName : s.sourceName;
 }
 
-function withinDays(date: LocalDate | null, groupDate: LocalDate): number | null {
+function withinDays(date: LocalDate | null, groupDate: LocalDate, tolerance = DAY_TOLERANCE): number | null {
   if (!date) return null;
   const d = Math.abs(daysBetween(date, groupDate));
-  return d <= DAY_TOLERANCE ? d : null;
+  return d <= tolerance ? d : null;
 }
 
 /** Both are card payments from e-mails, authorised at different times: two payments, however similar. */
@@ -123,7 +130,7 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
     const type: ImportRow['type'] = transferAccount ? 'TRANSFER' : row.amount.lt(0) ? 'WITHDRAWAL' : 'DEPOSIT';
     // Layer 3, for a manual decision: (a) the same amount and date but ANOTHER bank id: a different payment, or the
     // same payment imported before from another format of the bank (CSV vs GPC vs XML ids may differ); (b) a similar
-    // transaction (same counterparty, another amount). Transfers only by (a): regular transfers to the same own
+    // transaction (same counterparty, another amount, or the same amount up to NEAR_DAYS away). Transfers only by (a): regular transfers to the same own
     // account would all look "similar".
     const nearMatch = duplicate
       ? null
@@ -132,7 +139,8 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
           const day = dateOf(g.splits[0].date);
           const sameAmount = groupSignedAmount(g, accountId).eq(row.amount);
           if (sameAmount && (withinDays(row.date, day) !== null || withinDays(row.valueDate, day) !== null)) return true;
-          if (type === 'TRANSFER' || withinDays(row.date, day) === null) return false;
+          const tolerance = sameAmount ? NEAR_DAYS : DAY_TOLERANCE;
+          if (type === 'TRANSFER' || (withinDays(row.date, day, tolerance) === null && withinDays(row.valueDate, day, tolerance) === null)) return false;
           const party = counterpartyOfGroup(g, accountId);
           return [row.counterpartyName, row.description].some((x) => sameParty(x, party) || sameParty(x, g.splits[0].description));
         }) ?? null);
@@ -168,9 +176,28 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
   });
 }
 
+/** Whether the AI may be asked about the row: it will be imported and its category (or an expense's budget) is empty. */
+export const needsCategory = (r: ImportRow) =>
+  !r.duplicate && !r.batchDuplicate && r.type !== 'TRANSFER' && (r.categoryName.trim() === '' || (r.type === 'WITHDRAWAL' && r.budgetId === ''));
+
+/** [r] with the AI's choice in its EMPTY fields only: rules, earlier transactions and the user always win. */
+export function withAiChoice(r: ImportRow, choice: { category: string | null; budget: Suggestion | null }): ImportRow {
+  if (!needsCategory(r)) return r;
+  const category = r.categoryName.trim() === '' ? choice.category : null;
+  const budget = r.type === 'WITHDRAWAL' && r.budgetId === '' && choice.budget?.id ? choice.budget : null;
+  if (!category && !budget) return r;
+  return {
+    ...r,
+    ...(category ? { categoryName: category } : {}),
+    ...(budget ? { budgetId: budget.id!, budgetName: budget.name } : {}),
+    suggestedBy: 'ai',
+  };
+}
+
 /** The date range of transactions to load for duplicate checks. */
 export function existingRange(start: LocalDate, end: LocalDate): [LocalDate, LocalDate] {
-  return [addDays(start, -DAY_TOLERANCE), addDays(end, DAY_TOLERANCE)];
+  // A card payment may have been made several days before the first booking day of the statement.
+  return [addDays(start, -2 * NEAR_DAYS), addDays(end, NEAR_DAYS)];
 }
 
 /** The transaction to create for [r] on [account]. */

@@ -27,6 +27,25 @@ const withLine = (text: string, index: number, change: (line: string) => string)
 };
 const put = (line: string, from: number, value: string) => line.slice(0, from - 1) + value + line.slice(from - 1 + value.length);
 
+describe('card payments of ČSOB', () => {
+  it('take the merchant, the day of the purchase and the foreign amount from the message', () => {
+    const text = 'Misto: HOSTING HOSTING.TEST Castka: 8.2 USD 10.12.2026';
+    const s = parseStatementText(gpcFile({
+      account: '283746519', name: 'X',
+      statements: [{ number: 1, date: '2026-12-15', opening: '1000.00', items: [{ date: '2026-12-14', amount: '-189.25', document: '7', texts: [text.slice(0, 35), text.slice(35)] }] }],
+    }));
+    const [r] = s.rows;
+    expect([r.date, r.valueDate, r.description, r.foreignAmount?.toString(), r.foreignCurrency]).toEqual(['2026-12-14', '2026-12-10', 'HOSTING HOSTING.TEST', '8.2', 'USD']);
+    expect(r.notes).toContain('Castka: 8.2 USD');
+  });
+
+  it('are read the same way from XML', () => {
+    const xml = camt053Xml({ iban: 'CZ9203000000000283746519', from: '2026-12-01', to: '2026-12-15', statements: [[{ date: '2026-12-14', amount: '-189.25', id: 'C-1', message: 'Misto: HOSTING HOSTING.TEST Castka: 8.2 USD 10.12.2026' }]] });
+    const [r] = parseStatementText(xml).rows;
+    expect([r.date, r.valueDate, r.description, r.foreignAmount?.toString(), r.foreignCurrency]).toEqual(['2026-12-14', '2026-12-10', 'HOSTING HOSTING.TEST', '8.2', 'USD']);
+  });
+});
+
 describe('GPC', () => {
   it('writes records of exactly 128 characters (fixture check)', () => {
     expect(lines(GPC_SAMPLE).filter((l) => l !== '').every((l) => l.length === 128)).toBe(true);

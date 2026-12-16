@@ -86,7 +86,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   převody mezi vlastními účty, navrhne kategorii, rozpočet a protistranu z vašich pravidel a dřívějších transakcí
   a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
   zůstatky, odmítne i s řádkem a důvodem.
-- **Výpisy z e-mailu** (volitelně, viz níže): import si stáhne výpisy, které vám banka posílá e-mailem.
+- **Výpisy z e-mailu** (volitelně, viz níže): import si stáhne výpisy, které vám banka posílá e-mailem; importovat
+  jde všechny najednou, nebo každý zvlášť.
 - **Účtenky přetažením nebo přes Ctrl+V**: obrázek nebo PDF přetažený kamkoli na editor transakce nebo na detail
   transakce, případně vložený snímek obrazovky či zkopírovaný obrázek, se přidá jako příloha (v textovém poli vloží
   Ctrl+V dál text). S nastavenou AI nabídne editor hned **Vytěžit**.
@@ -159,7 +160,7 @@ aplikace funkci vůbec nenabídne. Výpisy v PDF se nečtou.
 
 S vlastním klíčem z [Google AI Studio](https://aistudio.google.com/app/apikey) (**Nastavení → Umělá inteligence**)
 webová verze přečte účtenku nebo fakturu (fotku i PDF), zapíše transakci z napsané nebo nadiktované věty, navrhne
-pravidla pro transakce bez kategorie a odpoví na otázky o vašich datech v chatu. Na rozdíl od aplikace pro Android
+pravidla pro transakce bez kategorie, doplní chybějící kategorie a rozpočty v kontrole importu a odpoví na otázky o vašich datech v chatu. Na rozdíl od aplikace pro Android
 není potřeba žádný nákup. Každá funkce si před prvním odesláním řekne o vlastní souhlas; prohlížeč pak komunikuje
 přímo s Google Gemini API (klíč kontejnerem Lampyris neprochází) a chat data jen čte, nikdy je nemění. Klíč je
 v prohlížeči uložený šifrovaně stejně jako token Firefly III.

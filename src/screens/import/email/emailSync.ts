@@ -130,9 +130,10 @@ export const rowId = (fileKey: string, rowKey: string) => `${fileKey}#${rowKey}`
  * within the duplicate tolerance of days).
  *
  * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that amount
- * within the tolerance (each row stands for one payment), wherever the statement is in [files].
+ * within the tolerance (each row stands for one payment), wherever the statement is in [files]. For the card rows in [takenOver] it is the
+ * other way round: the statement row (unless already imported) repeats them, so only the card payment is imported.
  */
-export function batchDuplicates(files: readonly PlannedFile[]): Map<string, string> {
+export function batchDuplicates(files: readonly PlannedFile[], takenOver: ReadonlySet<string> = new Set()): Map<string, string> {
   const out = new Map<string, string>();
   const seen = new Map<string, string>();
   const transfers: { id: string; from: string; to: string; amount: string; date: string }[] = [];
@@ -177,7 +178,7 @@ export function batchDuplicates(files: readonly PlannedFile[]): Map<string, stri
         continue;
       }
       seen.set(signature, id);
-      let best: { id: string; days: number } | null = null;
+      let best: { id: string; days: number; imported: boolean } | null = null;
       for (const other of files) {
         if (other.accountId !== file.accountId) continue;
         for (const s of other.rows ?? []) {
@@ -185,12 +186,14 @@ export function batchDuplicates(files: readonly PlannedFile[]): Map<string, stri
           if (s.row.cardStamp || taken.has(otherId) || out.has(otherId) || !s.row.amount.eq(r.row.amount)) continue;
           if (s.duplicate && s.duplicate.reason !== 'imported') continue;
           const days = Math.min(...[s.row.date, s.row.valueDate].filter((d) => d !== null).map((d) => Math.abs(daysBetween(d, r.row.date))));
-          if (days <= DAY_TOLERANCE && (!best || days < best.days)) best = { id: otherId, days };
+          if (days <= DAY_TOLERANCE && (!best || days < best.days)) best = { id: otherId, days, imported: s.duplicate !== null };
         }
       }
       if (best) {
         taken.add(best.id);
-        out.set(id, best.id);
+        // A card payment imported in this sync keeps its statement row a repeat.
+        if (!best.imported && (takenOver.has(id) || r.duplicate)) out.set(best.id, id);
+        else out.set(id, best.id);
       }
     }
   }

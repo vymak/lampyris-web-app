@@ -25,9 +25,10 @@ import { Screen } from '@/ui/components/Screen';
 import { ErrorState } from '@/ui/components/States';
 import { findAccountByNumber, normalizeAccount } from './accountNumbers';
 import { loadImportContext, writeImport } from './importData';
-import { canImport, planImport, rowsToImport, type ImportRow } from './importPlan';
+import { canImport, planImport, rowsToImport, type ImportRow, withAiChoice } from './importPlan';
 import { parseStatementFile, type TextEncoding } from './parseStatement';
 import type { ParsedStatement } from './statement';
+import { AiCategories } from './AiCategories';
 import { BalanceCheck, ConfirmImport, FORMAT_LABEL, Review, RowEditDialog, StatementCard, fileErrorText, formatPeriodOf, isFresh, type Filter } from './ImportReview';
 import { EmailSync, EmailSyncEntry } from './EmailSync';
 import './import.css';
@@ -63,6 +64,7 @@ export default function ImportScreen() {
   const [results, setResults] = useState<Map<string, BulkItemResult>>(new Map());
   const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
   const [balance, setBalance] = useState<Big | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [emailMode, setEmailMode] = useState(false);
   // ?email=1 (the quick search's "Synchronizovat z e-mailu", src/screens/palette) starts the e-mail sync right away.
   const [search, setSearch] = useSearchParams();
@@ -115,6 +117,8 @@ export default function ImportScreen() {
     }
     const n = ++seq.current;
     setRows(null);
+    // A question to the AI about the previous rows is abandoned with them.
+    setAiBusy(false);
     setContextError(null);
     const start = statement.start ?? statement.rows[0].date;
     const end = statement.end ?? statement.rows[statement.rows.length - 1].date;
@@ -199,13 +203,23 @@ export default function ImportScreen() {
         ) : null}
         {contextError ? <ErrorState error={contextError} onRetry={() => setContextRun((x) => x + 1)} /> : null}
         {file && account && rows ? (
+          <AiCategories
+            key={`${file.name}|${accountId}|${contextRun}`}
+            rows={rows.map((row) => ({ id: row.key, row }))}
+            disabled={progress !== null}
+            busy={aiBusy}
+            onBusy={setAiBusy}
+            onChoices={(choices) => setRows((current) => current?.map((r) => (choices.has(r.key) ? withAiChoice(r, choices.get(r.key)!) : r)) ?? null)}
+          />
+        ) : null}
+        {file && account && rows ? (
           <Review
             rows={rows}
             account={account}
             filter={filter}
             onFilter={setFilter}
             results={results}
-            busy={progress !== null}
+            busy={progress !== null || aiBusy}
             onToggle={(key, value) => update(key, { selected: value })}
             onToggleAll={(value) => setRows((current) => current?.map((r) => (isFresh(r) && canImport(r) ? { ...r, selected: value } : r)) ?? null)}
             onEdit={setEditing}
@@ -237,7 +251,7 @@ export default function ImportScreen() {
             ) : selected.length === 0 ? (
               <span className="grow body-medium on-surface-variant">{t('web_import_nothing_selected')}</span>
             ) : null}
-            <Button icon="UploadFile" disabled={selected.length === 0} busy={progress !== null} onClick={() => setConfirming(true)}>
+            <Button icon="UploadFile" disabled={selected.length === 0 || aiBusy} busy={progress !== null} onClick={() => setConfirming(true)}>
               {t('web_import_import_button', selected.length)}
             </Button>
           </div>

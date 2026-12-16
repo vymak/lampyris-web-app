@@ -13,6 +13,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { go, txRow } from './demo';
+import { fakeCategories, presetAi } from './fakeGemini';
 import { camt053Xml, csobCsv, encodeCp1250, encodeUtf8, gpcFile } from '../src/screens/import/testStatements';
 import { cardMailHtml } from '../src/screens/import/email/testCardMails';
 import { appendMails, buildMail, createGreenmailUser, flagsByMessageId, zipOf, type MailboxAccess } from '../src/test/imapMail';
@@ -234,18 +235,87 @@ test('card payments from the text of ČSOB e-mails: all of them, and the stateme
     { id: 'v', from: '*@csob.cz', subject: 'Výpis z účtu', folder: 'INBOX', extensions: ['csv'], hasZipPassword: false },
     { id: 'k', from: '*@csob.cz', subject: 'Platba kartou', folder: 'INBOX', extensions: [], cardPayments: 'csob', hasZipPassword: false },
   ]);
+  await presetAi(page);
+  const sent = await fakeCategories(page, 'Restaurace a kavárny');
   await openDemoAt(page, '/import');
   await page.getByRole('button', { name: 'Synchronizovat z e-mailu' }).click();
   const mail = page.getByRole('region', { name: 'Moje info - Platba kartou' });
   await expect(mail.getByText('E2E-KARTA Hračky')).toBeVisible({ timeout: 30_000 });
   await expect(mail.getByText('Nové: 2')).toBeVisible();
   await expect(mail.getByText('Už v jiném výpisu této synchronizace')).toBeVisible();
+  // The AI fills in the rows without a category or budget, after its own consent, for all e-mails at once.
+  await page.getByRole('button', { name: 'Doplnit přes AI' }).click();
+  expect(sent).toHaveLength(0);
+  await page.getByRole('dialog', { name: 'Odesílat transakce do Googlu?' }).getByRole('button', { name: 'Rozumím a souhlasím' }).click();
+  await expect(page.getByText('AI doplnila kategorie:', { exact: false })).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('E2E-KARTA Hračky');
+  expect(sent[0]).not.toContain('2801234567');
+  await expect(mail.getByText('navrhla AI')).toHaveCount(2);
   await page.screenshot({ path: `test-results/cards-${testInfo.project.name}.png`, fullPage: true });
   await page.getByRole('button', { name: 'Importovat vybrané (3)' }).click();
   await page.getByRole('dialog', { name: 'Importovat transakce?' }).getByRole('button', { name: 'Importovat', exact: true }).click();
   await expect(page.getByText('Importováno: 3.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Ve schránce označeno jako zpracované: 2.', { exact: false })).toBeVisible({ timeout: 30_000 });
   expect((await flagsByMessageId(access(user))).get('card@test')).toContain(KEYWORD);
+});
+
+test('one e-mail is imported alone: the card payments without the statement, even a payment that is in both', async ({ page }, testInfo) => {
+  const user = await newMailbox(`alone-${testInfo.project.name}`);
+  const at = day.split('-').reverse().join('.');
+  const html = cardMailHtml([
+    { at: `${at} 09:02:05`, amount: '318,00 CZK', place: 'E2E-SAM Oběd' },
+    { at: `${at} 09:07:27`, amount: '58,20 CZK', place: 'E2E-SAM Káva' },
+  ]);
+  const csv = csobCsv({
+    account: '2801234567/2010',
+    rows: [
+      { date: day, amount: '-58.20', id: 'E2E-SAM-1', operation: 'Platba kartou', place: 'E2E-SAM Káva' },
+      { date: day, amount: '-777.10', id: 'E2E-SAM-2', operation: 'Platba kartou', place: 'E2E-SAM Nábytek' },
+    ],
+  });
+  await appendMails(access(user), [
+    buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Platba kartou', messageId: 'alone-card@test', html }),
+    buildMail({ from: 'ČSOB <noreply@csob.cz>', subject: 'Moje info - Výpis z účtu', messageId: 'alone-statement@test', attachments: [{ name: 'vypis.csv', content: encodeCp1250(csv), type: 'text/csv' }] }),
+  ]);
+  await withToken(page);
+  await presetMailbox(page, user, [{ id: 'k', from: '*@csob.cz', subject: '', folder: 'INBOX', extensions: ['csv'], cardPayments: 'csob', hasZipPassword: false }]);
+  await openDemoAt(page, '/import');
+  await page.getByRole('button', { name: 'Synchronizovat z e-mailu' }).click();
+  const cards = page.getByRole('region', { name: 'Moje info - Platba kartou' });
+  const statement = page.getByRole('region', { name: 'Moje info - Výpis z účtu' });
+  await expect(cards.getByRole('button', { name: 'Importovat jen tyto (1)' })).toBeVisible({ timeout: 30_000 });
+  await expect(statement.getByRole('button', { name: 'Importovat jen tyto (2)' })).toBeVisible();
+
+  // Taking the payment over frees it here and blocks it in the statement; taking it back restores both.
+  const coffee = cards.getByRole('checkbox', { name: /E2E-SAM Káva/ });
+  await coffee.click();
+  await expect(cards.getByRole('button', { name: 'Importovat jen tyto (2)' })).toBeVisible();
+  await expect(statement.getByRole('button', { name: 'Importovat jen tyto (1)' })).toBeVisible();
+  await coffee.click();
+  await expect(statement.getByRole('button', { name: 'Importovat jen tyto (2)' })).toBeVisible();
+  await coffee.click();
+  await page.screenshot({ path: `test-results/alone-${testInfo.project.name}.png`, fullPage: true });
+
+  await cards.getByRole('button', { name: 'Importovat jen tyto (2)' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Importovat transakce?' });
+  await expect(confirm).toContainText('Zapíše se 2 transakcí');
+  await confirm.getByRole('button', { name: 'Importovat', exact: true }).click();
+  await expect(cards.getByText('Importováno: 2.')).toBeVisible({ timeout: 30_000 });
+  await expect(cards.getByText('Označeno jako zpracované', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(statement.getByText('Už v jiném výpisu této synchronizace')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Importovat vybrané (1)' })).toBeEnabled();
+  const flags = await flagsByMessageId(access(user));
+  expect(flags.get('alone-card@test')).toContain(KEYWORD);
+  expect(flags.get('alone-statement@test')).not.toContain(KEYWORD);
+
+  // The next sync knows the coffee from Firefly III and offers only the rest of the statement.
+  await page.getByRole('button', { name: 'Synchronizovat znovu' }).click();
+  await expect(page.getByText('E-mailů ke zpracování: 1')).toBeVisible({ timeout: 30_000 });
+  await expect(statement.getByText('Nové: 1')).toBeVisible();
+  await go(page, '/transactions');
+  await expect(txRow(page, 'E2E-SAM Káva')).toHaveCount(1);
+  await expect(txRow(page, 'E2E-SAM Nábytek')).toHaveCount(0);
 });
 
 test('the rule offers ČSOB and the AI for other banks, the AI only with its own consent', async ({ page }, testInfo) => {

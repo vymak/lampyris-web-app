@@ -17,6 +17,7 @@
 import { t } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
 import { normalizeAccount } from './accountNumbers';
+import { csobCardMessage } from './csvStatements';
 import { statementDate, StatementError, type ParsedStatement, type StatementRow } from './statement';
 import { at, child, childrenNamed, parseXml, textAt, XmlError, type XmlElement } from './xml';
 
@@ -142,12 +143,14 @@ function rowsOfEntry(entry: XmlElement, accountCurrency: string | null, firstInd
     const externalId = batch ? (txRef ?? (entryRef ? `${entryRef}-${i + 1}` : null)) : (entryRef ?? txRef);
     // Card payments in another currency: the instructed amount in its own currency.
     const instructed = amountOf(at(tx, 'AmtDtls/InstdAmt/Amt'));
-    const foreign = instructed && instructed.currency && instructed.currency !== currency ? instructed : null;
-    const description = counterpartyName ?? message ?? additional ?? entryInfo ?? t('web_import_default_description');
+    // ČSOB writes the place and the day of a card payment only into a text.
+    const card = csobCardMessage(message, currency) ?? csobCardMessage(additional, currency);
+    const foreign = instructed && instructed.currency && instructed.currency !== currency ? instructed : (card?.foreign ?? null);
+    const description = card?.merchant ?? counterpartyName ?? message ?? additional ?? entryInfo ?? t('web_import_default_description');
     rows.push({
       index: firstIndex + rows.length,
       date: bookingDate,
-      valueDate: valueDate ?? bookingDate,
+      valueDate: card?.valueDate ?? valueDate ?? bookingDate,
       amount,
       currency,
       counterpartyAccount,

@@ -185,12 +185,36 @@ export function parseKbCsv(rows: CsvLine[]): ParsedStatement {
   };
 }
 
-/** Day and place of a ČSOB card payment from its message ("Místo: Rohlik.cz, Částka: 459,90 CZK 08.12.2026"). */
-export function csobCardDetails(message: string | null): { valueDate: string | null; merchant: string | null } {
-  if (!message) return { valueDate: null, merchant: null };
-  const date = /[ČC][aá]stka:\s*[\d.,\s]+\s+[A-Z]{3}\s+(\d{1,2}\.\d{1,2}\.\d{4})/i.exec(message);
-  const place = /M[ií]sto:\s*([^,;\n]+)/i.exec(message);
-  return { valueDate: date ? statementDate(date[1]) : null, merchant: place ? place[1].trim() : null };
+export interface CsobCardDetails {
+  /** The day of the purchase (the booking may come several days later). */
+  valueDate: string | null;
+  merchant: string | null;
+  /** The amount at the merchant, in its currency. */
+  amount: Big | null;
+  currency: string | null;
+}
+
+/**
+ * A ČSOB card payment from its message: "Místo: Rohlik.cz, Částka: 459,90 CZK 08.12.2026" in the CSV, "Misto:
+ * CLOUDFLARE CLOUDFLARE.CO Castka: 8.2 USD 10.12.2026" in GPC and XML. GPC cuts the message into pieces of 35
+ * characters, so a space may stand inside the currency or the date.
+ */
+export function csobCardDetails(message: string | null): CsobCardDetails {
+  const paid = /[ČC][aá]stka:\s*([\d.,\s]+?)\s*([A-Z]\s?[A-Z]\s?[A-Z])\s*((?:\d\s?){1,2}\.\s?(?:\d\s?){1,2}\.\s?(?:\d\s?){3}\d)/i.exec(message ?? '');
+  const place = /M[ií]sto:\s*([^,;\n]+?)\s*(?:[,;\n]|[ČC][aá]stka:|$)/i.exec(message ?? '');
+  return {
+    valueDate: paid ? statementDate(paid[3].replace(/\s/g, '')) : null,
+    merchant: place ? place[1].trim() : null,
+    amount: paid ? csvAmount(paid[1]) : null,
+    currency: paid ? paid[2].replace(/\s/g, '').toUpperCase() : null,
+  };
+}
+
+/** The details when [message] is a whole card payment text (place and day), otherwise null: for GPC and XML. */
+export function csobCardMessage(message: string | null, currency: string): { valueDate: string; merchant: string; foreign: { amount: Big; currency: string } | null } | null {
+  const d = csobCardDetails(message);
+  if (!d.valueDate || !d.merchant) return null;
+  return { valueDate: d.valueDate, merchant: d.merchant, foreign: d.amount && d.currency && d.currency !== currency.toUpperCase() ? { amount: d.amount.abs(), currency: d.currency } : null };
 }
 
 /** "12,50 EUR" (ČSOB "původní transakce") as a foreign amount when the currency differs from [currency]. */
@@ -223,7 +247,7 @@ export function parseCsobCsv(rows: CsvLine[]): ParsedStatement {
     const standingOrder = orNull(rec('nazev trvaleho prikazu'));
     const ownNote = orNull(rec('vlastni poznamka'));
     const message = orNull(rec('zprava'));
-    const card = /kartou/i.test(operation ?? '') ? csobCardDetails(message) : { valueDate: null, merchant: null };
+    const card = /kartou/i.test(operation ?? '') ? csobCardDetails(message) : csobCardDetails(null);
     const description =
       card.merchant ??
       standingOrder ??

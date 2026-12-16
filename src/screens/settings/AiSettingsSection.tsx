@@ -36,7 +36,7 @@ export function AiSettingsSection() {
 
   const setConsentValue = (kind: AiConsentKind, given: boolean) => {
     const write =
-      kind === 'receipts' ? ai.setConsent(given) : kind === 'text' ? ai.setTextEntryConsent(given) : kind === 'mail' ? ai.setMailConsent(given) : ai.setChatConsent(given);
+      kind === 'receipts' ? ai.setConsent(given) : kind === 'text' ? ai.setTextEntryConsent(given) : kind === 'mail' ? ai.setMailConsent(given) : kind === 'import' ? ai.setImportConsent(given) : ai.setChatConsent(given);
     write.catch(report);
   };
   // Turning a consent on shows the data-use notice first; off takes effect at once.
@@ -137,6 +137,14 @@ export function AiSettingsSection() {
               supporting={t(settings.chatConsentGiven ? 'ai_chat_consent_on' : 'ai_chat_consent_off')}
               checked={settings.chatConsentGiven}
               onChange={onConsentChange('chat')}
+              enabled={!removing}
+            />
+            <SettingsSwitchItem
+              title={t('web_import_ai_consent')}
+              icon="AutoAwesome"
+              supporting={t(settings.importConsentGiven ? 'web_import_ai_consent_on' : 'web_import_ai_consent_off')}
+              checked={settings.importConsentGiven}
+              onChange={onConsentChange('import')}
               enabled={!removing}
             />
             {config.imap ? (
