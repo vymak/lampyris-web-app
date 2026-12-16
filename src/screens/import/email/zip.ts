@@ -26,8 +26,12 @@ export interface UnzipOptions {
   password?: string | null;
   /** Largest uncompressed entry (default 10 MB). */
   maxEntryBytes?: number;
-  /** Most entries read (default 50); the rest are left out. */
+  /** Largest uncompressed size of all entries together (default 30 MB). */
+  maxTotalBytes?: number;
+  /** Most entries read (default 50); the rest are reported as too large. */
   maxEntries?: number;
+  /** The files to read; the others are not even unpacked. */
+  wanted?: (name: string) => boolean;
 }
 
 const SIG_EOCD = 0x06054b50;
@@ -298,13 +302,16 @@ async function readEntry(bytes: Uint8Array, entry: CentralEntry, password: strin
  */
 export async function unzip(bytes: Uint8Array, options: UnzipOptions = {}): Promise<ZipEntryResult[]> {
   const max = options.maxEntryBytes ?? 10 * 1024 * 1024;
-  const entries = readCentralDirectory(bytes)
-    .filter((e) => !e.name.endsWith('/'))
-    .slice(0, options.maxEntries ?? 50);
+  const maxEntries = options.maxEntries ?? 50;
+  let left = options.maxTotalBytes ?? 30 * 1024 * 1024;
+  const entries = readCentralDirectory(bytes).filter((e) => !e.name.endsWith('/') && (options.wanted?.(e.name) ?? true));
   const results: ZipEntryResult[] = [];
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     try {
-      results.push({ name: entry.name, data: await readEntry(bytes, entry, options.password ?? null, max) });
+      if (index >= maxEntries) throw new ZipError('tooLarge');
+      const data = await readEntry(bytes, entry, options.password ?? null, Math.min(max, left));
+      left -= data.length;
+      results.push({ name: entry.name, data });
     } catch (e) {
       results.push({ name: entry.name, error: e instanceof ZipError ? e.code : 'corrupt' });
     }

@@ -94,9 +94,9 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   row with a thumbnail; the AI reads them two at a time (after the receipt consent) and proposes the withdrawal (date,
   amount, merchant, description, category, the default account, the items in the notes, its warnings). Edit any row
   next to its receipt, then **Save selected** creates the withdrawals one by one with the receipt attached and a
-  result per row; failed rows stay. When the payment is already in Firefly III (the same amount and currency, within 2
-  days, a similar counterparty), the receipt is **attached to it** and only an empty category and budget are filled in;
-  an uncertain match (another counterparty, or booked up to 7 days later) has to be confirmed, and a new transaction
+  result per row; failed rows stay. When the payment is already in Firefly III (the same amount and currency, up to 2
+  days after the receipt, a similar counterparty), the receipt is **attached to it** and only an empty category and budget are filled in;
+  an uncertain match (another counterparty, a payment before the day of the receipt, or booked up to 7 days later) has to be confirmed, and a new transaction
   can always be chosen. A receipt that is in the list twice is flagged and not selected. Without the AI the rows are
   filled in by hand. A receipt in another currency keeps its total as the foreign amount and asks for the amount in
   the account's currency.

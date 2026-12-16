@@ -76,17 +76,16 @@ export async function filesOfMessage(message: ImapMessage, rule: (Pick<ImapRule,
     }
     let entries;
     try {
-      entries = await unzip(bytes, { password: zipPassword });
+      entries = await unzip(bytes, { password: zipPassword, wanted: (name) => extensions.includes(extensionOf(name)) });
     } catch (e) {
       out.push(failed(next(attachment.name, null), e instanceof ZipError ? e.code : 'corrupt'));
       continue;
     }
-    const wanted = entries.filter((entry) => extensions.includes(extensionOf(entry.name)));
-    if (wanted.length === 0) {
-      out.push(failed(next(attachment.name, null), entries.some((entry) => entry.error) ? (entries.find((entry) => entry.error)!.error as FileErrorCode) : 'noStatement'));
+    if (entries.length === 0) {
+      out.push(failed(next(attachment.name, null), 'noStatement'));
       continue;
     }
-    for (const entry of wanted) {
+    for (const entry of entries) {
       const base = next(entry.name.split('/').pop() ?? entry.name, attachment.name);
       out.push(entry.error || !entry.data ? failed(base, entry.error ?? 'corrupt') : parsed(base, entry.data));
     }
@@ -125,9 +124,10 @@ export const rowId = (fileKey: string, rowKey: string) => `${fileKey}#${rowKey}`
 
 /**
  * Rows that repeat a row of an earlier file in [files] (in order): id of the later row → id of the first one. Rows
- * found in Firefly III before the sync do not count (the plan already marks them). The same account and bank id, or without an id the same day, amount and
- * description; a transfer between two own accounts also matches the other account's side (opposite sign, same amount,
- * within the duplicate tolerance of days).
+ * found in Firefly III before the sync do not count (the plan already marks them). The same account, amount and bank
+ * id, or without an id the same day, amount and description; a transfer between two own accounts also matches the
+ * other account's side (opposite sign, same amount, within the duplicate tolerance of days). Equal rows of ONE file
+ * are different payments: the second one repeats only the second one of another file.
  *
  * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that amount
  * within the tolerance (each row stands for one payment), wherever the statement is in [files]. For the card rows in [takenOver] it is the
@@ -135,8 +135,20 @@ export const rowId = (fileKey: string, rowKey: string) => `${fileKey}#${rowKey}`
  */
 export function batchDuplicates(files: readonly PlannedFile[], takenOver: ReadonlySet<string> = new Set()): Map<string, string> {
   const out = new Map<string, string>();
-  const seen = new Map<string, string>();
-  const transfers: { id: string; from: string; to: string; amount: string; date: string }[] = [];
+  const first = new Map<string, string>();
+  const counts = new Map<string, number>();
+  /** The row of an earlier file that [id] repeats, or undefined when it is new. */
+  const occurrence = (id: string, fileKey: string, signature: unknown[]): string | undefined => {
+    const key = JSON.stringify(signature);
+    const inFile = JSON.stringify([fileKey, key]);
+    const number = (counts.get(inFile) ?? 0) + 1;
+    counts.set(inFile, number);
+    const numbered = `${number}|${key}`;
+    const known = first.get(numbered);
+    if (known === undefined) first.set(numbered, id);
+    return known;
+  };
+  const transfers: { id: string; account: string; from: string; to: string; amount: string; date: string }[] = [];
   for (const file of files) {
     if (!file.accountId || !file.rows) continue;
     for (const r of file.rows) {
@@ -144,25 +156,27 @@ export function batchDuplicates(files: readonly PlannedFile[], takenOver: Readon
       // Rows imported in this sync still count: their repeats in later files must stay repeats.
       if (r.duplicate && r.duplicate.reason !== 'imported') continue;
       const id = rowId(file.key, r.key);
+      const bankId = r.row.externalId?.trim();
+      const amountText = r.row.amount.toFixed();
+      const repeated = occurrence(id, file.key, bankId ? ['id', file.accountId, bankId, amountText] : ['row', file.accountId, r.row.date, amountText, r.row.description]);
+      if (repeated !== undefined) {
+        out.set(id, repeated);
+        continue;
+      }
       if (r.type === 'TRANSFER' && r.transferAccount) {
         const out_ = r.row.amount.lt(0);
         const from = out_ ? file.accountId : r.transferAccount.id;
         const to = out_ ? r.transferAccount.id : file.accountId;
         const amount = r.row.amount.abs().toString();
-        const match = transfers.find((t) => t.from === from && t.to === to && t.amount === amount && Math.abs(daysBetween(t.date, r.row.date)) <= DAY_TOLERANCE);
+        // The other side is in the other account's statement; two equal rows of one account are two transfers.
+        const match = transfers.find((t) => t.account !== file.accountId && t.from === from && t.to === to && t.amount === amount && Math.abs(daysBetween(t.date, r.row.date)) <= DAY_TOLERANCE);
         if (match) {
           out.set(id, match.id);
           transfers.splice(transfers.indexOf(match), 1);
           continue;
         }
-        transfers.push({ id, from, to, amount, date: r.row.date });
+        transfers.push({ id, account: file.accountId, from, to, amount, date: r.row.date });
       }
-      const signature = r.row.externalId?.trim()
-        ? `id|${file.accountId}|${r.row.externalId.trim()}`
-        : `row|${file.accountId}|${r.row.date}|${r.row.amount.toString()}|${r.row.description}`;
-      const first = seen.get(signature);
-      if (first) out.set(id, first);
-      else seen.set(signature, id);
     }
   }
   const taken = new Set<string>();
@@ -171,13 +185,11 @@ export function batchDuplicates(files: readonly PlannedFile[], takenOver: Readon
     for (const r of file.rows) {
       if (!r.row.cardStamp || (r.duplicate && r.duplicate.reason !== 'imported')) continue;
       const id = rowId(file.key, r.key);
-      const signature = `card|${file.accountId}|${r.row.cardStamp}|${r.row.amount.toString()}`;
-      const first = seen.get(signature);
-      if (first) {
-        out.set(id, first);
+      const repeated = occurrence(id, file.key, ['card', file.accountId, r.row.cardStamp, r.row.amount.toFixed(), r.row.description]);
+      if (repeated !== undefined) {
+        out.set(id, repeated);
         continue;
       }
-      seen.set(signature, id);
       let best: { id: string; days: number; imported: boolean } | null = null;
       for (const other of files) {
         if (other.accountId !== file.accountId) continue;

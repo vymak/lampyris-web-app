@@ -71,7 +71,8 @@ export default function ReceiptsScreen() {
 
   const editingRow = editing ? batch.rows.find((r) => r.key === editing) ?? null : null;
   const savedCount = batch.rows.filter((r) => r.saved).length;
-  const idleKeys = batch.rows.filter((r) => !r.saved && (r.scan === 'idle' || r.scan === 'error')).map((r) => r.key);
+  // Not the ones filled in by hand: those are read one by one.
+  const idleKeys = batch.rows.filter((r) => !r.saved && !r.edited && (r.scan === 'idle' || r.scan === 'error')).map((r) => r.key);
   const selectable = batch.rows.filter(batch.isSettled);
   const allSelected = selectable.length > 0 && selectable.every(batch.isSelected);
   const left = batch.reading + batch.queued;
@@ -215,7 +216,7 @@ export default function ReceiptsScreen() {
           budgets={batch.budgets}
           onDismiss={() => setEditing(null)}
           onApply={(change) => {
-            batch.update(editingRow.key, change);
+            batch.update(editingRow.key, { ...change, edited: true });
             setEditing(null);
           }}
         />

@@ -1,6 +1,6 @@
 /* The local list of processed e-mails (used when the mail server keeps no custom keywords). */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mailboxKey, processedIds, rememberProcessed, type ImapMailbox } from './imapSettings';
+import { mailboxKey, processedIds, rememberProcessed, sameMailbox, type ImapMailbox } from './imapSettings';
 
 class MemoryStorage {
   private items = new Map<string, string>();
@@ -47,5 +47,16 @@ describe('processed e-mails without keywords', () => {
     expect(ids).toHaveLength(2000);
     expect(ids[0]).toBe('<100@x>');
     expect(ids.at(-1)).toBe('<2099@x>');
+  });
+});
+
+describe('sameMailbox', () => {
+  it('keeps a stored password to its own server and user', () => {
+    const a = mailbox('me@example.test');
+    expect(sameMailbox(a, { ...a, markSeen: true } as ImapMailbox)).toBe(true);
+    expect(sameMailbox(a, { ...a, host: 'imap.seznam.cz' })).toBe(false);
+    expect(sameMailbox(a, { ...a, port: 143 })).toBe(false);
+    expect(sameMailbox(a, { ...a, user: 'other@example.test' })).toBe(false);
+    expect(sameMailbox(null, a)).toBe(false);
   });
 });

@@ -206,13 +206,18 @@ async function storeSecrets(secrets: ImapSecrets): Promise<string> {
   return cipher.encrypt(JSON.stringify(secrets));
 }
 
-/** Saves the mailbox; [password] null keeps the stored one. A changed server or user forgets what was learnt about it. */
+/** Whether [a] and [b] are the same mailbox: a stored password belongs to its server and user only. */
+export const sameMailbox = (a: Pick<ImapMailbox, 'host' | 'port' | 'user'> | null, b: Pick<ImapMailbox, 'host' | 'port' | 'user'>) =>
+  a !== null && a.host === b.host && a.port === b.port && a.user === b.user;
+
+/** Saves the mailbox; [password] null keeps the stored one (for another server or user it is dropped). A changed server or user forgets what was learnt about it. */
 export async function saveMailbox(mailbox: ImapMailbox, password: string | null): Promise<void> {
   const current = read();
   const secrets = (await loadImapSecrets()) ?? { password: '', zipPasswords: {} };
+  const same = sameMailbox(current.mailbox, mailbox);
   if (password !== null) secrets.password = password;
+  else if (!same) secrets.password = '';
   const secret = await storeSecrets(secrets);
-  const same = current.mailbox && current.mailbox.host === mailbox.host && current.mailbox.port === mailbox.port && current.mailbox.user === mailbox.user;
   write({ ...current, mailbox, secret, keywords: same ? current.keywords : null, folders: same ? current.folders : [] });
 }
 

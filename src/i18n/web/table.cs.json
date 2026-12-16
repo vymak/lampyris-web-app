@@ -57,5 +57,7 @@
   "web_table_reason_no_withdrawal": "není výdaj, rozpočet se nenastavuje",
   "web_table_reason_already_deleted": "už byla smazaná",
   "web_table_reason_cancelled": "zastaveno před zpracováním",
-  "web_table_bulk_failed": "Hromadná úprava selhala: %1$s"
+  "web_table_bulk_failed": "Hromadná úprava selhala: %1$s",
+  "web_table_bulk_category_remove": "Odebrat kategorii",
+  "web_table_bulk_budget_remove": "Odebrat rozpočet"
 }

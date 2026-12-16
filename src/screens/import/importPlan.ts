@@ -1,6 +1,6 @@
 /*
  * The review plan of a statement import (the firefly-import-statement skill's logic):
- * 1. duplicates in three layers: the same external_id; the same signed amount within ±3 days of the booking or the
+ * 1. duplicates in three layers: the same external_id and amount; the same signed amount within ±3 days of the booking or the
  *    value date (a group with ANOTHER external id is never matched automatically); near matches (that group with
  *    another id, the same counterparty with another amount, or with this amount within 7 days) are flagged, unselected, for a manual decision;
  * 2. transfers: a counterparty account that is another own asset account makes a transfer (out = from the statement
@@ -60,6 +60,12 @@ export interface ImportRow {
   notes: string;
   suggestedBy: Hint['source'] | 'ai' | null;
   selected: boolean;
+  /** Currency of the statement's account in Firefly III. */
+  accountCurrency: string;
+  /** The amount in [missingCurrency] the user typed (positive). */
+  enteredAmount: Big | null;
+  /** Its write ended without an answer: it may be stored, so it is looked up before another try. */
+  uncertain?: boolean;
   /** E-mail sync: the same payment is in an earlier statement of this sync and is imported from there. */
   batchDuplicate?: boolean;
   /** A [batchDuplicate] card payment the user may still choose: the statement's row then gives way to it. */
@@ -72,6 +78,22 @@ function counterpartyOfGroup(g: TransactionGroup, accountId: string): string | n
   const s = g.splits[0];
   return s.sourceId === accountId ? s.destinationName : s.sourceName;
 }
+
+/** The signed amounts of [g] per currency: a transfer between currencies has one for each account. */
+function amountsOf(g: TransactionGroup, accountId: string): { currency: string; amount: Big }[] {
+  const total = groupSignedAmount(g, accountId);
+  const out = [{ currency: g.splits[0].currency.code, amount: total }];
+  const only = g.splits.length === 1 ? g.splits[0] : null;
+  if (only?.foreignAmount && only.foreignCurrency) {
+    const foreign = only.foreignAmount.abs();
+    out.push({ currency: only.foreignCurrency.code, amount: total.lt(0) ? foreign.times(-1) : foreign });
+  }
+  return out;
+}
+
+const hasAmountOf = (g: TransactionGroup, row: StatementRow, accountId: string) => amountsOf(g, accountId).some((a) => a.currency === row.currency && a.amount.eq(row.amount));
+
+const hasIdOf = (g: TransactionGroup, row: StatementRow) => !!row.externalId?.trim() && externalIdsOf(g).includes(row.externalId.trim());
 
 function withinDays(date: LocalDate | null, groupDate: LocalDate, tolerance = DAY_TOLERANCE): number | null {
   if (!date) return null;
@@ -89,16 +111,15 @@ function otherCardPayment(row: StatementRow, g: TransactionGroup): boolean {
 export function planImport(rows: readonly StatementRow[], ctx: ImportContext): ImportRow[] {
   const accountId = ctx.account.id;
   const used = new Set<string>();
-  const byExternalId = new Map<string, TransactionGroup>();
-  for (const g of ctx.existing) for (const id of externalIdsOf(g)) byExternalId.set(id, g);
   const others = ctx.ownAccounts.filter((a) => a.id !== accountId && a.type === 'ASSET');
   const history = new HistoryIndex(ctx.history);
 
-  // Layer 1: external ids (all rows first, so layer 2 never takes a group that a later row owns by its id).
+  // Layer 1: external ids (all rows first, so layer 2 never takes a group that a later row owns by its id). Some ids
+  // are only document numbers that start again in every statement: the amount has to agree too.
   const duplicates = new Map<number, ImportRow['duplicate']>();
   for (const row of rows) {
-    const group = row.externalId ? byExternalId.get(row.externalId.trim()) : undefined;
-    if (group && !used.has(group.id)) {
+    const group = row.externalId ? ctx.existing.find((g) => !used.has(g.id) && hasIdOf(g, row) && hasAmountOf(g, row, accountId)) : undefined;
+    if (group) {
       used.add(group.id);
       duplicates.set(row.index, { group, reason: 'externalId' });
     }
@@ -109,7 +130,7 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
   for (const row of rows) {
     if (duplicates.has(row.index)) continue;
     for (const g of ctx.existing) {
-      if (used.has(g.id) || !groupSignedAmount(g, accountId).eq(row.amount) || otherCardPayment(row, g)) continue;
+      if (used.has(g.id) || !hasAmountOf(g, row, accountId) || otherCardPayment(row, g)) continue;
       const ids = externalIdsOf(g);
       if (row.externalId && ids.length > 0 && !ids.includes(row.externalId.trim())) continue;
       const day = dateOf(g.splits[0].date);
@@ -140,8 +161,10 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
       ? null
       : (ctx.existing.find((g) => {
           if (used.has(g.id) || otherCardPayment(row, g)) return false;
+          // The same id with another amount: the transaction was edited, or the bank uses the number again.
+          if (hasIdOf(g, row)) return true;
           const day = dateOf(g.splits[0].date);
-          const sameAmount = groupSignedAmount(g, accountId).eq(row.amount);
+          const sameAmount = hasAmountOf(g, row, accountId);
           if (sameAmount && (withinDays(row.date, day) !== null || withinDays(row.valueDate, day) !== null)) return true;
           const tolerance = sameAmount ? NEAR_DAYS : DAY_TOLERANCE;
           if (type === 'TRANSFER' || (withinDays(row.date, day, tolerance) === null && withinDays(row.valueDate, day, tolerance) === null)) return false;
@@ -176,6 +199,8 @@ export function planImport(rows: readonly StatementRow[], ctx: ImportContext): I
       notes: row.notes ?? '',
       suggestedBy: fromRule && (fromRule.categoryName || fromRule.budgetId) ? 'rule' : categoryName || budgetId ? 'history' : null,
       selected: !duplicate && !nearMatch,
+      accountCurrency: ctx.account.currency.code,
+      enteredAmount: null,
     };
   });
 }
@@ -204,12 +229,46 @@ export function existingRange(start: LocalDate, end: LocalDate): [LocalDate, Loc
   return [addDays(start, -2 * NEAR_DAYS), addDays(end, NEAR_DAYS)];
 }
 
-/** The transaction to create for [r] on [account]. */
+/**
+ * The currency of an amount the statement does not give and Firefly III needs: the account's own for a row in another
+ * currency, the other account's for a transfer between currencies. Null when nothing is missing.
+ */
+export function missingCurrency(r: Pick<ImportRow, 'row' | 'type' | 'transferAccount' | 'accountCurrency'>): string | null {
+  if (r.row.currency !== r.accountCurrency) return r.accountCurrency;
+  const other = r.type === 'TRANSFER' ? (r.transferAccount?.currency.code ?? null) : null;
+  return other !== null && other !== r.accountCurrency && r.row.foreignCurrency !== other ? other : null;
+}
+
+/** Signed, in the account's currency; null while it is not known (see [missingCurrency]). */
+export function bookedAmount(r: ImportRow): Big | null {
+  if (r.row.currency === r.accountCurrency) return r.row.amount;
+  if (r.enteredAmount === null) return null;
+  return r.row.amount.lt(0) ? r.enteredAmount.times(-1) : r.enteredAmount;
+}
+
+/** The amounts of the transaction: Firefly III counts the source account's currency, the foreign one is the other. */
+function draftAmounts(r: ImportRow): { amount: Big; foreignAmount?: Big; foreignCurrencyCode?: string } {
+  const booked = bookedAmount(r)?.abs();
+  if (!booked) throw new Error('The amount in the currency of the account is missing');
+  const own = r.row.currency === r.accountCurrency;
+  const original = own ? r.row.foreignAmount : r.row.amount.abs();
+  const originalCurrency = own ? r.row.foreignCurrency : r.row.currency;
+  const other = r.type === 'TRANSFER' ? (r.transferAccount?.currency.code ?? null) : null;
+  if (other !== null && other !== r.accountCurrency) {
+    const otherAmount = original && originalCurrency === other ? original : r.enteredAmount;
+    if (!otherAmount) throw new Error('The amount in the currency of the other account is missing');
+    return r.row.amount.lt(0)
+      ? { amount: booked, foreignAmount: otherAmount, foreignCurrencyCode: other }
+      : { amount: otherAmount, foreignAmount: booked, foreignCurrencyCode: r.accountCurrency };
+  }
+  return { amount: booked, ...(original && originalCurrency ? { foreignAmount: original, foreignCurrencyCode: originalCurrency } : {}) };
+}
+
+/** The transaction to create for [r] on [account]. Only for a row that [canImport]. */
 export function draftOf(r: ImportRow, account: Account): TransactionDraft {
   const out = r.row.amount.lt(0);
   const description = r.description.trim() || r.row.description;
   const counterparty = r.counterparty.trim() || description;
-  const foreign = r.row.foreignAmount && r.row.foreignCurrency ? { foreignAmount: r.row.foreignAmount, foreignCurrencyCode: r.row.foreignCurrency } : {};
   const [hour, minute] = r.row.cardStamp ? r.row.cardStamp.slice(11, 16).split(':').map(Number) : [0, 0];
   const sides =
     r.type === 'TRANSFER' && r.transferAccount
@@ -226,14 +285,13 @@ export function draftOf(r: ImportRow, account: Account): TransactionDraft {
         // Midnight of the booking day in the browser's zone, as a date-only import would store it; a card payment
         // from an e-mail has its time.
         date: makeDateTime(r.row.date, hour, minute),
-        amount: r.row.amount.abs(),
+        ...draftAmounts(r),
         description,
         ...sides,
         categoryName: r.type === 'TRANSFER' ? null : r.categoryName.trim() || null,
         budgetId: r.type === 'WITHDRAWAL' ? r.budgetId || null : null,
         notes: r.notes.trim() || null,
         externalId: r.row.externalId,
-        ...foreign,
       },
     ],
   };
@@ -243,7 +301,19 @@ export function draftOf(r: ImportRow, account: Account): TransactionDraft {
  * Whether the user may still choose to import the row: a match by amount and date can be a different payment (two
  * equal coffees on one day), a match by the bank's id or a row imported just now cannot.
  */
-export const canImport = (r: ImportRow) => !r.batchDuplicate && (!r.duplicate || r.duplicate.reason === 'amountDate');
+export const canEdit = (r: ImportRow) => !r.batchDuplicate && (!r.duplicate || r.duplicate.reason === 'amountDate');
+
+/** Whether the row can be written: the user may choose it and no amount is missing. */
+export const canImport = (r: ImportRow) => canEdit(r) && (missingCurrency(r) === null || r.enteredAmount !== null);
+
+/** Not in Firefly III yet and not repeated from another statement of the same e-mail sync. */
+export const isFresh = (r: ImportRow) => !r.duplicate && !r.batchDuplicate;
+
+/** Ticked by "select all": new, complete, and nothing the user has to decide about. */
+export const isPlain = (r: ImportRow) => isFresh(r) && canImport(r) && !r.nearMatch;
+
+/** The rows of a table after "select all" ([value]) was ticked or cleared. */
+export const selectAll = (rows: readonly ImportRow[], value: boolean) => rows.map((r) => (!value ? { ...r, selected: false } : isPlain(r) ? { ...r, selected: true } : r));
 
 /** Rows that will be written: selected and importable. */
 export const rowsToImport = (rows: readonly ImportRow[]) => rows.filter((r) => r.selected && canImport(r));

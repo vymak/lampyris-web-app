@@ -48,6 +48,25 @@ test('the AI fills in categories and budgets; income gets no budget, a declined 
   await expect(page.getByText('navrhla AI')).toHaveCount(2);
 });
 
+test('a row in another currency asks for the amount in the currency of the account', async ({ page }) => {
+  await openDemo(page);
+  const before = await accountBalance(page, 'Běžný účet');
+  await go(page, '/import');
+  const euro = csobCsv({ account: '2801234567/2010', rows: [{ date: day, amount: '-10.00', id: 'E2E-EUR', operation: 'Platba', message: 'E2E eurová platba' }] }).replace(';CZK;', ';EUR;');
+  await page.getByLabel('Soubor výpisu').setInputFiles({ ...file, buffer: Buffer.from(encodeCp1250(euro)) });
+  await expect(page.getByText('Výpis neuvádí částku v CZK.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Importovat vybrané (0)' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Upravit řádek: E2E eurová platba' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upravit transakci' });
+  await dialog.getByLabel('Částka v CZK').fill('247,50');
+  await page.screenshot({ path: `test-results/import-currency-${test.info().project.name}.png` });
+  await dialog.getByRole('button', { name: 'Použít' }).click();
+  await page.getByRole('button', { name: 'Importovat vybrané (1)' }).click();
+  await page.getByRole('dialog', { name: 'Importovat transakce?' }).getByRole('button', { name: 'Importovat', exact: true }).click();
+  await expect(page.getByText('Importováno: 1.')).toBeVisible({ timeout: 20_000 });
+  expect(await accountBalance(page, 'Běžný účet')).toBeCloseTo(before - 247.5, 2);
+});
+
 test('without the AI set up the import offers no AI button', async ({ page }) => {
   await openDemo(page);
   await go(page, '/import');

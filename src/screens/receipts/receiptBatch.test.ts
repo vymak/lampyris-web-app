@@ -4,8 +4,8 @@ import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
 import { account, group, split } from '@/screens/editor/testFixtures';
 import {
-  applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findMatches, isMatchSettled, isRowSelected, missingFields, newRow, rangeCovers, rowAttachment,
-  rowDraft, rowProblems, totalOf, type ReceiptRow,
+  applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findLost, findMatches, isMatchSettled, isRowSelected, missingFields, newRow, rangeCovers, rowAttachment,
+  rowDraft, rowProblems, totalOf, withAccount, type ReceiptRow,
 } from './receiptBatch';
 
 beforeEach(() => setLanguageForTests('cs'));
@@ -54,6 +54,24 @@ describe('applyScan', () => {
     const before = row({ amount: '99', merchant: 'Pekárna', category: 'Pečivo' });
     const filled = applyScan(before, scan({ merchant: null, total: null, date: null, description: null, categoryName: null, notes: null }), null, 'CZK');
     expect(filled).toMatchObject({ amount: '99', merchant: 'Pekárna', description: '', category: 'Pečivo', date: '2026-12-10' });
+  });
+});
+
+describe('withAccount', () => {
+  const czk = account({ id: '1' });
+  const eur = account({ id: '3', currency: { id: '2', code: 'EUR', symbol: '€', decimals: 2, name: 'Euro' } });
+
+  it('never changes the currency of an amount', () => {
+    const crowns = applyScan(row(), scan(), null, 'CZK');
+    const inEuro = withAccount(crowns, 'CZK', eur);
+    expect(inEuro).toMatchObject({ accountId: '3', amount: '', foreignAmount: '1275,50', foreignCurrency: 'CZK' });
+    expect(withAccount(inEuro, 'EUR', czk)).toMatchObject({ accountId: '1', amount: '1275,50', foreignAmount: '', foreignCurrency: null });
+    // 2500 typed in crowns for a receipt over 100 euro: the euro account pays 100.
+    const euros = { ...applyScan(row(), scan({ currencyCode: 'EUR', total: new Big(100) }), null, 'CZK'), amount: '2500' };
+    expect(withAccount(euros, 'CZK', eur)).toMatchObject({ amount: '100', foreignAmount: '', foreignCurrency: null });
+    // Read before the accounts were loaded.
+    expect(withAccount(applyScan(row({ accountId: '' }), scan({ currencyCode: 'EUR' }), null, null), null, czk)).toMatchObject({ amount: '', foreignAmount: '1275,50', foreignCurrency: 'EUR' });
+    expect(withAccount(row({ amount: '50' }), 'CZK', eur)).toMatchObject({ amount: '50', foreignCurrency: null });
   });
 });
 
@@ -127,7 +145,9 @@ describe('duplicates', () => {
     group([split({ journalId: `j${id}`, amount: new Big('294'), date: `${date}T00:00:00+01:00`, destinationName, description: destinationName, ...fields })], null, id);
 
   it('finds the same amount within two days with a similar counterparty', () => {
-    expect(match(receipt())).toBe('100');
+    expect(match(receipt({ date: '2026-12-08' }))).toBe('100');
+    // Stored before the day of the receipt: it may be another, equal payment.
+    expect(match(receipt())).toBe('100?');
     expect(match(receipt({ amount: '1275,60' }))).toBeNull();
     // Used by this batch already.
     expect(match(receipt(), stored, new Set(['100']))).toBeNull();
@@ -137,6 +157,19 @@ describe('duplicates', () => {
     expect(match(foreign)).toBe('103');
     expect(canSaveRow(foreign)).toBe(false);
     expect(canSaveRow(foreign, true)).toBe(true);
+  });
+
+  it('is not sure about another shop with the same description', () => {
+    const r = receipt({ amount: '294', merchant: 'Bistro', description: 'Oběd' });
+    expect(match(r, [payment('1', '2026-12-10', 'Kantýna', { description: 'Oběd' })])).toBe('1?');
+  });
+
+  it('finds a creation whose answer was lost among the new transactions only', () => {
+    const r = receipt({ amount: '294', lost: new Set(['1']) });
+    const at = (id: string, fields = {}) => payment(id, '2026-12-10', 'Přejmenováno pravidlem', { sourceId: '1', ...fields });
+    expect(findLost(r, [at('1'), at('2', { sourceId: '9' }), at('3')], new Set())?.id).toBe('3');
+    expect(findLost(r, [at('3')], new Set(['3']))).toBeNull();
+    expect(findLost({ ...r, lost: null }, [at('3')], new Set())).toBeNull();
   });
 
   it('knows a merchant with an apostrophe', () => {

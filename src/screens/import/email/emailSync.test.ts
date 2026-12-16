@@ -120,7 +120,7 @@ function row(key: string, amount: string, o: { id?: string | null; date?: string
   return {
     key, row: statementRow, type: o.transferTo ? 'TRANSFER' : new Big(amount).lt(0) ? 'WITHDRAWAL' : 'DEPOSIT', transferAccount: o.transferTo ?? null,
     duplicate: o.duplicate ? { group: { id: 'g', title: null, splits: [] } as unknown as TransactionGroup, reason: 'externalId' } : null,
-    nearMatch: null, description: statementRow.description, counterparty: '', categoryName: '', budgetId: '', budgetName: null, notes: '', suggestedBy: null, selected: !o.duplicate,
+    nearMatch: null, description: statementRow.description, counterparty: '', categoryName: '', budgetId: '', budgetName: null, notes: '', suggestedBy: null, selected: !o.duplicate, accountCurrency: 'CZK', enteredAmount: null,
   };
 }
 
@@ -140,6 +140,24 @@ describe('batchDuplicates', () => {
     const out = file('a', 'm1', '1', [row('0', '-500', { id: 'OUT', transferTo: two })]);
     const into = file('b', 'm2', '2', [row('0', '500', { id: 'IN', date: '2026-12-11', transferTo: one })]);
     expect([...batchDuplicates([out, into])]).toEqual([[rowId('b', '0'), rowId('a', '0')]]);
+  });
+
+  it('takes equal rows of one file for different payments', () => {
+    const twice = (key: string, account: string, amount: string, other: Account) =>
+      file(key, key, account, [row('0', amount, { id: `${key}-1`, transferTo: other }), row('1', amount, { id: `${key}-2`, transferTo: other })]);
+    const out = twice('a', '1', '-500', acc('2'));
+    expect(batchDuplicates([out]).size).toBe(0);
+    // Each has its own other side in the statement of the second account.
+    expect([...batchDuplicates([out, twice('b', '2', '500', acc('1'))])]).toEqual([[rowId('b', '0'), rowId('a', '0')], [rowId('b', '1'), rowId('a', '1')]]);
+
+    const coffee = (key: string): ImportRow => {
+      const r = row(key, '-40', { id: null });
+      return { ...r, row: { ...r.row, description: 'Káva' } };
+    };
+    const daily = file('d', 'm1', '1', [coffee('0'), coffee('1')]);
+    const monthly = file('m', 'm2', '1', [coffee('0'), coffee('1'), coffee('2')]);
+    expect(batchDuplicates([daily]).size).toBe(0);
+    expect([...batchDuplicates([daily, monthly])]).toEqual([[rowId('m', '0'), rowId('d', '0')], [rowId('m', '1'), rowId('d', '1')]]);
   });
 
   it('keeps a repeat a repeat after its first occurrence was imported in this sync', () => {
@@ -178,6 +196,11 @@ describe('batchDuplicates with card payments from e-mails', () => {
     expect([...batchDuplicates(pair(payment, booked), chosen)]).toEqual([[rowId('st', '0'), rowId('mail', '0')]]);
     expect([...batchDuplicates(pair(done(payment), booked))]).toEqual([[rowId('st', '0'), rowId('mail', '0')]]);
     expect([...batchDuplicates(pair(payment, done(booked)), chosen)]).toEqual([[rowId('mail', '0'), rowId('st', '0')]]);
+  });
+
+  it('keeps two equal payments of one e-mail without a time', () => {
+    const mail = file('a', 'm1', '1', [card('0', '-45', '15.12.2026 00:00:00'), card('1', '-45', '15.12.2026 00:00:00')]);
+    expect(batchDuplicates([mail]).size).toBe(0);
   });
 
   it('does not match another account, and the same authorisation in two e-mails counts once', () => {

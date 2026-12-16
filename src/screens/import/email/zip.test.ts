@@ -46,6 +46,13 @@ describe('unzip', () => {
     expect((await unzip(bomb, { maxEntryBytes: 1000 }))[0].error).toBe('tooLarge');
   });
 
+  it('unpacks only the wanted files and caps all of them together', async () => {
+    const archive = zipOf([{ name: 'terms.pdf', content: 'p'.repeat(900) }, { name: 'a.csv', content: 'a'.repeat(600) }, { name: 'b.csv', content: 'b'.repeat(600) }, { name: 'c.csv', content: 'c' }]);
+    const csv = (name: string) => name.endsWith('.csv');
+    expect((await unzip(archive, { wanted: csv, maxTotalBytes: 1000 })).map((e) => [e.name, e.error ?? null])).toEqual([['a.csv', null], ['b.csv', 'tooLarge'], ['c.csv', null]]);
+    expect((await unzip(archive, { wanted: csv, maxEntries: 2 })).map((e) => e.error ?? null)).toEqual([null, null, 'tooLarge']);
+  });
+
   it('refuses what is not a ZIP and flags damaged data', async () => {
     await expect(unzip(new TextEncoder().encode('hello world, not a zip at all'))).rejects.toBeInstanceOf(ZipError);
     const archive = zipOf([{ name: 'a.csv', content: CSV }]);

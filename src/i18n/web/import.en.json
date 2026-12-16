@@ -118,5 +118,7 @@
   "web_import_gpc_f_currency": "currency",
   "web_import_gpc_f_booking_date": "booking date",
   "web_import_gpc_f_date": "date",
-  "web_import_gpc_turnover": "statement no. %1$s: item debits %2$s ≠ debit turnover %3$s or item credits %4$s ≠ credit turnover %5$s"
+  "web_import_gpc_turnover": "statement no. %1$s: item debits %2$s ≠ debit turnover %3$s or item credits %4$s ≠ credit turnover %5$s",
+  "web_import_missing_amount": "The statement does not give the amount in %1$s. Edit the row and enter it.",
+  "web_import_field_amount_in": "Amount in %1$s"
 }

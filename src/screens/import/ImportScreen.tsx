@@ -24,12 +24,12 @@ import { Card, InfoBanner } from '@/ui/components/Cards';
 import { Screen } from '@/ui/components/Screen';
 import { ErrorState } from '@/ui/components/States';
 import { findAccountByNumber, normalizeAccount } from './accountNumbers';
-import { loadImportContext, writeImport } from './importData';
-import { canImport, planImport, rowsToImport, type ImportRow, withAiChoice } from './importPlan';
+import { importRows, loadImportContext, periodOf, withOutcome } from './importData';
+import { planImport, rowsToImport, selectAll, withAiChoice, type ImportRow } from './importPlan';
 import { parseStatementFile, type TextEncoding } from './parseStatement';
 import type { ParsedStatement } from './statement';
 import { AiCategories } from './AiCategories';
-import { BalanceCheck, ConfirmImport, FORMAT_LABEL, Review, RowEditDialog, StatementCard, fileErrorText, formatPeriodOf, isFresh, type Filter } from './ImportReview';
+import { BalanceCheck, ConfirmImport, FORMAT_LABEL, Review, RowEditDialog, StatementCard, fileErrorText, formatPeriodOf, type Filter } from './ImportReview';
 import { EmailSync, EmailSyncEntry } from './EmailSync';
 import './import.css';
 
@@ -56,6 +56,8 @@ export default function ImportScreen() {
   const [contextError, setContextError] = useState<unknown>(null);
   const [contextRun, setContextRun] = useState(0);
   const seq = useRef(0);
+  /** Ids of the account's transactions when the rows were planned. */
+  const known = useRef<ReadonlySet<string>>(new Set());
 
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<string | null>(null);
@@ -120,12 +122,11 @@ export default function ImportScreen() {
     // A question to the AI about the previous rows is abandoned with them.
     setAiBusy(false);
     setContextError(null);
-    const start = statement.start ?? statement.rows[0].date;
-    const end = statement.end ?? statement.rows[statement.rows.length - 1].date;
-    loadImportContext(source, target, accountsLoad.data ?? accounts, start, end).then(
+    loadImportContext(source, target, accountsLoad.data ?? accounts, ...periodOf(statement)).then(
       (context) => {
         if (n !== seq.current) return;
         setBudgets([...context.budgets]);
+        known.current = new Set(context.existing.map((g) => g.id));
         setRows(planImport(statement.rows, context));
         setResults(new Map());
         setSummary(null);
@@ -143,18 +144,18 @@ export default function ImportScreen() {
 
   const selected = rows ? rowsToImport(rows) : [];
   const runImport = async () => {
-    if (!rows || !account || selected.length === 0) return;
+    if (!rows || !account || !file || selected.length === 0) return;
     setConfirming(false);
     setProgress({ done: 0, total: selected.length });
-    const result = await writeImport(source, selected, account, (done, total) => setProgress({ done, total }));
+    const stored = rows.flatMap((r) => (r.duplicate ? [r.duplicate.group.id] : []));
+    const result = await importRows(
+      { source, account, ownAccounts: accountsLoad.data ?? accounts, statement: file.statement, known: new Set([...known.current, ...stored]) },
+      selected,
+      (done, total) => setProgress({ done, total }),
+    );
     const byKey = new Map(result.items.map((i) => [i.id, i]));
     setResults((current) => new Map([...current, ...byKey]));
-    setRows((current) =>
-      current?.map((r) => {
-        const item = byKey.get(r.key);
-        return item?.status === 'done' && item.group ? { ...r, duplicate: { group: item.group, reason: 'imported' }, selected: false } : r;
-      }) ?? null,
-    );
+    setRows((current) => (current ? withOutcome(current, result) : null));
     const ok = result.items.filter((i) => i.status === 'done').length;
     setSummary({ ok, failed: result.items.length - ok });
     setProgress(null);
@@ -221,7 +222,7 @@ export default function ImportScreen() {
             results={results}
             busy={progress !== null || aiBusy}
             onToggle={(key, value) => update(key, { selected: value })}
-            onToggleAll={(value) => setRows((current) => current?.map((r) => (isFresh(r) && canImport(r) ? { ...r, selected: value } : r)) ?? null)}
+            onToggleAll={(value) => setRows((current) => (current ? selectAll(current, value) : null))}
             onEdit={setEditing}
           />
         ) : null}

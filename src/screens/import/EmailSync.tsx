@@ -33,9 +33,9 @@ import { useMoneyString } from '@/ui/components/Money';
 import { ErrorState } from '@/ui/components/States';
 import { AiCategories } from './AiCategories';
 import { findAccountByNumber, normalizeAccount } from './accountNumbers';
-import { loadImportContext, writeImport } from './importData';
-import { canImport, planImport, rowsToImport, withAiChoice, type ImportRow } from './importPlan';
-import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, isFresh, type Filter } from './ImportReview';
+import { importRows, loadImportContext, periodOf, withOutcome } from './importData';
+import { bookedAmount, canImport, isFresh, planImport, rowsToImport, selectAll, withAiChoice, type ImportRow } from './importPlan';
+import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, type Filter } from './ImportReview';
 import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type AiReader, type EmailFile, type PlannedFile } from './email/emailSync';
 import { statementsOfPayments } from './email/aiCardMail';
 import { emptyScanText, imapErrorText, fileProblemText } from './email/emailTexts';
@@ -76,10 +76,21 @@ interface FileState extends EmailFile {
   rows: ImportRow[] | null;
   plannedFor: string | null;
   budgets: Suggestion[];
+  /** Ids of the account's transactions when the rows were planned. */
+  known: ReadonlySet<string>;
   contextError: unknown;
   results: Map<string, BulkItemResult>;
   filter: Filter;
 }
+
+/** The file as the batch logic sees it. A statement the parser skipped is not in the rows: the e-mail is not finished. */
+const plannedFile = (f: FileState): PlannedFile => ({
+  key: f.key,
+  messageKey: f.messageKey,
+  accountId: f.accountId || null,
+  rows: f.accountId && f.plannedFor === f.accountId ? f.rows : null,
+  failed: !!f.error || !!f.contextError || (f.statement?.skippedStatements ?? 0) > 0,
+});
 
 type Phase = { kind: 'scanning'; ai?: boolean } | { kind: 'error'; error: unknown } | { kind: 'ready'; scan: ImapScanResult };
 
@@ -167,7 +178,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
         if (cancelled) return;
         const rule = setup.rules.find((r) => r.id === message.ruleId) ?? null;
         for (const f of await filesOfMessage(message, rule, rule ? (secrets?.zipPasswords[rule.id] ?? null) : null, readWithAi)) {
-          found.push({ ...f, accountId: null, matched: false, rows: null, plannedFor: null, budgets: [], contextError: null, results: new Map(), filter: 'all' });
+          found.push({ ...f, accountId: null, matched: false, rows: null, plannedFor: null, budgets: [], known: new Set(), contextError: null, results: new Map(), filter: 'all' });
         }
       }
       if (cancelled) return;
@@ -206,15 +217,13 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     const token = `${next.key}:${accountId}`;
     planning.current.add(token);
     const statement = next.statement;
-    const start = statement.start ?? statement.rows[0].date;
-    const end = statement.end ?? statement.rows[statement.rows.length - 1].date;
-    loadImportContext(source, target, allAccounts, start, end).then(
+    loadImportContext(source, target, allAccounts, ...periodOf(statement)).then(
       (context) => {
         planning.current.delete(token);
         setFiles((current) =>
           current.map((f) =>
             f.key === next.key && f.accountId === accountId
-              ? { ...f, rows: planImport(statement.rows, context), budgets: [...context.budgets], plannedFor: accountId, contextError: null, results: new Map() }
+              ? { ...f, rows: planImport(statement.rows, context), budgets: [...context.budgets], known: new Set(context.existing.map((g) => g.id)), plannedFor: accountId, contextError: null, results: new Map() }
               : f,
           ),
         );
@@ -228,17 +237,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files, accounts, source]);
 
-  const planned: PlannedFile[] = useMemo(
-    () =>
-      files.map((f) => ({
-        key: f.key,
-        messageKey: f.messageKey,
-        accountId: f.accountId || null,
-        rows: f.accountId && f.plannedFor === f.accountId ? f.rows : null,
-        failed: !!f.error || !!f.contextError,
-      })),
-    [files],
-  );
+  const planned: PlannedFile[] = useMemo(() => files.map(plannedFile), [files]);
   const repeats = useMemo(() => batchDuplicates(planned, takenOver), [planned, takenOver]);
   /** Rows of statements not imported yet: a card payment repeating one of them may be chosen instead. */
   const yielding = useMemo(() => new Set(planned.flatMap((p) => (p.rows ?? []).filter((r) => !r.row.cardStamp && !r.duplicate).map((r) => rowId(p.key, r.key)))), [planned]);
@@ -307,20 +306,23 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     let ok = 0;
     setProgress({ done: 0, total });
     const updated = new Map<string, FileState>();
+    // What this sync has stored, in any file.
+    const stored = new Set(files.flatMap((f) => (f.rows ?? []).flatMap((r) => (r.duplicate ? [r.duplicate.group.id] : []))));
     for (const { file, account, rows } of groups.values()) {
       const before = done;
-      const result = await writeImport(source, rows, account, (finished) => setProgress({ done: before + finished, total }));
+      const result = await importRows(
+        { source, account, ownAccounts: allAccounts, statement: file.statement!, known: new Set([...file.known, ...stored]) },
+        rows,
+        (finished) => setProgress({ done: before + finished, total }),
+      );
+      for (const item of result.items) if (item.group) stored.add(item.group.id);
       done += rows.length;
       const byKey = new Map(result.items.map((i) => [i.id, i]));
       ok += result.items.filter((i) => i.status === 'done').length;
       const next: FileState = {
         ...file,
         results: new Map([...file.results, ...byKey]),
-        rows:
-          file.rows?.map((r) => {
-            const item = byKey.get(r.key);
-            return item?.status === 'done' && item.group ? { ...r, duplicate: { group: item.group, reason: 'imported' as const }, selected: false } : r;
-          }) ?? null,
+        rows: file.rows ? withOutcome(file.rows, result) : null,
       };
       updated.set(file.key, next);
     }
@@ -329,7 +331,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     setSummary({ ok, failed: total - ok });
     setProgress(null);
     // Acknowledge what is now completely in Firefly III (computed from the new rows, not the old render).
-    const nextPlanned: PlannedFile[] = nextFiles.map((f) => ({ key: f.key, messageKey: f.messageKey, accountId: f.accountId || null, rows: f.plannedFor === f.accountId ? f.rows : null, failed: !!f.error || !!f.contextError }));
+    const nextPlanned: PlannedFile[] = nextFiles.map(plannedFile);
     const nextRepeats = batchDuplicates(nextPlanned, takenOver);
     // An import of one file touches only its own e-mail.
     const message = only === null ? null : files.find((f) => f.key === only)?.messageKey;
@@ -347,8 +349,8 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
   const confirmText = (file: string | null) => {
     const chosen = selectedIn(file);
     const names = [...new Set(chosen.map((s) => s.account.name))].join(', ');
-    const income = sumText(chosen.filter((s) => s.row.row.amount.gt(0)).map((s) => ({ amount: s.row.row.amount, currency: s.account.currency })), money);
-    const expenses = sumText(chosen.filter((s) => s.row.row.amount.lt(0)).map((s) => ({ amount: s.row.row.amount.abs(), currency: s.account.currency })), money);
+    const income = sumText(chosen.filter((s) => s.row.row.amount.gt(0)).map((s) => ({ amount: bookedAmount(s.row) ?? ZERO, currency: s.account.currency })), money);
+    const expenses = sumText(chosen.filter((s) => s.row.row.amount.lt(0)).map((s) => ({ amount: bookedAmount(s.row)?.abs() ?? ZERO, currency: s.account.currency })), money);
     return t('web_imap_confirm_text', chosen.length, income, expenses, names);
   };
 
@@ -476,7 +478,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
                   onToggleAll={(value) => {
                     // Cleared, the payments taken over from a statement go back to it.
                     if (!value) setTakenOver((current) => new Set([...current].filter((id) => !f.rows?.some((r) => rowId(f.key, r.key) === id))));
-                    updateFile(f.key, (x) => ({ ...x, rows: x.rows?.map((r) => (isFresh(r) && canImport(r) && !repeats.has(rowId(x.key, r.key)) ? { ...r, selected: value } : r)) ?? null }));
+                    updateFile(f.key, (x) => ({ ...x, rows: x.rows ? selectAll(x.rows.map((r) => ({ ...r, batchDuplicate: repeats.has(rowId(x.key, r.key)) })), value).map((r) => ({ ...r, batchDuplicate: undefined })) : null }));
                   }}
                   onEdit={(row) => setEditing({ file: f.key, row })}
                   selectedCount={selectedIn(f.key).length}

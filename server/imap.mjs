@@ -153,7 +153,9 @@ function rulesOf(body) {
     const id = str(r?.id, 64);
     const from = str(r?.from, 200)?.trim();
     const subject = str(r?.subject ?? '', 200) ?? '';
-    const folder = (str(r?.folder ?? 'INBOX', 300) ?? '').trim() || 'INBOX';
+    const named = (str(r?.folder ?? 'INBOX', 300) ?? '').trim() || 'INBOX';
+    // INBOX is the same folder in any case.
+    const folder = named.toUpperCase() === 'INBOX' ? 'INBOX' : named;
     const extensions = normalizeExtensions(r?.extensions);
     const cardPayments = r?.cardPayments === true;
     if (!id || !from || (extensions.length === 0 && !cardPayments)) throw new RequestError(400, 'bad-request');
@@ -351,6 +353,8 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
     const since = new Date(Date.now() - sinceDays * 86_400_000);
     const folders = [...new Set(rules.map((r) => r.folder))];
     const messages = [];
+    // The same e-mail can be in several folders (Gmail labels, copies): the first one counts.
+    const seen = new Set();
     const folderErrors = [];
     const keywordSupport = [];
     let more = false;
@@ -388,13 +392,16 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
           stats.matched++;
           const messageId = m.envelope?.messageId ? String(m.envelope.messageId) : null;
           const trackingId = messageId ?? `${folder}:${uidValidity}:${m.uid}`;
+          if (seen.has(trackingId)) continue;
+          seen.add(trackingId);
           if (m.marked || processed.has(trackingId)) {
             stats.processed++;
             continue;
           }
           matched.push({ uid: m.uid, rule, from, subject, messageId, trackingId, date: dateOf(m.envelope?.date) });
         }
-        for (const msg of matched) {
+        // The newest first: e-mails that cannot be finished must not keep the new ones waiting for ever.
+        for (const msg of matched.reverse()) {
           if (messages.length >= LIMITS.messages) {
             more = true;
             break;
@@ -455,6 +462,8 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
         lock.release();
       }
     }
+    // In the review the oldest comes first again.
+    messages.reverse();
     return { messages, more, truncated, keywords: keywordSupport.length > 0 && keywordSupport.every(Boolean), folderErrors, stats };
   }
 

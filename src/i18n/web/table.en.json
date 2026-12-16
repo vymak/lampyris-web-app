@@ -57,5 +57,7 @@
   "web_table_reason_no_withdrawal": "not a withdrawal, no budget",
   "web_table_reason_already_deleted": "already deleted",
   "web_table_reason_cancelled": "stopped before it was processed",
-  "web_table_bulk_failed": "The bulk edit failed: %1$s"
+  "web_table_bulk_failed": "The bulk edit failed: %1$s",
+  "web_table_bulk_category_remove": "Remove category",
+  "web_table_bulk_budget_remove": "Remove budget"
 }

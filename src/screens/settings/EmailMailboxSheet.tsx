@@ -13,6 +13,7 @@ import {
   PRESET_ORDER,
   getImapSetup,
   loadImapSecrets,
+  sameMailbox,
   saveMailbox,
   setImapStatus,
   type ImapPreset,
@@ -35,7 +36,7 @@ export function EmailMailboxSheet({ onDismiss }: { onDismiss: () => void }) {
   const [security, setSecurity] = useState<ImapSecurity>(stored?.security ?? 'tls');
   const [user, setUser] = useState(stored?.user ?? '');
   const [password, setPassword] = useState('');
-  const [hasStoredPassword, setHasStoredPassword] = useState(false);
+  const [passwordStored, setPasswordStored] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [markSeen, setMarkSeen] = useState(stored?.markSeen ?? false);
   const [move, setMove] = useState(!!stored?.moveTo);
@@ -50,7 +51,7 @@ export function EmailMailboxSheet({ onDismiss }: { onDismiss: () => void }) {
 
   useEffect(() => {
     let alive = true;
-    void loadImapSecrets().then((s) => alive && setHasStoredPassword(!!s?.password));
+    void loadImapSecrets().then((s) => alive && setPasswordStored(!!s?.password));
     return () => {
       alive = false;
     };
@@ -59,6 +60,8 @@ export function EmailMailboxSheet({ onDismiss }: { onDismiss: () => void }) {
   const info = IMAP_PRESETS[preset];
   const portNumber = Number(port);
   const days = Number(sinceDays);
+  // Never sent to another server or for another user than it was stored for.
+  const hasStoredPassword = passwordStored && sameMailbox(stored, { host: host.trim().toLowerCase(), port: portNumber, user: user.trim() });
   const errors = {
     host: host.trim() === '' ? t('web_imap_error_host_required') : null,
     port: !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535 ? t('web_imap_error_port') : null,
@@ -92,7 +95,7 @@ export function EmailMailboxSheet({ onDismiss }: { onDismiss: () => void }) {
     sinceDays: days,
   });
 
-  const passwordToUse = async () => password || (await loadImapSecrets())?.password || '';
+  const passwordToUse = async () => password || (hasStoredPassword ? (await loadImapSecrets())?.password : '') || '';
 
   const test = async () => {
     setSubmitted(true);

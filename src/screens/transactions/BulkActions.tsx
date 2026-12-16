@@ -65,6 +65,8 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
   const source = useData();
   const [phase, setPhase] = useState<Phase>({ name: 'input' });
   const [change, setChange] = useState<BulkChange | null>(kind === 'category' ? { kind: 'category', categoryName: null } : kind === 'budget' ? { kind: 'budget', budgetId: null } : null);
+  /** The server may have to create the category or tag: several requests at once could each create their own. */
+  const [mayCreate, setMayCreate] = useState(true);
   const [budgetName, setBudgetName] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const deleting = kind === 'delete';
@@ -78,6 +80,7 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
     setPhase({ name: 'running', finished: 0, total: ids.length, stopping: false });
     const options = {
       signal: abort.signal,
+      ...((kind === 'category' || kind === 'addTags') && mayCreate ? { concurrency: 1 } : {}),
       onProgress: (finished: number, total: number) => setPhase((p) => (p.name === 'running' ? { ...p, finished, total } : p)),
     };
     let result: BulkResult;
@@ -155,6 +158,8 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
   }
 
   const action = ACTIONS.find((a) => a.kind === kind)!;
+  const removal =
+    change?.kind === 'category' && !change.categoryName ? 'web_table_bulk_category_remove' : change?.kind === 'budget' && !change.budgetId ? 'web_table_bulk_budget_remove' : null;
   return (
     <Dialog
       title={t(action.label)}
@@ -166,14 +171,15 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
           <Button variant="text" onClick={onDismiss}>
             {t('common_cancel')}
           </Button>
-          <Button variant="text" onClick={() => void run()} disabled={!change}>
-            {t('common_apply')}
+          {/* An empty field clears it in every transaction: the button must not just say "Apply". */}
+          <Button variant={removal ? 'danger-text' : 'text'} onClick={() => void run()} disabled={!change}>
+            {t(removal ?? 'common_apply')}
           </Button>
         </>
       }
     >
       <div className="stack gap-16">
-        {kind === 'category' ? <CategoryInput onChange={setChange} /> : null}
+        {kind === 'category' ? <CategoryInput onChange={(next, known) => { setChange(next); setMayCreate(!known); }} /> : null}
         {kind === 'budget' ? (
           <BudgetInput
             onChange={(id, name) => {
@@ -182,7 +188,7 @@ export function BulkDialog({ kind, groups, onFinished, onDismiss }: BulkDialogPr
             }}
           />
         ) : null}
-        {kind === 'addTags' ? <AddTagsInput onChange={(tags) => setChange(tags.length ? { kind: 'addTags', tags } : null)} /> : null}
+        {kind === 'addTags' ? <AddTagsInput onChange={(tags, known) => { setChange(tags.length ? { kind: 'addTags', tags } : null); setMayCreate(!known); }} /> : null}
         {kind === 'removeTags' ? <RemoveTagsInput groups={groups} onChange={(tags) => setChange(tags.length ? { kind: 'removeTags', tags } : null)} /> : null}
         <WhatHappens change={change} kind={kind} groups={groups} budgetName={budgetName} />
         <span className="body-small on-surface-variant">{t('web_table_bulk_one_by_one')}</span>
@@ -245,14 +251,14 @@ const filterSuggestions = (all: Suggestion[] | null, query: string, icon: IconNa
     .map((s) => ({ key: s.id ?? s.name, label: s.name, icon }));
 };
 
-function CategoryInput({ onChange }: { onChange: (change: BulkChange) => void }) {
+function CategoryInput({ onChange }: { onChange: (change: BulkChange, known: boolean) => void }) {
   const source = useData();
   const all = useAll(() => source.firefly.autocompleteCategories(''));
   const [text, setText] = useState('');
   const update = (value: string) => {
     setText(value);
     const name = matching(all ?? [], value, (s) => s.name)?.name ?? value.trim();
-    onChange({ kind: 'category', categoryName: name || null });
+    onChange({ kind: 'category', categoryName: name || null }, (all ?? []).some((s) => s.name === name));
   };
   const isNew = text.trim() !== '' && all !== null && !matching(all, text, (s) => s.name);
   return (
@@ -291,14 +297,15 @@ function BudgetInput({ onChange }: { onChange: (id: string | null, name: string 
   );
 }
 
-function AddTagsInput({ onChange }: { onChange: (tags: string[]) => void }) {
+function AddTagsInput({ onChange }: { onChange: (tags: string[], known: boolean) => void }) {
   const source = useData();
-  const all = useAll(() => source.firefly.autocompleteTags(''));
+  // Every tag: the autocomplete gives only the first 20.
+  const all = useAll(async () => (await source.firefly.tags()).map((tag) => ({ id: tag.id, name: tag.name })));
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');
   const set = (next: string[]) => {
     setTags(next);
-    onChange(next);
+    onChange(next, next.every((tag) => (all ?? []).some((s) => s.name === tag)));
   };
   const add = (values: string[]) => {
     set(mergeTags(tags, values.map((v) => matching(all ?? [], v, (s) => s.name)?.name ?? v)));

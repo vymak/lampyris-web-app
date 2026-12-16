@@ -8,8 +8,9 @@ import { Link } from 'react-router';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { BulkItemResult } from '@/domain/bulk';
-import type { Account, Suggestion } from '@/domain/models';
+import type { Account, Currency, Suggestion } from '@/domain/models';
 import { formatDate, formatPeriod } from '@/format/date';
+import { formatAmountPlain, parseAmount } from '@/format/money';
 import { t } from '@/i18n/i18n';
 import { Big, ZERO } from '@/lib/decimal';
 import { Icon } from '@/ui/Icon';
@@ -21,7 +22,7 @@ import { MoneyText, useMoneyString } from '@/ui/components/Money';
 import { ErrorState } from '@/ui/components/States';
 import { errorMessage } from '@/ui/components/errors';
 import { maskedAccountNumber } from '@/ui/components/labels';
-import { canImport, type ImportRow } from './importPlan';
+import { bookedAmount, canEdit, canImport, isFresh, isPlain, missingCurrency, type ImportRow } from './importPlan';
 import { StatementError, type ParsedStatement, type StatementFormat } from './statement';
 
 export type Filter = 'all' | 'new' | 'duplicates';
@@ -58,8 +59,9 @@ export function accountLabel(a: Account): string {
   return masked ? `${a.name} · ${masked}` : a.name;
 }
 
-/** Rows not in Firefly III yet and not repeated from another statement of the same e-mail sync. */
-export const isFresh = (r: ImportRow) => !r.duplicate && !r.batchDuplicate;
+/** The currency of a row's amount: not always the account's. */
+const currencyOf = (r: ImportRow, account: Account): Currency =>
+  r.row.currency === account.currency.code ? account.currency : { id: '', code: r.row.currency, symbol: r.row.currency, decimals: 2, name: r.row.currency };
 
 export function StatementCard(props: {
   statement: ParsedStatement;
@@ -128,7 +130,7 @@ export function Review(props: {
     check: fresh.filter((r) => r.nearMatch).length,
   };
   const visible = rows.filter((r) => (props.filter === 'all' ? true : props.filter === 'new' ? isFresh(r) : !isFresh(r)));
-  const selectable = fresh.filter(canImport);
+  const selectable = fresh.filter(isPlain);
   const allSelected = selectable.length > 0 && selectable.every((r) => r.selected);
   const body = (
     <>
@@ -191,6 +193,7 @@ function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: I
   const money = useMoneyString();
   const importable = canImport(r);
   const selectable = importable || !!r.canTakeOver;
+  const missing = canEdit(r) && r.enteredAmount === null ? missingCurrency(r) : null;
   const counterparty =
     r.type === 'TRANSFER' && r.transferAccount
       ? t(r.row.amount.lt(0) ? 'web_import_status_transfer_out' : 'web_import_status_transfer_in', r.transferAccount.name)
@@ -228,6 +231,7 @@ function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: I
               {t('web_import_status_near', r.nearMatch.splits[0].description, money(r.nearMatch.splits[0].amount, r.nearMatch.splits[0].currency))}
             </Link>
           ) : null}
+          {missing ? <span className="imp-sub">{t('web_import_missing_amount', missing)}</span> : null}
           {result?.status === 'failed' && result.error ? <span className="imp-error">{t('web_import_status_failed', errorMessage(result.error))}</span> : null}
         </div>
       </td>
@@ -241,10 +245,10 @@ function ReviewRow({ row: r, account, result, busy, onToggle, onEdit }: { row: I
         )}
       </td>
       <td className="imp-amount">
-        <MoneyText amount={r.row.amount} currency={account.currency} colorBySign showPlusSign />
+        <MoneyText amount={r.row.amount} currency={currencyOf(r, account)} colorBySign showPlusSign />
       </td>
       <td className="imp-edit">
-        {importable ? <IconButton icon="Edit" label={t('web_import_edit_row', r.description)} disabled={busy} onClick={() => onEdit(r.key)} /> : null}
+        {canEdit(r) ? <IconButton icon="Edit" label={t('web_import_edit_row', r.description)} disabled={busy} onClick={() => onEdit(r.key)} /> : null}
       </td>
     </tr>
   );
@@ -285,8 +289,8 @@ export function BalanceCheck({ balance, closing, account }: { balance: Big; clos
 
 export function ConfirmImport({ rows, account, onConfirm, onDismiss }: { rows: ImportRow[]; account: Account; onConfirm: () => void; onDismiss: () => void }) {
   const money = useMoneyString();
-  const income = rows.filter((r) => r.row.amount.gt(0)).reduce((s, r) => s.plus(r.row.amount), ZERO);
-  const expenses = rows.filter((r) => r.row.amount.lt(0)).reduce((s, r) => s.plus(r.row.amount.abs()), ZERO);
+  const income = rows.filter((r) => r.row.amount.gt(0)).reduce((s, r) => s.plus(bookedAmount(r) ?? ZERO), ZERO);
+  const expenses = rows.filter((r) => r.row.amount.lt(0)).reduce((s, r) => s.plus(bookedAmount(r)?.abs() ?? ZERO), ZERO);
   return (
     <ConfirmDialog
       title={t('web_import_confirm_title')}
@@ -310,6 +314,12 @@ export function RowEditDialog(props: { row: ImportRow; account: Account; account
   const [notes, setNotes] = useState(r.notes);
   const transferAccount = props.accounts.find((a) => a.id === transferId) ?? null;
   const type: ImportRow['type'] = transferAccount ? 'TRANSFER' : r.row.amount.lt(0) ? 'WITHDRAWAL' : 'DEPOSIT';
+  const missing = missingCurrency({ ...r, type, transferAccount });
+  // An amount typed for another currency (another transfer account) does not count.
+  const [entered, setEntered] = useState({ currency: missingCurrency(r), text: r.enteredAmount ? formatAmountPlain(r.enteredAmount, 2) : '' });
+  const enteredText = entered.currency === missing ? entered.text : '';
+  const parsed = missing ? parseAmount(enteredText.trim(), 12) : null;
+  const enteredAmount = parsed?.gt(0) ? parsed : null;
   const bank = [r.row.counterpartyName, r.row.counterpartyAccount, r.row.operation, r.row.externalId].filter(Boolean).join(' · ');
   const background = 'var(--surface-container-high)';
   return (
@@ -325,11 +335,12 @@ export function RowEditDialog(props: { row: ImportRow; account: Account; account
           </Button>
           <Button
             variant="text"
-            disabled={description.trim() === ''}
+            disabled={description.trim() === '' || (enteredText.trim() !== '' && enteredAmount === null)}
             onClick={() =>
               props.onApply({
                 type,
                 transferAccount,
+                enteredAmount,
                 description: description.trim(),
                 counterparty: counterparty.trim(),
                 categoryName: type === 'TRANSFER' ? '' : category.trim(),
@@ -348,7 +359,7 @@ export function RowEditDialog(props: { row: ImportRow; account: Account; account
       <div className="stack gap-16">
         <div className="row gap-8 body-medium">
           <span>{formatDate(r.row.date)}</span>
-          <MoneyText amount={r.row.amount} currency={props.account.currency} colorBySign showPlusSign />
+          <MoneyText amount={r.row.amount} currency={currencyOf(r, props.account)} colorBySign showPlusSign />
         </div>
         {bank ? <span className="body-small on-surface-variant">{t('web_import_bank_details', bank)}</span> : null}
         <SelectField
@@ -359,6 +370,16 @@ export function RowEditDialog(props: { row: ImportRow; account: Account; account
           options={props.accounts.filter((a) => a.id !== props.account.id).map((a) => ({ value: a.id, label: accountLabel(a) }))}
           labelBackground={background}
         />
+        {missing ? (
+          <TextField
+            label={t('web_import_field_amount_in', missing)}
+            value={enteredText}
+            onChange={(text) => setEntered({ currency: missing, text })}
+            inputMode="decimal"
+            suffix={missing}
+            labelBackground={background}
+          />
+        ) : null}
         <TextField label={t('common_description')} value={description} onChange={setDescription} labelBackground={background} />
         {type !== 'TRANSFER' ? (
           <>

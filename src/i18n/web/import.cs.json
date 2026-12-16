@@ -118,5 +118,7 @@
   "web_import_gpc_f_currency": "měna",
   "web_import_gpc_f_booking_date": "datum zaúčtování",
   "web_import_gpc_f_date": "datum",
-  "web_import_gpc_turnover": "výpis č. %1$s: výdaje položek %2$s ≠ debetní obrat %3$s nebo příjmy položek %4$s ≠ kreditní obrat %5$s"
+  "web_import_gpc_turnover": "výpis č. %1$s: výdaje položek %2$s ≠ debetní obrat %3$s nebo příjmy položek %4$s ≠ kreditní obrat %5$s",
+  "web_import_missing_amount": "Výpis neuvádí částku v %1$s. Doplňte ji v úpravě řádku.",
+  "web_import_field_amount_in": "Částka v %1$s"
 }

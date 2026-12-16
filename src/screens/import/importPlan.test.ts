@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Account, Currency, Rule, TransactionGroup, TransactionSplit, TransactionType } from '@/domain/models';
 import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
-import { draftOf, needsCategory, planImport, rowsToImport, withAiChoice, type ImportContext } from './importPlan';
+import { canImport, draftOf, isPlain, missingCurrency, needsCategory, planImport, rowsToImport, selectAll, withAiChoice, type ImportContext } from './importPlan';
 import type { StatementRow } from './statement';
 import { HistoryIndex, ruleHint, sameParty, simplify } from './suggestions';
 
@@ -130,7 +130,7 @@ describe('payments booked days later', () => {
 
 describe('duplicates', () => {
   it('match by external id first, then by signed amount and the closest date within 3 days', () => {
-    const byId = tx('WITHDRAWAL', '2026-11-20', '10', { externalId: 'B-1' }); // date far away: the id decides
+    const byId = tx('WITHDRAWAL', '2026-11-20', '99', { externalId: 'B-1' }); // date far away: the id decides
     const near = tx('WITHDRAWAL', '2026-12-04', '459.9');
     const nearer = tx('WITHDRAWAL', '2026-12-03', '459.9');
     const deposit = tx('DEPOSIT', '2026-12-05', '459.9');
@@ -170,6 +170,15 @@ describe('duplicates', () => {
     expect(r.selected).toBe(false);
   });
 
+  it('only flag the same bank id with another amount: some ids are document numbers that start again', () => {
+    const old = tx('WITHDRAWAL', '2026-12-01', '900', { externalId: '1' });
+    const [r] = planImport([row(0, '2026-12-02', '-45', { externalId: '1' })], ctx({ existing: [old] }));
+    expect([r.duplicate, r.nearMatch?.id, r.selected, canImport(r), isPlain(r)]).toEqual([null, old.id, false, true, false]);
+    const [plain] = planImport([row(1, '2026-12-02', '-7')], ctx());
+    expect(selectAll([r, { ...plain, selected: false }], true).map((x) => x.selected)).toEqual([false, true]);
+    expect(selectAll([{ ...r, selected: true }, plain], false).map((x) => x.selected)).toEqual([false, false]);
+  });
+
   it('flag a similar transaction with another amount for a manual decision', () => {
     const phone = tx('WITHDRAWAL', '2026-12-03', '700', { destinationName: 'Táta - telefon' });
     const plan = planImport([row(0, '2026-12-04', '-850', { counterpartyName: 'TÁTA - TELEFON' })], ctx({ existing: [phone] }));
@@ -197,6 +206,32 @@ describe('transfers', () => {
     const stored = tx('TRANSFER', '2026-12-05', '5000', { sourceId: CHECKING.id, destinationId: SAVINGS.id, sourceName: CHECKING.name, destinationName: SAVINGS.name });
     const plan = planImport([row(0, '2026-12-05', '-5000', { counterpartyAccount: '283746519/0300' })], ctx({ existing: [stored] }));
     expect(plan[0].duplicate?.group.id).toBe(stored.id);
+  });
+});
+
+describe('currencies', () => {
+  const EUR: Currency = { id: '2', code: 'EUR', symbol: '€', decimals: 2, name: 'Euro' };
+  const amounts = (d: ReturnType<typeof draftOf>) => [d.splits[0].amount.toFixed(), d.splits[0].foreignAmount?.toFixed(), d.splits[0].foreignCurrencyCode];
+
+  it('a row in another currency needs the amount in the one of the account', () => {
+    const [r] = planImport([row(0, '2026-12-02', '-10', { currency: 'EUR' })], ctx());
+    expect([missingCurrency(r), canImport(r), rowsToImport([r])]).toEqual(['CZK', false, []]);
+    expect(() => draftOf(r, CHECKING)).toThrow();
+    const entered = { ...r, enteredAmount: new Big('247') };
+    expect(rowsToImport([entered])).toHaveLength(1);
+    expect(amounts(draftOf(entered, CHECKING))).toEqual(['247', '10', 'EUR']);
+    // The stored one is found again by its foreign amount, not by an equal number of crowns.
+    const stored = tx('WITHDRAWAL', '2026-12-02', '247', { foreignAmount: new Big('10'), foreignCurrency: EUR });
+    const crowns = tx('WITHDRAWAL', '2026-12-02', '10');
+    expect(planImport([r.row], ctx({ existing: [crowns, stored] }))[0].duplicate?.group.id).toBe(stored.id);
+  });
+
+  it('a transfer between currencies sends the amount of the source and the foreign one of the destination', () => {
+    const euro = { ...SAVINGS, currency: EUR };
+    const planned = (amount: string) => planImport([row(0, '2026-12-05', amount, { counterpartyAccount: '283746519/0300' })], ctx({ ownAccounts: [CHECKING, euro] }))[0];
+    expect([missingCurrency(planned('-2500')), canImport(planned('-2500'))]).toEqual(['EUR', false]);
+    expect(amounts(draftOf({ ...planned('-2500'), enteredAmount: new Big('100') }, CHECKING))).toEqual(['2500', '100', 'EUR']);
+    expect(amounts(draftOf({ ...planned('2500'), enteredAmount: new Big('100') }, CHECKING))).toEqual(['100', '2500', 'CZK']);
   });
 });
 

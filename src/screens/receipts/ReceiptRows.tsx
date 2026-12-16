@@ -19,7 +19,7 @@ import { Dialog } from '@/ui/components/Dialogs';
 import { AutocompleteField, Chip, SelectField, TextArea, TextField } from '@/ui/components/Fields';
 import { MoneyText, useMoneyString } from '@/ui/components/Money';
 import { accountLabel } from '@/screens/import/ImportReview';
-import { rowAmount, rowForeignAmount, rowProblems, type ReceiptMatch, type ReceiptRow, type RowProblem } from './receiptBatch';
+import { rowAmount, rowForeignAmount, rowProblems, type ReceiptMatch, type ReceiptRow, type RowProblem, withAccount } from './receiptBatch';
 import type { RowFlag } from './useReceiptBatch';
 
 const API_EXPENSE = 'Expense account';
@@ -71,13 +71,15 @@ export function ReceiptRowItem(props: {
   const amount = rowAmount(row);
   const foreign = rowForeignAmount(row);
   const readingNow = row.scan === 'queued' || row.scan === 'reading';
+  // With an unanswered creation open, the stored copy is looked for by these very values.
+  const locked = props.busy || readingNow || !!row.saved || row.lost !== null;
   const problems = row.saved || readingNow || props.attachTo ? [] : rowProblems(row);
   const match = flag?.kind === 'stored' && !row.saved ? flag.match : null;
   const matchedSplit = match ? (match.group.splits.find((s) => s.journalId === match.journalId) ?? match.group.splits[0]) : null;
   const details = [row.merchant.trim() && row.merchant.trim() !== title ? row.merchant.trim() : null, isValidLocalDate(row.date) ? formatDate(row.date) : null, account?.name ?? null, row.category.trim() || null]
     .filter(Boolean)
     .join(' · ');
-  const canExtract = props.aiReady && !row.saved && (row.scan === 'idle' || row.scan === 'error');
+  const canExtract = props.aiReady && !row.saved && row.lost === null && (row.scan === 'idle' || row.scan === 'error');
   return (
     <li className={`rc-row${row.saved ? ' saved' : ''}${flag && !row.saved ? ' flagged' : ''}`} aria-busy={readingNow || props.saving || undefined}>
       <span className="rc-sel">
@@ -90,7 +92,7 @@ export function ReceiptRowItem(props: {
           onChange={(e) => props.onToggle(e.target.checked)}
         />
       </span>
-      <button type="button" className="rc-thumb-button" onClick={props.onEdit} disabled={props.busy || readingNow || !!row.saved} aria-label={t('web_receipts_edit_row', row.name)}>
+      <button type="button" className="rc-thumb-button" onClick={props.onEdit} disabled={locked} aria-label={t('web_receipts_edit_row', row.name)}>
         <Thumbnail row={row} preview={props.preview} />
       </button>
       <div className="rc-main">
@@ -144,7 +146,7 @@ export function ReceiptRowItem(props: {
         {canExtract ? (
           <IconButton icon="AutoAwesome" label={t('web_receipts_extract_row', row.name)} onClick={props.onExtract} disabled={props.busy} />
         ) : null}
-        {!row.saved ? <IconButton icon="Edit" label={t('web_receipts_edit_row', row.name)} onClick={props.onEdit} disabled={props.busy || readingNow} /> : null}
+        {!row.saved ? <IconButton icon="Edit" label={t('web_receipts_edit_row', row.name)} onClick={props.onEdit} disabled={locked} /> : null}
         <IconButton icon="Close" label={t('web_receipts_remove_row', row.name)} onClick={props.onRemove} disabled={props.busy} />
       </div>
     </li>
@@ -198,21 +200,33 @@ export function ReceiptEditDialog(props: {
   const [date, setDate] = useState(row.date);
   const [amount, setAmount] = useState(row.amount);
   const [foreignAmount, setForeignAmount] = useState(row.foreignAmount);
+  const [foreignCurrency, setForeignCurrency] = useState(row.foreignCurrency);
   const [merchant, setMerchant] = useState(row.merchant);
   const [merchantId, setMerchantId] = useState(row.merchantId);
   const [description, setDescription] = useState(row.description);
   const [accountId, setAccountId] = useState(row.accountId);
   // Rows added before the accounts loaded get the default account later: a dialog opened meanwhile takes it over.
   useEffect(() => {
-    if (!accountId && row.accountId) setAccountId(row.accountId);
+    if (!accountId && row.accountId) chooseAccount(row.accountId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row.accountId, accountId]);
   const [category, setCategory] = useState(row.category);
   const [budgetId, setBudgetId] = useState(row.budgetId);
   const [notes, setNotes] = useState(row.notes);
   const account = props.accounts.find((a) => a.id === accountId) ?? null;
+  /** Another account may have another currency: the amounts move with it. */
+  const chooseAccount = (id: string) => {
+    const picked = props.accounts.find((a) => a.id === id);
+    setAccountId(id);
+    if (!picked) return;
+    const moved = withAccount({ accountId, amount, foreignAmount, foreignCurrency, receiptCurrency: row.receiptCurrency }, account?.currency.code ?? null, picked);
+    setAmount(moved.amount);
+    setForeignAmount(moved.foreignAmount);
+    setForeignCurrency(moved.foreignCurrency);
+  };
   const background = 'var(--surface-container-high)';
   const [imageBroken, setImageBroken] = useState(false);
-  const draft = { ...row, date, amount, foreignAmount, merchant, merchantId, description, accountId, category, budgetId, notes };
+  const draft = { ...row, date, amount, foreignAmount, foreignCurrency, merchant, merchantId, description, accountId, category, budgetId, notes };
   const amountMissing = rowAmount(draft) === null;
   return (
     <Dialog
@@ -232,6 +246,7 @@ export function ReceiptEditDialog(props: {
                 date,
                 amount: amount.trim(),
                 foreignAmount: foreignAmount.trim(),
+                foreignCurrency,
                 merchant: merchant.trim(),
                 merchantId: merchant.trim() ? merchantId : null,
                 description: description.trim(),
@@ -272,14 +287,14 @@ export function ReceiptEditDialog(props: {
             error={amountMissing && amount.trim() !== '' ? t('web_receipts_missing', t('web_receipts_problem_amount')) : null}
             labelBackground={background}
           />
-          {row.foreignCurrency ? (
+          {foreignCurrency ? (
             <TextField
-              label={t('web_receipts_receipt_total', row.foreignCurrency)}
+              label={t('web_receipts_receipt_total', foreignCurrency)}
               value={foreignAmount}
               onChange={(v) => setForeignAmount(amountInputFilter(v))}
               inputMode="decimal"
               leadingIcon="CurrencyExchange"
-              suffix={row.foreignCurrency}
+              suffix={foreignCurrency}
               labelBackground={background}
             />
           ) : null}
@@ -303,7 +318,7 @@ export function ReceiptEditDialog(props: {
           <SelectField
             label={t('editor_from_account')}
             value={accountId}
-            onChange={setAccountId}
+            onChange={chooseAccount}
             // Without an account the select must not pretend the first one is chosen.
             placeholder={props.accounts.length === 0 ? t('web_receipts_no_accounts') : !accountId ? t('common_select') : undefined}
             options={props.accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))}

@@ -10,7 +10,9 @@ import type { DataSource } from '@/domain/repository';
 import { dateOf } from '@/lib/dates';
 import { setLanguageForTests } from '@/i18n/i18n';
 import { findAccountByNumber } from './accountNumbers';
-import { loadImportContext, writeImport } from './importData';
+import { FireflyError } from '@/domain/errors';
+import type { TransactionDraft } from '@/domain/models';
+import { importRows, loadImportContext, withOutcome, writeImport } from './importData';
 import { planImport, rowsToImport } from './importPlan';
 import { parseStatementFile } from './parseStatement';
 import { csobCsv, encodeCp1250 } from './testStatements';
@@ -75,6 +77,42 @@ describe('statement import (demo)', () => {
     const again = planImport(statement.rows, await loadImportContext(ds, checking, accounts, statement.start!, statement.end!));
     expect(again.map((r) => r.duplicate?.reason ?? null)).toEqual(['externalId', 'externalId', 'externalId', 'amountDate']);
     expect(rowsToImport(again)).toEqual([]);
+  });
+
+  it('looks for a write without an answer before it is tried again', async () => {
+    const ds = demo();
+    const accounts = await ds.firefly.accounts('asset');
+    const account = accounts.find((a) => a.accountNumber === '2801234567/2010')!;
+    const { statement } = parseStatementFile(encodeCp1250(csobCsv({ account: '2801234567/2010', rows: [{ date: '2026-12-09', amount: '-10.00', id: 'L-1' }, { date: '2026-12-09', amount: '-20.00', id: 'L-2' }] })));
+    const context = await loadImportContext(ds, account, accounts, statement.start!, statement.end!);
+    const target = { source: ds, account, ownAccounts: accounts, statement, known: new Set(context.existing.map((g) => g.id)) };
+    const create = ds.firefly.createTransaction.bind(ds.firefly);
+    const sent: TransactionDraft[] = [];
+    let store = true;
+    ds.firefly.createTransaction = async (draft) => {
+      sent.push(draft);
+      if (store) await create(draft);
+      store = false;
+      throw new FireflyError('network', 'timeout', 0);
+    };
+
+    // The first one was stored, the answer got lost; the second one is not there (yet).
+    let rows = planImport(statement.rows, context);
+    const first = await importRows(target, rows);
+    rows = withOutcome(rows, first);
+    expect(rows.map((r) => [r.duplicate?.reason ?? null, r.selected, !!r.uncertain])).toEqual([['imported', false, false], [null, false, true]]);
+    expect([...first.uncertain]).toEqual(['1']);
+
+    // The slow server stores it now: the second try finds it and writes nothing.
+    await create(sent[1]);
+    const again = await importRows(target, [rows[1]]);
+    expect(again.items.map((i) => i.status)).toEqual(['done']);
+    expect(sent).toHaveLength(2);
+
+    // Not written either while the lookup fails.
+    ds.firefly.accountTransactions = async () => Promise.reject(new FireflyError('network', 'offline', 0));
+    const blocked = await importRows(target, [rows[1]]);
+    expect([blocked.items[0].status, blocked.uncertain.has('1'), sent.length]).toEqual(['failed', true, 2]);
   });
 
   it('reports a failed row and goes on with the others', async () => {

@@ -288,6 +288,15 @@ describe.skipIf(!ENABLED)('IMAP endpoints against GreenMail', () => {
     expect((await call('scan', { account: mailbox, rules: [{ ...RULE, extensions: [] }] })).status).toBe(400);
   }, 60_000);
 
+  it('returns an e-mail that is there twice only once, whatever case INBOX has', async () => {
+    await createGreenmailUser(api, 'twice@example.test', PASSWORD);
+    const mail = buildMail({ from: 'vypisy@csob.cz', subject: 'Výpis', messageId: 'twice@test', attachments: [{ name: 'v.gpc', content: 'G' }] });
+    await appendMails({ ...access(), user: 'twice@example.test' }, [mail, mail]);
+    const r = await call('scan', { account: account({ user: 'twice@example.test' }), rules: [RULE, { ...RULE, id: 'b', folder: 'inbox' }] });
+    expect(r.json.messages.map((m: { messageId: string }) => m.messageId)).toEqual(['<twice@test>']);
+    expect(r.json.folderErrors).toEqual([]);
+  }, 60_000);
+
   it('returns at most 20 messages per scan and says more are waiting', async () => {
     await createGreenmailUser(api, 'many@example.test', PASSWORD);
     const many = { ...access(), user: 'many@example.test' };
@@ -295,7 +304,9 @@ describe.skipIf(!ENABLED)('IMAP endpoints against GreenMail', () => {
     const r = await call('scan', { account: account({ user: 'many@example.test' }), rules: [RULE] });
     expect(r.json.messages).toHaveLength(20);
     expect(r.json.more).toBe(true);
-    expect(r.json.messages[0].messageId).toBe('<many-0@test>');
+    // The newest ones, so e-mails that cannot be finished never block the new ones; shown oldest first.
+    expect(r.json.messages[0].messageId).toBe('<many-2@test>');
+    expect(r.json.messages[19].messageId).toBe('<many-21@test>');
   }, 60_000);
 
   it('never prints a credential', () => {

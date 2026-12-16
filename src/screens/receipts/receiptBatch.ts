@@ -41,6 +41,10 @@ export interface ReceiptRow {
   /** The receipt total when the receipt is in another currency than the account. */
   foreignAmount: string;
   foreignCurrency: string | null;
+  /** Currency of the receipt as the AI read it: decides what the amounts are when the account changes. */
+  receiptCurrency: string | null;
+  /** Filled in or corrected by hand: "read all" leaves it alone. */
+  edited: boolean;
   /** Counterparty (expense account) name. */
   merchant: string;
   /** The existing expense account the merchant matched, sent by id. */
@@ -62,6 +66,11 @@ export interface ReceiptRow {
    */
   saved: { groupId: string; attachmentFailed: boolean; attached?: boolean; fillFailed?: boolean } | null;
   saveError: string | null;
+  /**
+   * Its creation ended without an answer: the transactions known then. A newer one like this row is the lost one, so
+   * it is looked for before another try; until then the row cannot be edited.
+   */
+  lost: ReadonlySet<string> | null;
 }
 
 export function newRow(key: string, file: Blob, name: string, kind: ScannableKind, date: LocalDate, accountId: string, notes = ''): ReceiptRow {
@@ -78,6 +87,8 @@ export function newRow(key: string, file: Blob, name: string, kind: ScannableKin
     amount: '',
     foreignAmount: '',
     foreignCurrency: null,
+    receiptCurrency: null,
+    edited: false,
     merchant: '',
     merchantId: null,
     description: '',
@@ -90,6 +101,7 @@ export function newRow(key: string, file: Blob, name: string, kind: ScannableKin
     confirmedGroup: null,
     saved: null,
     saveError: null,
+    lost: null,
   };
 }
 
@@ -112,12 +124,34 @@ export function applyScan(row: ReceiptRow, scan: ReceiptScan, match: AccountSugg
     amount: amount !== null && foreign === null ? formatAmountPlain(amount, decimals) : foreign !== null ? '' : row.amount,
     foreignAmount: amount !== null && foreign !== null ? formatAmountPlain(amount, 2) : foreign !== null ? '' : row.foreignAmount,
     foreignCurrency: foreign ?? null,
+    receiptCurrency: receiptCurrencyOf(scan.currencyCode),
     merchant: merchant || row.merchant,
     merchantId: merchant ? (match?.id ?? null) : row.merchantId,
     description: scan.description?.trim() || merchant || row.description,
     category: scan.categoryName?.trim() || row.category,
     notes: appendNotes(row.notes, scan.notes),
   };
+}
+
+function receiptCurrencyOf(code: string | null | undefined): string | null {
+  const c = code?.trim().toUpperCase() ?? '';
+  return c.length === 3 ? c : null;
+}
+
+/**
+ * [row] paid from [account] instead of one in the currency [from]. With another currency the amounts change their
+ * place, never their currency: the total of a receipt in the new account's currency is the amount, the total of any
+ * other one is the foreign amount, and an amount typed for the former account is dropped.
+ */
+export function withAccount<T extends Pick<ReceiptRow, 'accountId' | 'amount' | 'foreignAmount' | 'foreignCurrency' | 'receiptCurrency'>>(row: T, from: string | null, account: Pick<Account, 'id' | 'currency'>): T {
+  const moved = { ...row, accountId: account.id };
+  const receipt = receiptCurrencyOf(row.foreignCurrency) ?? row.receiptCurrency;
+  const target = account.currency.code.toUpperCase();
+  if (receipt === null) return moved;
+  if (receipt === target) return row.foreignCurrency === null ? moved : { ...moved, amount: row.foreignAmount.trim() ? row.foreignAmount : row.amount, foreignAmount: '', foreignCurrency: null };
+  if (from?.toUpperCase() === target) return moved;
+  if (row.foreignCurrency === null) return { ...moved, amount: '', foreignAmount: row.amount, foreignCurrency: receipt };
+  return { ...moved, amount: '' };
 }
 
 /** The amount in the account's currency, or null when it is empty or not a positive number. */
@@ -209,7 +243,8 @@ export const probeOf = (row: ReceiptRow): DuplicateProbe => ({
 });
 
 const similarParty = (probe: DuplicateProbe, names: (string | null | undefined)[]) => {
-  const own = [probe.merchant, probe.description].filter((x) => x.trim() !== '');
+  // The shop, else the description: "Nákup potravin" alone says nothing while the shop is known.
+  const own = [probe.merchant.trim() ? probe.merchant : probe.description].filter((x) => x.trim() !== '');
   // Without a merchant or a description only the amount and the date can tell.
   if (own.length === 0) return true;
   return own.some((x) => names.some((n) => sameParty(x, n)));
@@ -225,9 +260,9 @@ export interface ReceiptMatch {
 }
 
 /**
- * The stored withdrawal each row belongs to. Sure: the same amount (or foreign amount), at most DUPLICATE_DAYS away, a
- * similar counterparty or description. To confirm: the same without a similar counterparty, or with one but stored up
- * to BOOKED_DAYS after the receipt. Every transaction goes to one row only, the best matches first; [ignore] lists
+ * The stored withdrawal each row belongs to. Sure: the same amount (or foreign amount), at most DUPLICATE_DAYS
+ * after the receipt, a similar counterparty. To confirm: the same without a similar counterparty, stored before the day
+ * of the receipt (yesterday's equal lunch), or with a similar one up to BOOKED_DAYS after it. Every transaction goes to one row only, the best matches first; [ignore] lists
  * groups this batch has already used, [currencyOf] gives the currency of a row's amount.
  */
 export function findMatches(
@@ -254,7 +289,7 @@ export function findMatches(
         const near = Math.abs(after) <= DUPLICATE_DAYS;
         const similar = named && similarParty(probe, [split.destinationName, split.description, group.title]);
         if (!near && !(similar && after > 0 && after <= BOOKED_DAYS)) continue;
-        pairs.push({ key: row.key, match: { group, journalId: split.journalId, sure: near && similar }, days: Math.abs(after) });
+        pairs.push({ key: row.key, match: { group, journalId: split.journalId, sure: near && similar && after >= 0 }, days: Math.abs(after) });
       }
     }
   }
@@ -279,6 +314,21 @@ export function missingFields(row: Pick<ReceiptRow, 'category' | 'budgetId'>, gr
     categoryName: split && !split.categoryName?.trim() ? row.category.trim() || null : null,
     budgetId: split && split.type === 'WITHDRAWAL' && !split.budgetId ? row.budgetId || null : null,
   };
+}
+
+/**
+ * The stored transaction of [row], whose creation ended without an answer: a withdrawal that was not there before, with
+ * its amount, account and day.
+ */
+export function findLost(row: ReceiptRow, groups: readonly TransactionGroup[], ignore: ReadonlySet<string>): TransactionGroup | null {
+  const amount = rowAmount(row);
+  if (row.lost === null || amount === null) return null;
+  return (
+    groups.find((g) => {
+      const s = g.splits[0];
+      return !row.lost!.has(g.id) && !ignore.has(g.id) && g.splits.length === 1 && s.type === 'WITHDRAWAL' && s.sourceId === row.accountId && s.amount.eq(amount) && dateOf(s.date) === row.date;
+    }) ?? null
+  );
 }
 
 /** Rows that repeat an earlier row of the batch (the same receipt twice): row key -> key of the earlier row. */

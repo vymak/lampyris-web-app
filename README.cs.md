@@ -95,9 +95,9 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   vznikne řádek s náhledem; AI je čte po dvou (po souhlasu s odesíláním účtenek) a navrhne výdaj (datum, částku,
   obchod, popis, kategorii, výchozí účet, položky do poznámky a svá upozornění). Každý řádek jde upravit vedle jeho
   účtenky, **Uložit vybrané** pak vytvoří výdaje jeden po druhém s účtenkou jako přílohou a výsledkem u každého řádku;
-  neuložené řádky zůstanou. Když platba už ve Firefly III je (stejná částka a měna, do 2 dnů, podobná protistrana),
-  účtenka se **přiloží k ní** a doplní se jen prázdná kategorie a rozpočet; nejistou shodu (jiná protistrana, nebo
-  zaúčtování do 7 dnů) musíte potvrdit a vždy jde zvolit novou transakci. Účtenka, která je v seznamu dvakrát, se
+  neuložené řádky zůstanou. Když platba už ve Firefly III je (stejná částka a měna, do 2 dnů po účtence, podobná protistrana),
+  účtenka se **přiloží k ní** a doplní se jen prázdná kategorie a rozpočet; nejistou shodu (jiná protistrana, platba
+  před datem účtenky nebo zaúčtování do 7 dnů) musíte potvrdit a vždy jde zvolit novou transakci. Účtenka, která je v seznamu dvakrát, se
   označí a nevybere. Bez AI se řádky vyplní ručně. Účtenka v jiné měně si
   nechá součet jako částku v cizí měně a požádá o částku v měně účtu.
 - **Instalovatelná aplikace (PWA)**, viz níže: vlastní okno a ikona, spuštění bez připojení, „Sdílet do Lampyris“.
