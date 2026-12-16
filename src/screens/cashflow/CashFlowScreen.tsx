@@ -20,6 +20,7 @@ import type { Currency } from '@/domain/models';
 import { formatDateShort } from '@/format/date';
 import { t, tp } from '@/i18n/i18n';
 import { Screen } from '@/ui/components/Screen';
+import { useIsDesktop } from '@/ui/useMediaQuery';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
 import { Card, InfoBanner } from '@/ui/components/Cards';
 import { Button } from '@/ui/components/Buttons';
@@ -146,6 +147,7 @@ export default function CashFlowScreen() {
   const period = useMemo(() => parsePeriodParam(params.get('period')) ?? thisMonth(), [params]);
   const breakdown = BREAKDOWNS.find((b) => b.param === params.get('breakdown'))?.value ?? 'BUDGETS';
   const state = useCashFlow(period);
+  const desktop = useIsDesktop();
 
   const setParam = (name: string, value: string) =>
     setParams(
@@ -157,10 +159,11 @@ export default function CashFlowScreen() {
       { replace: true },
     );
 
+  const periodSelector = <PeriodSelector value={period} onChange={(p) => setParam('period', periodParam(p))} />;
   return (
-    <Screen title={t('common_cash_flow')} onBack={() => navigate(-1)}>
-      <PeriodSelector value={period} onChange={(p) => setParam('period', periodParam(p))} />
-      <div style={{ height: 4, marginTop: 4 }}>{state.updating ? <div className="lp-linear-progress" aria-hidden /> : null}</div>
+    <Screen title={t('common_cash_flow')} onBack={() => navigate(-1)} wide={desktop}>
+      {desktop && state.status === 'success' ? null : periodSelector}
+      <div style={{ height: 4, marginTop: desktop ? 0 : 4 }}>{state.updating ? <div className="lp-linear-progress" aria-hidden /> : null}</div>
       {state.status === 'loading' ? <CashFlowSkeleton /> : null}
       {state.status === 'error' ? <ErrorState error={state.error} onRetry={state.retry} /> : null}
       {state.status === 'success' && state.data ? (
@@ -168,6 +171,8 @@ export default function CashFlowScreen() {
           data={state.data}
           breakdown={breakdown}
           dimmed={state.updating}
+          desktop={desktop}
+          periodSelector={periodSelector}
           onBreakdownChange={(b) => setParam('breakdown', BREAKDOWNS.find((x) => x.value === b)!.param)}
         />
       ) : null}
@@ -191,7 +196,7 @@ function useOpenTarget(data: CashFlowData) {
   };
 }
 
-function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: CashFlowData; breakdown: CashFlowBreakdown; dimmed: boolean; onBreakdownChange: (b: CashFlowBreakdown) => void }) {
+function CashFlowList({ data, breakdown, dimmed, desktop, periodSelector, onBreakdownChange }: { desktop: boolean; periodSelector: ReactNode; data: CashFlowData; breakdown: CashFlowBreakdown; dimmed: boolean; onBreakdownChange: (b: CashFlowBreakdown) => void }) {
   const looks = useMemo(() => riverLooks(data), [data]);
   const streams = useMemo(() => streamsByKey(data, breakdown), [data, breakdown]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -207,7 +212,7 @@ function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: Ca
   // A row without its own screen selects the stream; its detail shows under the chart, so bring the chart into view.
   const selectFromList = (key: string) => {
     setSelected(key);
-    chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    chartRef.current?.scrollIntoView({ behavior: 'smooth', block: desktop ? 'nearest' : 'center' });
   };
 
   const style: CSSProperties = { opacity: dimmed ? 0.5 : 1, transition: 'opacity 0.2s', paddingTop: 8 };
@@ -215,6 +220,7 @@ function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: Ca
     const future = data.phase === 'FUTURE';
     return (
       <div style={style}>
+        {desktop ? periodSelector : null}
         <EmptyState
           icon="Waves"
           title={t(future ? 'cashflow_future_title' : 'cashflow_empty_title')}
@@ -224,8 +230,8 @@ function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: Ca
     );
   }
   const sectionProps = { data, looks, openTarget, onSelect: selectFromList };
-  return (
-    <div style={style}>
+  const chart = (
+    <>
       <CashFlowHero data={data} />
       <BreakdownSelector data={data} breakdown={breakdown} onChange={onBreakdownChange} />
       <div ref={chartRef}>
@@ -240,6 +246,10 @@ function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: Ca
         />
       </div>
       <Notes data={data} />
+    </>
+  );
+  const lists = (
+    <>
       <Section title={t('cashflow_section_sources')} streams={data.sources} {...sectionProps} />
       <Section title={t('cashflow_section_outflows')} streams={data.outflows} {...sectionProps} />
       {breakdown === 'BUDGETS' && data.byBudget ? <Section title={t('cashflow_section_by_budget')} streams={data.byBudget} {...sectionProps} /> : null}
@@ -254,6 +264,21 @@ function CashFlowList({ data, breakdown, dimmed, onBreakdownChange }: { data: Ca
           </div>
         </>
       ) : null}
+    </>
+  );
+  // Desktop (web only): the river keeps its place and the lists stand beside it.
+  return desktop ? (
+    <div style={style} className="lp-split">
+      <div className="lp-split-main">
+        {periodSelector}
+        {chart}
+      </div>
+      <div className="lp-split-list">{lists}</div>
+    </div>
+  ) : (
+    <div style={style}>
+      {chart}
+      {lists}
     </div>
   );
 }

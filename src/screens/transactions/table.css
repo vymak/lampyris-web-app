@@ -134,3 +134,11 @@ th.txt-amount .txt-sort { flex-direction: row-reverse; }
 .tx-filters-desktop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tx-filters-desktop .lp-search { flex: 1 1 320px; max-width: 460px; height: 48px; }
 .tx-filters-desktop .lp-chips { padding-top: 0 !important; }
+
+/* A large monitor with no detail beside the table: names in full instead of "Restaurac…". */
+@media (min-width: 1700px) {
+  .lp-md.wide-master:not(.has-child) .txt-col-counterparty { width: 260px; }
+  .lp-md.wide-master:not(.has-child) .txt-col-category { width: 210px; }
+  .lp-md.wide-master:not(.has-child) .txt-col-budget { width: 180px; }
+  .lp-md.wide-master:not(.has-child) .txt-col-tags { width: 170px; }
+}

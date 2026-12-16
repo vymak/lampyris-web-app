@@ -4,7 +4,7 @@
  * ?month=YYYY-MM (default: this month; later months are not offered). A month shown once is kept until something is
  * saved anywhere.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
@@ -17,7 +17,8 @@ import { IconButton } from '@/ui/components/Buttons';
 import { MoneyText, useHideAmounts } from '@/ui/components/Money';
 import { Screen } from '@/ui/components/Screen';
 import { ErrorState, LoadingState } from '@/ui/components/States';
-import { TransactionListItem } from '@/ui/components/TransactionList';
+import { DayGroupedTransactions, TransactionListItem } from '@/ui/components/TransactionList';
+import { useIsDesktop } from '@/ui/useMediaQuery';
 import { primaryOrNull, useToday } from '@/screens/dashboard/DashboardCommon';
 import { amountOn, intensity, spendingCalendarMonth, type SpendingCalendarMonth } from './spendingCalendar';
 import { addMonthsTo, loadWithdrawals, monthEnd, monthOfDate, monthStart, parseYearMonth, type YearMonth } from './spendingDays';
@@ -81,18 +82,22 @@ export default function SpendingCalendarScreen() {
     );
   }, [source, month, today, retryCount, changeCount]);
 
+  const desktop = useIsDesktop();
   const showMonth = (next: YearMonth) => {
     setSelectedDay(null);
     setParams(next === current ? {} : { month: next }, { replace: true });
   };
 
+  const switcher = (
+    <div className="cal-switcher">
+      <IconButton icon="KeyboardArrowLeft" label={t('common_period_previous')} onClick={() => showMonth(addMonthsTo(month, -1))} />
+      <h2>{formatMonthYear(month, true)}</h2>
+      <IconButton icon="KeyboardArrowRight" label={t('common_period_next')} disabled={!canGoNext} onClick={() => canGoNext && showMonth(addMonthsTo(month, 1))} />
+    </div>
+  );
   return (
-    <Screen title={t('spending_calendar_title')} onBack={() => navigate(-1)}>
-      <div className="cal-switcher">
-        <IconButton icon="KeyboardArrowLeft" label={t('common_period_previous')} onClick={() => showMonth(addMonthsTo(month, -1))} />
-        <h2>{formatMonthYear(month, true)}</h2>
-        <IconButton icon="KeyboardArrowRight" label={t('common_period_next')} disabled={!canGoNext} onClick={() => canGoNext && showMonth(addMonthsTo(month, 1))} />
-      </div>
+    <Screen title={t('spending_calendar_title')} onBack={() => navigate(-1)} wide={desktop}>
+      {desktop && data.status === 'success' ? null : switcher}
       {data.status === 'loading' ? (
         <LoadingState />
       ) : data.status === 'error' ? (
@@ -100,6 +105,8 @@ export default function SpendingCalendarScreen() {
       ) : (
         <MonthView
           month={data.data}
+          desktop={desktop}
+          switcher={switcher}
           today={today}
           selectedDay={selectedDay}
           onSelectDay={(day) => setSelectedDay((prev) => (prev === day ? null : day))}
@@ -110,16 +117,20 @@ export default function SpendingCalendarScreen() {
   );
 }
 
-function MonthView({ month, today, selectedDay, onSelectDay, onOpenTransaction }: {
+function MonthView({ month, desktop, switcher, today, selectedDay, onSelectDay, onOpenTransaction }: {
   month: SpendingCalendarMonth;
+  /** The expenses beside the calendar (web only): of the chosen day, else of the whole month. */
+  desktop: boolean;
+  /** The month with its arrows, above the calendar on a desktop. */
+  switcher: ReactNode;
   today: LocalDate;
   selectedDay: LocalDate | null;
   onSelectDay: (day: LocalDate) => void;
   onOpenTransaction: (id: string) => void;
 }) {
   const groups = selectedDay ? (month.groupsByDay.get(selectedDay) ?? []) : [];
-  return (
-    <div style={{ paddingBottom: 24 }}>
+  const calendar = (
+    <>
       <div className="cal-summary">
         <SummaryValue label={t('common_spent')} month={month} value={month.total} />
         <SummaryValue label={t('spending_calendar_average')} month={month} value={month.average} />
@@ -127,6 +138,10 @@ function MonthView({ month, today, selectedDay, onSelectDay, onOpenTransaction }
       <CalendarGrid month={month} today={today} selectedDay={selectedDay} onSelectDay={onSelectDay} />
       {!month.complete ? <div className="cal-note">{t('spending_incomplete')}</div> : null}
       {month.omittedCurrencies.length > 0 && month.currency ? <div className="cal-note">{t('dashboard_categories_other_currencies', month.currency.code)}</div> : null}
+    </>
+  );
+  const dayList = (
+    <>
       {selectedDay === null ? (
         <p className="body-medium on-surface-variant" style={{ margin: 0, padding: '16px 4px' }}>{t('spending_calendar_pick_day')}</p>
       ) : (
@@ -143,6 +158,33 @@ function MonthView({ month, today, selectedDay, onSelectDay, onOpenTransaction }
           )}
         </>
       )}
+    </>
+  );
+  if (!desktop)
+    return (
+      <div style={{ paddingBottom: 24 }}>
+        {calendar}
+        {dayList}
+      </div>
+    );
+  const all = [...month.groupsByDay.keys()].sort().reverse().flatMap((day) => month.groupsByDay.get(day) ?? []);
+  return (
+    <div className="lp-split">
+      <div className="lp-split-main">
+        {switcher}
+        {calendar}
+      </div>
+      <div className="lp-split-list">
+        {selectedDay === null && all.length > 0 ? (
+          <section aria-label={t('web_insights_all_expenses')}>
+            <h3 className="title-large" style={{ margin: 0, padding: '8px 4px 0' }}>{t('web_insights_all_expenses')}</h3>
+            <p className="body-small on-surface-variant" style={{ margin: 0, padding: '0 4px' }}>{t('spending_calendar_pick_day')}</p>
+            <DayGroupedTransactions groups={all} onOpen={onOpenTransaction} />
+          </section>
+        ) : (
+          dayList
+        )}
+      </div>
     </div>
   );
 }

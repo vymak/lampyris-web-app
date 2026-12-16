@@ -19,5 +19,11 @@
   "web_layout_select_subscription_text": "Pravidelná platba se tady otevře k úpravám, její platby zůstávají na kartě.",
   "web_layout_select_recurrence": "Vyberte opakovanou transakci",
   "web_layout_select_recurrence_text": "Plán, nejbližší termíny a vytvořené transakce se zobrazí tady.",
-  "web_layout_editor_panel": "Editor transakce"
+  "web_layout_editor_panel": "Editor transakce",
+  "web_insights_transactions": "Transakce",
+  "web_insights_all_expenses": "Všechny výdaje",
+  "web_insights_all_income": "Všechny příjmy",
+  "web_insights_share": "%1$s z celku",
+  "web_insights_show_all": "Zobrazit vše",
+  "web_insights_open_tag": "Otevřít štítek"
 }

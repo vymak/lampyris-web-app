@@ -23,6 +23,37 @@ test('insights switch between merchants, tags and income', async ({ page }) => {
   await expect(main.getByRole('heading', { name: 'Všichni obchodníci' })).toBeVisible();
 });
 
+test('on a desktop a merchant, tag or income source narrows the transactions beside the chart', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'two panes from 1100 px');
+  await openDemo(page, '/insights');
+  const main = page.getByRole('main');
+  const list = main.getByRole('region', { name: 'Transakce' });
+  await expect(list.getByRole('heading', { name: 'Všechny výdaje' })).toBeVisible();
+  const row = main.getByRole('button', { name: /^Supermarket Lípa / }).first();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.getByRole('heading', { name: 'Supermarket Lípa' })).toBeVisible();
+  const items = list.locator('.lp-list-item');
+  await expect(items.first()).toBeVisible();
+  for (const text of await items.allInnerTexts()) expect(text).toContain('Supermarket Lípa');
+
+  // Back from a transaction: the same selection.
+  await items.first().click();
+  await expect(page).toHaveURL(/\/transactions\//);
+  await page.goBack();
+  await expect(list.getByRole('heading', { name: 'Supermarket Lípa' })).toBeVisible();
+  await list.getByRole('button', { name: 'Zobrazit vše' }).click();
+  await expect(list.getByRole('heading', { name: 'Všechny výdaje' })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Štítky' }).first().click();
+  await main.getByRole('button', { name: /^Bez štítku/ }).click();
+  await expect(list.getByRole('heading', { name: 'Bez štítku' })).toBeVisible();
+  await expect(items.first()).toBeVisible();
+  await main.getByRole('button', { name: 'Příjmy' }).first().click();
+  await expect(list.getByRole('heading', { name: 'Všechny příjmy' })).toBeVisible();
+  await expect(items.first()).toContainText('Zaměstnavatel');
+});
+
 test('cash flow shows where the money went', async ({ page }) => {
   await openDemo(page, '/cash-flow');
   await expect(title(page, 'Peněžní tok')).toBeVisible();

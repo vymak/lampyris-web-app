@@ -275,3 +275,8 @@ a {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* A large monitor (web only): the wide content (dashboard, transaction table, statistics …) uses more of it. */
+@media (min-width: 1700px) {
+  :root { --content-wide: 1560px; }
+}

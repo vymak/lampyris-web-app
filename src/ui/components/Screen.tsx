@@ -7,6 +7,7 @@
  * container: the top bar sticks inside it, the FAB sits at its bottom and its title wins the document title.
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useIsDesktop } from '../useMediaQuery';
 import { IconButton } from './Buttons';
 import { useHotkeys } from '../useHotkeys';
 import { isTypingTarget } from '../hotkeys';
@@ -94,7 +95,7 @@ export interface ScreenProps {
   title: ReactNode;
   subtitle?: ReactNode;
   onBack?: () => void;
-  /** Editors close with an X instead of the back arrow. */
+  /** Editors close with an X instead of the back arrow: at the end of the top bar on a desktop, first on a phone. */
   onClose?: () => void;
   actions?: ReactNode;
   /** The FAB, placed fixed at the bottom right (at the bottom of the pane or list column on desktop). */
@@ -126,9 +127,13 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
   useDocumentTitle(typeof title === 'string' ? title : null);
 
   // In the pane beside a list a screen also gets a Zavřít (X) at the end of its top bar that closes the pane; the back
-  // arrow stays for steps inside the pane (e.g. a rule test opened from its editor). Editors keep their own X.
+  // arrow stays for steps inside the pane (e.g. a rule test opened from its editor). Editors have their own X there.
   const closePane = frame.kind === 'pane' && !onClose ? frame.onClosePane : undefined;
   const back = frame.hideBack ? undefined : onBack;
+  // A window or a pane closes at its top right corner; a phone keeps the Android place of the X.
+  const desktop = useIsDesktop();
+  const editorClose = !back ? onClose : undefined;
+  const endClose = closePane ?? (desktop || isEmbedded(frame) ? editorClose : undefined);
   const master = frame.kind === 'master';
   // Beside an open detail the list is a region named by its title, and the detail's title is the page's h1.
   const besideDetail = master && !!frame.hasDetail;
@@ -172,15 +177,15 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
       <header className={`lp-topbar${scrolled ? ' scrolled' : ''}${wide ? ' wide' : ''}`}>
         <div className="lp-topbar-inner">
           {back ? <IconButton className="lp-topbar-nav" icon="ArrowBack" label={t('common_back')} tone="on-surface" onClick={back} /> : null}
-          {onClose && !back ? <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={onClose} /> : null}
+          {editorClose && !endClose ? <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={editorClose} /> : null}
           <div className="lp-topbar-title">
             <Heading>{title}</Heading>
             {subtitle ? <div className="lp-topbar-subtitle">{subtitle}</div> : null}
           </div>
-          {actions || closePane ? (
+          {actions || endClose ? (
             <div className="lp-topbar-actions">
               {actions}
-              {closePane ? <IconButton icon="Close" label={t('common_close')} tone="on-surface" onClick={closePane} /> : null}
+              {endClose ? <IconButton icon="Close" label={t('common_close')} tone="on-surface" onClick={endClose} /> : null}
             </div>
           ) : null}
         </div>

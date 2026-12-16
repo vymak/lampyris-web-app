@@ -5,7 +5,7 @@
  * transactions, ...). Every function validates first and changes the ledger only when everything is valid.
  */
 import { Big, ZERO } from '@/lib/decimal';
-import { type LocalDate, addDays, firstOfMonth } from '@/lib/dates';
+import { type LocalDate, addDays, firstOfMonth, dateOf } from '@/lib/dates';
 import { FireflyError } from '@/domain/errors';
 import { t } from '@/i18n/i18n';
 import type {
@@ -462,10 +462,12 @@ export function deleteTag(l: DemoLedger, id: string): void {
   l.invalidate();
 }
 
-export function tagTransactions(l: DemoLedger, tagId: string, page: number): Page<TransactionGroup> {
+export function tagTransactions(l: DemoLedger, tagId: string, page: number, start?: LocalDate | null, end?: LocalDate | null): Page<TransactionGroup> {
   const tag = requireTag(l, tagId);
   return l.paginate(
-    l.index.newestFirst.filter((g) => g.splits.some((s) => s.tags.some((x) => eqIgnoreCase(x, tag.name)))),
+    l.index.newestFirst.filter((g) =>
+      g.splits.some((s) => s.tags.some((x) => eqIgnoreCase(x, tag.name)) && (!start || !end || (dateOf(s.date) >= start && dateOf(s.date) <= end))),
+    ),
     page,
   );
 }

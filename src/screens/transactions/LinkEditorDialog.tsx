@@ -11,6 +11,7 @@ import { pageHasMore } from '@/domain/models';
 import { isFireflyError, writeOutcomeUnknown } from '@/domain/errors';
 import { displayTitle, groupDate, groupType, isSplit, mergePage, totalAmount } from '@/domain/transactions';
 import { useData } from '@/app/data';
+import { useIsDesktop } from '@/ui/useMediaQuery';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { Card, InfoBanner } from '@/ui/components/Cards';
 import { Chip, TextArea, TextField } from '@/ui/components/Fields';
@@ -237,6 +238,7 @@ export function LinkEditorDialog({ ownGroup, existingLinks, linkTypes, onCreated
   };
 
   const enabled = !creating;
+  const desktop = useIsDesktop();
   const title = t('tx_link_editor_title');
 
   return createPortal(
@@ -249,7 +251,7 @@ export function LinkEditorDialog({ ownGroup, existingLinks, linkTypes, onCreated
     >
       <header className="lp-topbar">
         <div className="lp-topbar-inner">
-          <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={() => closeRef.current()} disabled={creating} />
+          {desktop ? null : <IconButton className="lp-topbar-nav" icon="Close" label={t('common_close')} tone="on-surface" onClick={() => closeRef.current()} disabled={creating} />}
           <div className="lp-topbar-title">
             <h1>{title}</h1>
           </div>
@@ -257,6 +259,7 @@ export function LinkEditorDialog({ ownGroup, existingLinks, linkTypes, onCreated
             <Button variant="tonal" onClick={create} disabled={!canCreate} busy={creating} aria-label={creating ? t('common_saving') : undefined}>
               {t('tx_link_editor_create')}
             </Button>
+            {desktop ? <IconButton icon="Close" label={t('common_close')} tone="on-surface" onClick={() => closeRef.current()} disabled={creating} /> : null}
           </div>
         </div>
       </header>

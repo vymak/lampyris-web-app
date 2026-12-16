@@ -136,9 +136,9 @@ export class RemoteManagementRepository implements ManagementRepository {
     this.notifyChanged();
   }
 
-  async tagTransactions(tagId: string, page: number): Promise<Page<TransactionGroup>> {
+  async tagTransactions(tagId: string, page: number, start?: LocalDate | null, end?: LocalDate | null): Promise<Page<TransactionGroup>> {
     const path = this.tagPaths.get(tagId.trim()) ?? (await this.verifiedTag(tagId))[0];
-    return toTransactionPage(await this.rest.list(`tags/${encodeURIComponent(path)}/transactions`, { page: Math.max(1, page), limit: PAGE_SIZE }));
+    return toTransactionPage(await this.rest.list(`tags/${encodeURIComponent(path)}/transactions`, { page: Math.max(1, page), limit: PAGE_SIZE, ...(start && end ? { start, end } : {}) }));
   }
 
   /**

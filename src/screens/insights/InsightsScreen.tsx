@@ -7,14 +7,18 @@
  * Only the selected mode for the selected period is loaded (each call makes the server walk every transaction of the
  * range); results are cached per (mode, period) until something is saved, and the old breakdown stays on screen
  * (dimmed) while another one loads.
+ *
+ * On a desktop (web only) the chart and the ranking stay on the left and the transactions are on the right
+ * (InsightTransactions): a click on a slice or a row narrows them. The mode, the period and the selection are in the
+ * URL, so coming back from a transaction finds them as they were.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
 import type { Currency, NamedAmount } from '@/domain/models';
 import { isAbort } from '@/domain/errors';
-import { type Period, periodParam, thisMonth } from '@/domain/period';
+import { type Period, parsePeriodParam, periodParam, thisMonth } from '@/domain/period';
 import type { DataSource } from '@/domain/repository';
 import { formatMaskedMoney, formatMoneyCompact } from '@/format/money';
 import { t, tp } from '@/i18n/i18n';
@@ -26,20 +30,31 @@ import { SegmentedButtons } from '@/ui/components/Fields';
 import { MoneyText, useHideAmounts, useMoneyString } from '@/ui/components/Money';
 import { PeriodSelector } from '@/ui/components/PeriodSelector';
 import { Screen } from '@/ui/components/Screen';
-import { EmptyState, ErrorState, Skeleton } from '@/ui/components/States';
+import { EmptyState, ErrorState, Skeleton, SkeletonList } from '@/ui/components/States';
+import { useIsDesktop } from '@/ui/useMediaQuery';
 import { OmittedCurrenciesNote, ShareBar, primaryOrNull } from '@/screens/dashboard/DashboardCommon';
 import {
   assignSliceColors, breakdownIsEmpty, currencyLabel, displayName, formatShare, insightsBreakdown, opensAccount, otherSliceLabel, shareFractions,
   type InsightRow, type InsightsBreakdown, type InsightsMode,
 } from './insightsBreakdown';
+import { InsightTransactions } from './InsightTransactions';
+import { keyOfSlice, rowKey, selectionOf, sliceOf } from './insightsTransactions';
 
+const MODES: readonly InsightsMode[] = ['MERCHANTS', 'TAGS', 'INCOME'];
 /** Breakdowns kept for instant switching (3 modes x a few periods). */
 const CACHE_SIZE = 12;
 /** Amounts from this size on are shown compactly in the donut hole ("125 tis. Kč"). */
 const COMPACT_FROM = new Big(100_000);
 const DONUT_SIZE = 200;
+const DESKTOP_DONUT_SIZE = 300;
 
-type Content = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'success'; data: InsightsBreakdown };
+/** The selection beside the chart (desktop); without it the rows open their accounts. */
+interface Selecting {
+  key: string | null;
+  onSelect: (key: string | null) => void;
+}
+
+type Content = { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'success'; data: InsightsBreakdown; key: string };
 
 async function fetchItems(source: DataSource, mode: InsightsMode, p: Period): Promise<NamedAmount[]> {
   switch (mode) {
@@ -55,8 +70,31 @@ async function fetchItems(source: DataSource, mode: InsightsMode, p: Period): Pr
 export default function InsightsScreen() {
   const navigate = useNavigate();
   const source = useData();
-  const [period, setPeriod] = useState<Period>(() => thisMonth());
-  const [mode, setMode] = useState<InsightsMode>('MERCHANTS');
+  const desktop = useIsDesktop();
+  const [params, setParams] = useSearchParams();
+  const period = parsePeriodParam(params.get('period')) ?? thisMonth();
+  const mode = MODES.find((m) => m === params.get('mode')) ?? 'MERCHANTS';
+  const selectedKey = params.get('sel');
+  const change = (values: Record<string, string | null>) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [name, value] of Object.entries(values)) {
+          if (value === null) next.delete(name);
+          else next.set(name, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  // The same merchant may be compared across periods; another mode has other rows.
+  const setPeriod = (p: Period) => change({ period: periodParam(p) });
+  const setMode = (m: InsightsMode) => change({ mode: m, sel: null });
+  const select = (next: string | null) => {
+    change({ sel: next });
+    // The list starts at its top.
+    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  };
   const [content, setContent] = useState<Content>({ status: 'loading' });
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -83,7 +121,7 @@ export default function InsightsScreen() {
     const cached = cache.current.get(key);
     if (cached) {
       shownKey.current = key;
-      setContent({ status: 'success', data: cached });
+      setContent({ status: 'success', data: cached, key });
       setUpdating(false);
       return;
     }
@@ -99,7 +137,7 @@ export default function InsightsScreen() {
         cache.current.set(key, breakdown);
         while (cache.current.size > CACHE_SIZE) cache.current.delete(cache.current.keys().next().value!);
         shownKey.current = key;
-        setContent({ status: 'success', data: breakdown });
+        setContent({ status: 'success', data: breakdown, key });
         setUpdating(false);
       },
       (error) => {
@@ -112,8 +150,10 @@ export default function InsightsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, key, retryCount, changeCount]);
 
-  return (
-    <Screen title={t('insights_title')} onBack={() => navigate(-1)}>
+  const current = content.status === 'success' && content.key === key ? content.data : null;
+  const selection = current ? selectionOf(current, selectedKey) : null;
+  const chart = (
+    <>
       <div className="ins-controls">
         <PeriodSelector value={period} onChange={setPeriod} />
         <SegmentedButtons<InsightsMode>
@@ -140,19 +180,42 @@ export default function InsightsScreen() {
             }}
           />
         ) : (
-          <InsightsList breakdown={content.data} onOpenAccount={(id) => navigate(paths.account(id))} />
+          <InsightsList
+            breakdown={content.data}
+            onOpenAccount={(id) => navigate(paths.account(id))}
+            selecting={desktop ? { key: selection && selection.kind !== 'all' ? selectedKey : null, onSelect: select } : null}
+          />
         )}
       </div>
+    </>
+  );
+
+  return (
+    <Screen title={t('insights_title')} onBack={() => navigate(-1)} wide={desktop}>
+      {desktop ? (
+        <div className="lp-split">
+          <div className="lp-split-main">{chart}</div>
+          <div className="lp-split-list">
+            {current && selection ? (
+              breakdownIsEmpty(current) ? null : <InsightTransactions breakdown={current} selection={selection} period={period} onClear={() => select(null)} />
+            ) : content.status === 'error' ? null : (
+              <SkeletonList rows={8} />
+            )}
+          </div>
+        </div>
+      ) : (
+        chart
+      )}
     </Screen>
   );
 }
 
-function InsightsList({ breakdown, onOpenAccount }: { breakdown: InsightsBreakdown; onOpenAccount: (id: string) => void }) {
+function InsightsList({ breakdown, onOpenAccount, selecting }: { breakdown: InsightsBreakdown; onOpenAccount: (id: string) => void; selecting: Selecting | null }) {
   const currency = breakdown.currency;
   if (breakdownIsEmpty(breakdown) || !currency) return <InsightsEmptyState mode={breakdown.mode} />;
   return (
     <div className="stack">
-      {breakdown.mode === 'TAGS' ? <TagItems breakdown={breakdown} currency={currency} /> : <RankingItems breakdown={breakdown} currency={currency} onOpenAccount={onOpenAccount} />}
+      {breakdown.mode === 'TAGS' ? <TagItems breakdown={breakdown} currency={currency} selecting={selecting} /> : <RankingItems breakdown={breakdown} currency={currency} onOpenAccount={onOpenAccount} selecting={selecting} />}
       {breakdown.omittedCurrencies.length > 0 ? (
         <div style={{ paddingTop: 4 }}>
           <OmittedCurrenciesNote currencyCode={currencyLabel(currency)} textKey="insights_other_currencies" />
@@ -172,8 +235,11 @@ function InsightsEmptyState({ mode }: { mode: InsightsMode }) {
   return <EmptyState icon={icon} title={t(title)} message={t(message)} />;
 }
 
+const rowSelection = (row: InsightRow, selecting: Selecting | null) => (selecting ? { pressed: selecting.key === rowKey(row) } : {});
+const toggle = (row: InsightRow, selecting: Selecting) => () => selecting.onSelect(selecting.key === rowKey(row) ? null : rowKey(row));
+
 /** Merchants or income sources: donut card, then every row with its share; rows of an account open it. */
-function RankingItems({ breakdown, currency, onOpenAccount }: { breakdown: InsightsBreakdown; currency: Currency; onOpenAccount: (id: string) => void }) {
+function RankingItems({ breakdown, currency, onOpenAccount, selecting }: { breakdown: InsightsBreakdown; currency: Currency; onOpenAccount: (id: string) => void; selecting: Selecting | null }) {
   const sliceColors = useMemo(
     () => assignSliceColors(breakdown.slices.map((s) => s.name), breakdown.slices.map((s) => s.isOther), CHART_PALETTE, CHART_OTHER),
     [breakdown],
@@ -182,7 +248,7 @@ function RankingItems({ breakdown, currency, onOpenAccount }: { breakdown: Insig
   const income = breakdown.mode === 'INCOME';
   return (
     <>
-      <RankingDonutCard breakdown={breakdown} currency={currency} colors={sliceColors} />
+      <RankingDonutCard breakdown={breakdown} currency={currency} colors={sliceColors} selecting={selecting} />
       <RowsHeader
         title={t(income ? 'insights_list_income' : 'insights_list_merchants')}
         count={tp(income ? 'insights_sources_count' : 'insights_merchants_count', count)}
@@ -198,7 +264,8 @@ function RankingItems({ breakdown, currency, onOpenAccount }: { breakdown: Insig
               avatar={<RowAvatar row={row} background={color} color="#fff" />}
               barColor={color}
               showShare
-              onClick={opensAccount(row, breakdown.mode) ? () => onOpenAccount(row.id!) : undefined}
+              {...rowSelection(row, selecting)}
+              onClick={selecting ? toggle(row, selecting) : opensAccount(row, breakdown.mode) ? () => onOpenAccount(row.id!) : undefined}
             />
           );
         })}
@@ -208,7 +275,7 @@ function RankingItems({ breakdown, currency, onOpenAccount }: { breakdown: Insig
 }
 
 /** Tags: an overlap note, every tag with a bar relative to the largest one, then the untagged rest. */
-function TagItems({ breakdown, currency }: { breakdown: InsightsBreakdown; currency: Currency }) {
+function TagItems({ breakdown, currency, selecting }: { breakdown: InsightsBreakdown; currency: Currency; selecting: Selecting | null }) {
   const count = breakdown.rows.length;
   const untagged = breakdown.untagged;
   return (
@@ -226,6 +293,8 @@ function TagItems({ breakdown, currency }: { breakdown: InsightsBreakdown; curre
               avatar={<RowAvatar row={row} background="var(--secondary-container)" color="var(--on-secondary-container)" icon="Sell" />}
               barColor="var(--primary)"
               showShare={false}
+              {...rowSelection(row, selecting)}
+              onClick={selecting ? toggle(row, selecting) : undefined}
             />
           ))}
         </div>
@@ -238,6 +307,8 @@ function TagItems({ breakdown, currency }: { breakdown: InsightsBreakdown; curre
           avatar={<RowAvatar row={untagged} background="var(--surface-container-highest)" color="var(--on-surface-variant)" icon="LabelOff" />}
           barColor={CHART_OTHER}
           showShare={false}
+          {...rowSelection(untagged, selecting)}
+          onClick={selecting ? toggle(untagged, selecting) : undefined}
         />
       ) : null}
     </>
@@ -245,10 +316,12 @@ function TagItems({ breakdown, currency }: { breakdown: InsightsBreakdown; curre
 }
 
 /** Donut of merchants or income sources with the total (or the selected slice) in the hole and a selectable legend. */
-function RankingDonutCard({ breakdown, currency, colors }: { breakdown: InsightsBreakdown; currency: Currency; colors: string[] }) {
+function RankingDonutCard({ breakdown, currency, colors, selecting }: { breakdown: InsightsBreakdown; currency: Currency; colors: string[]; selecting: Selecting | null }) {
   const money = useMoneyString();
-  const [selected, setSelected] = useState<number | null>(null);
-  useEffect(() => setSelected(null), [breakdown]);
+  const [touched, setTouched] = useState<number | null>(null);
+  useEffect(() => setTouched(null), [breakdown]);
+  const selected = selecting ? sliceOf(breakdown, selectionOf(breakdown, selecting.key)) : touched;
+  const setSelected = (i: number | null) => (selecting ? selecting.onSelect(keyOfSlice(breakdown, i)) : setTouched(i));
   const slices = breakdown.slices;
   const otherLabel = otherSliceLabel(slices.filter((s) => !s.isOther).map((s) => displayName(s.name, s.kind)));
   const labels = slices.map((s) => (s.isOther ? otherLabel : displayName(s.name, s.kind)));
@@ -260,8 +333,8 @@ function RankingDonutCard({ breakdown, currency, colors }: { breakdown: Insights
     <Card xl className="ins-donut-card">
       <DonutChart
         slices={slices.map((_, i) => ({ label: labels[i], value: values[i], color: colors[i] ?? CHART_OTHER }))}
-        size={DONUT_SIZE}
-        thickness={26}
+        size={selecting ? DESKTOP_DONUT_SIZE : DONUT_SIZE}
+        thickness={selecting ? 38 : 26}
         selectedIndex={index}
         onSliceSelected={setSelected}
         center={() => (
@@ -273,13 +346,16 @@ function RankingDonutCard({ breakdown, currency, colors }: { breakdown: Insights
           />
         )}
       />
-      <div style={{ width: '100%', marginTop: 20 }}>
-        <ChartLegend
-          items={slices.map((s, i) => ({ label: labels[i], color: colors[i] ?? CHART_OTHER, valueText: money(s.amount, currency), share: shares[i] }))}
-          selectedIndex={index}
-          onItemClick={(i) => setSelected(index === i ? null : i)}
-        />
-      </div>
+      {/* Beside the transactions the ranking right below is the legend. */}
+      {selecting ? null : (
+        <div style={{ width: '100%', marginTop: 20 }}>
+          <ChartLegend
+            items={slices.map((s, i) => ({ label: labels[i], color: colors[i] ?? CHART_OTHER, valueText: money(s.amount, currency), share: shares[i] }))}
+            selectedIndex={index}
+            onItemClick={(i) => setSelected(index === i ? null : i)}
+          />
+        </div>
+      )}
     </Card>
   );
 }
@@ -313,7 +389,7 @@ function RowsHeader({ title, count }: { title: string; count: string | null }) {
  * A ranked row: avatar, name, amount and a bar (the share of the total for merchants and income, relative to the
  * largest tag for tags) with the share in percent when [showShare]. Clickable only with [onClick].
  */
-function InsightRankRow({ row, currency, avatar, barColor, showShare, onClick, single }: {
+function InsightRankRow({ row, currency, avatar, barColor, showShare, onClick, single, pressed }: {
   row: InsightRow;
   currency: Currency;
   avatar: ReactNode;
@@ -321,6 +397,8 @@ function InsightRankRow({ row, currency, avatar, barColor, showShare, onClick, s
   showShare: boolean;
   onClick?: () => void;
   single?: boolean;
+  /** Selects the transactions beside the chart instead of opening the account. */
+  pressed?: boolean;
 }) {
   const name = displayName(row.name, row.kind);
   const inner = (
@@ -342,7 +420,7 @@ function InsightRankRow({ row, currency, avatar, barColor, showShare, onClick, s
   );
   const className = `ins-row${single ? ' single' : ''}`;
   return onClick ? (
-    <button type="button" className={className} onClick={onClick} title={t('insights_open_account')}>
+    <button type="button" className={className} onClick={onClick} aria-pressed={pressed} title={pressed === undefined ? t('insights_open_account') : undefined}>
       {inner}
     </button>
   ) : (

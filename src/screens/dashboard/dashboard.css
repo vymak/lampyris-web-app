@@ -8,6 +8,8 @@
   .dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 4px; align-items: start; }
   .dash-grid > .dash-span { grid-column: 1 / -1; }
   .dash-grid > .dash-kpi { margin-top: 0; }
+  /* An odd last tile fills its row instead of leaving a hole. */
+  .dash-kpi > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* ---- Hero */
@@ -64,7 +66,7 @@
 .dash-chip-danger .lp-chip { color: var(--error); }
 
 /* ---- Statistics */
-.ins-controls { display: flex; flex-direction: column; gap: 4px; }
+.ins-controls { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
 .ins-content { transition: opacity 0.2s; }
 .ins-content.dimmed { opacity: 0.5; }
 .ins-donut-card { padding: 24px 12px 12px; display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
@@ -86,7 +88,7 @@ button.ins-row:hover { background: color-mix(in srgb, var(--surface-container) 9
 }
 
 /* ---- Spending calendar */
-.cal-switcher { display: flex; align-items: center; padding: 4px 0; }
+.cal-switcher { display: flex; align-items: center; padding: 4px 0 8px; }
 .cal-switcher h2 { flex: 1; margin: 0; text-align: center; font-size: 16px; line-height: 24px; font-weight: 600; }
 .cal-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 8px 4px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -102,3 +104,7 @@ button.ins-row:hover { background: color-mix(in srgb, var(--surface-container) 9
 .cal-note { padding: 8px 4px; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
 .cal-day-header { margin: 0; padding: 16px 4px 4px; font-size: 14px; line-height: 20px; font-weight: 600; }
 @media (max-width: 420px) { .cal-day-amount { font-size: 10px; } }
+
+.ins-tx-head { display: flex; align-items: flex-start; gap: 16px; padding: 8px 4px 12px; }
+button.ins-row[aria-pressed='true'], button.ins-row[aria-pressed='true']:hover { background: var(--secondary-container); color: var(--on-secondary-container); }
+button.ins-row[aria-pressed='true'] .on-surface-variant { color: var(--on-secondary-container); }

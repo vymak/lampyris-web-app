@@ -104,7 +104,7 @@ export function createDemoManagement(store: DemoStore): ManagementRepository {
     createTag: (draft) => write((l) => m.createTag(l, draft)),
     updateTag: (id, draft) => write((l) => m.updateTag(l, id, draft)),
     deleteTag: (id) => write((l) => m.deleteTag(l, id)),
-    tagTransactions: (tagId, page) => read((l) => m.tagTransactions(l, tagId, page)),
+    tagTransactions: (tagId, page, start, end) => read((l) => m.tagTransactions(l, tagId, page, start, end)),
     objectGroups: () => read((l) => m.objectGroupList(l)),
     objectGroupMembers: (id) => read((l, today) => m.objectGroupMembers(l, id, today)),
     updateObjectGroup: (id, title, order) => write((l) => m.updateObjectGroup(l, id, title, order)),

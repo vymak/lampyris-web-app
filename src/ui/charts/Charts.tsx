@@ -46,6 +46,9 @@ export interface LineChartProps {
   emptyText?: string;
 }
 
+/** Room for the last label of the x axis (right-aligned) and half of the one before it. */
+const LAST_LABEL_GAP = 64;
+
 export function LineChart({ series, xLabels, tooltipXLabel, yLabelFormatter = (v) => formatMoneyCompact(v), tooltipFormatter, showArea = true, height = 200, emptyText }: LineChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -97,7 +100,7 @@ export function LineChart({ series, xLabels, tooltipXLabel, yLabelFormatter = (v
               <text x={left - 6} y={y(v) + 4} textAnchor="end" style={AXIS_STYLE}>{yLabelFormatter(v)}</text>
             </g>
           ))}
-          {Array.from({ length: n }, (_, i) => (i % stride === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= stride / 2 || i % stride === 0) ? (
+          {Array.from({ length: n }, (_, i) => i === n - 1 || (i % stride === 0 && x(n - 1) - x(i) >= LAST_LABEL_GAP) ? (
             <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} style={AXIS_STYLE}>{xLabels(i)}</text>
           ) : null)}
           {series.map((s, si) => {

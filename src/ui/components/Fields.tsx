@@ -108,7 +108,7 @@ export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
 export function TextArea({ label, value, onChange, leadingIcon, supportingText, error, disabled, className, labelBackground, ...rest }: TextAreaProps) {
   const [focused, setFocused] = useState(false);
   return (
-    <FieldFrame label={label} leadingIcon={leadingIcon} supportingText={supportingText} error={error} filled={value !== '' || focused} disabled={disabled} className={`${className ?? ''} textarea`} labelBackground={labelBackground}>
+    <FieldFrame label={label} leadingIcon={leadingIcon} supportingText={supportingText} error={error} filled={value !== '' || focused || !!rest.placeholder} disabled={disabled} className={`${className ?? ''} textarea`} labelBackground={labelBackground}>
       {(id, describedBy) => (
         <textarea
           id={id}

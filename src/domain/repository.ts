@@ -122,7 +122,8 @@ export interface ManagementRepository {
   createTag(draft: TagDraft): Promise<Tag>;
   updateTag(id: string, draft: TagDraft): Promise<Tag>;
   deleteTag(id: string): Promise<void>;
-  tagTransactions(tagId: string, page: number): Promise<Page<TransactionGroup>>;
+  /** Newest first; with both bounds only those of the period. */
+  tagTransactions(tagId: string, page: number, start?: LocalDate | null, end?: LocalDate | null): Promise<Page<TransactionGroup>>;
   objectGroups(): Promise<ObjectGroup[]>;
   objectGroupMembers(id: string): Promise<ObjectGroupMembers>;
   updateObjectGroup(id: string, title: string, order?: number | null): Promise<ObjectGroup>;

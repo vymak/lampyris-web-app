@@ -19,5 +19,11 @@
   "web_layout_select_subscription_text": "The subscription opens here for editing; its payments stay on its card.",
   "web_layout_select_recurrence": "Select a recurring transaction",
   "web_layout_select_recurrence_text": "Its schedule, next dates and created transactions appear here.",
-  "web_layout_editor_panel": "Transaction editor"
+  "web_layout_editor_panel": "Transaction editor",
+  "web_insights_transactions": "Transactions",
+  "web_insights_all_expenses": "All expenses",
+  "web_insights_all_income": "All income",
+  "web_insights_share": "%1$s of the total",
+  "web_insights_show_all": "Show all",
+  "web_insights_open_tag": "Open tag"
 }
