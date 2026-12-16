@@ -206,6 +206,40 @@ function dateOf(value) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+const hasKeyword = (flags) => [...(flags ?? [])].some((f) => String(f).toLowerCase() === KEYWORD.toLowerCase());
+
+/**
+ * The newest messages of the open folder received since [since], oldest first, with envelope and [marked] (carries
+ * KEYWORD). The keyword is read from the flags, never searched for: a server may refuse UNKEYWORD or answer it with
+ * nothing, which looks like an empty mailbox. When the date search finds nothing in a folder that has messages, the
+ * newest ones are read and their dates compared here.
+ */
+export async function findCandidates(client, since, limit = LIMITS.candidates) {
+  const exists = client.mailbox?.exists ?? 0;
+  if (exists === 0) return { candidates: [], truncated: false };
+  const items = { uid: true, envelope: true, flags: true, internalDate: true };
+  const candidates = [];
+  const add = (m) => candidates.push({ uid: m.uid, envelope: m.envelope, marked: hasKeyword(m.flags) });
+  const found = (await client.search({ since }, { uid: true })) || [];
+  let truncated = found.length > limit;
+  if (found.length > 0) {
+    const uids = [...found].sort((a, b) => a - b).slice(-limit);
+    for await (const m of client.fetch(uidSet(uids), items, { uid: true })) add(m);
+  } else {
+    const first = Math.max(1, exists - limit + 1);
+    let oldest = null;
+    for await (const m of client.fetch(`${first}:*`, items)) {
+      const received = new Date(m.internalDate ?? m.envelope?.date ?? NaN).getTime();
+      if (!Number.isNaN(received) && (oldest === null || received < oldest)) oldest = received;
+      // An unknown date is kept: better one e-mail too many than a lost statement.
+      if (Number.isNaN(received) || received >= since.getTime()) add(m);
+    }
+    truncated = first > 1 && oldest !== null && oldest >= since.getTime();
+  }
+  candidates.sort((a, b) => a.uid - b.uid);
+  return { candidates, truncated };
+}
+
 /**
  * The request handler for /imap/<op>, or null when the feature is off. [forwardedHeaders] gives the custom headers of
  * a request for Firefly III (the same the proxy passes on).
@@ -290,6 +324,9 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
     let more = false;
     let truncated = false;
     let total = 0;
+    // Why nothing was found, for the app: e-mails looked at, matching a rule, of those already processed, and the
+    // names of attachments of types the rule does not take.
+    const stats = { searched: 0, matched: 0, processed: 0, otherAttachments: [] };
 
     for (const folder of folders) {
       if (more) break;
@@ -307,35 +344,36 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
         const keywords = mailbox?.permanentFlags?.has('\\*') ?? false;
         keywordSupport.push(keywords);
         const uidValidity = String(mailbox?.uidValidity ?? '');
-        const query = keywords ? { since, unKeyword: KEYWORD } : { since };
-        let uids = (await client.search(query, { uid: true })) || [];
-        uids.sort((a, b) => a - b);
-        // The newest candidates: senders that never match stay unmarked and must not hide newer statements.
-        if (uids.length > LIMITS.candidates) {
-          truncated = true;
-          uids = uids.slice(-LIMITS.candidates);
-        }
-        if (uids.length === 0) continue;
+        const found = await findCandidates(client, since);
+        if (found.truncated) truncated = true;
+        stats.searched += found.candidates.length;
         const matched = [];
-        for await (const m of client.fetch(uidSet(uids), { uid: true, envelope: true }, { uid: true })) {
+        for (const m of found.candidates) {
           const from = addressOf(m.envelope?.from);
           const subject = m.envelope?.subject ?? '';
           const rule = matchRule(folderRules, { from, subject });
           if (!rule) continue;
+          stats.matched++;
           const messageId = m.envelope?.messageId ? String(m.envelope.messageId) : null;
           const trackingId = messageId ?? `${folder}:${uidValidity}:${m.uid}`;
-          if (processed.has(trackingId)) continue;
+          if (m.marked || processed.has(trackingId)) {
+            stats.processed++;
+            continue;
+          }
           matched.push({ uid: m.uid, rule, from, subject, messageId, trackingId, date: dateOf(m.envelope?.date) });
         }
-        matched.sort((a, b) => a.uid - b.uid);
         for (const msg of matched) {
           if (messages.length >= LIMITS.messages) {
             more = true;
             break;
           }
           const fetched = await client.fetchOne(String(msg.uid), { uid: true, bodyStructure: true }, { uid: true });
-          const parts = attachmentParts(fetched ? fetched.bodyStructure : null).filter((p) => wantedAttachment(p.name, msg.rule.extensions));
-          if (parts.length === 0) continue;
+          const all = attachmentParts(fetched ? fetched.bodyStructure : null);
+          const parts = all.filter((p) => wantedAttachment(p.name, msg.rule.extensions));
+          if (parts.length === 0) {
+            for (const p of all) if (stats.otherAttachments.length < 5 && !stats.otherAttachments.includes(p.name)) stats.otherAttachments.push(p.name.slice(0, 120));
+            continue;
+          }
           const attachments = [];
           let size = 0;
           for (const p of parts) {
@@ -375,7 +413,7 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
         lock.release();
       }
     }
-    return { messages, more, truncated, keywords: keywordSupport.length > 0 && keywordSupport.every(Boolean), folderErrors };
+    return { messages, more, truncated, keywords: keywordSupport.length > 0 && keywordSupport.every(Boolean), folderErrors, stats };
   }
 
   async function moveTarget(client, wanted) {

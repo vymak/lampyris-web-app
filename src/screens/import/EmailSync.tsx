@@ -33,7 +33,7 @@ import { loadImportContext, writeImport } from './importData';
 import { canImport, planImport, rowsToImport, type ImportRow } from './importPlan';
 import { FORMAT_LABEL, Review, RowEditDialog, StatementCard, formatPeriodOf, isFresh, type Filter } from './ImportReview';
 import { ackableMessages, batchDuplicates, filesOfMessage, rowId, type EmailFile, type PlannedFile } from './email/emailSync';
-import { imapErrorText, fileProblemText } from './email/emailTexts';
+import { emptyScanText, imapErrorText, fileProblemText } from './email/emailTexts';
 
 export function EmailSyncEntry({ onStart }: { onStart: () => void }) {
   const config = useWebConfig();
@@ -291,6 +291,8 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
     else setAckState({ done: 0, local: false, kept: open.length, error: null });
   };
 
+  const emptyReason = phase.kind === 'ready' && messages.length === 0 ? emptyScanText(phase.scan) : null;
+
   const editingFile = editing ? files.find((f) => f.key === editing.file) : null;
   const editingAccount = editingFile ? accounts.find((a) => a.id === editingFile.accountId) : null;
   const editingRow = editingFile?.rows?.find((r) => r.key === editing?.row);
@@ -331,6 +333,7 @@ export function EmailSync({ accounts, allAccounts, accountsError, onClose }: { a
       {phase.kind === 'ready'
         ? phase.scan.folderErrors.map((fe) => <InfoBanner key={fe.folder} tone="warning" text={t('web_imap_sync_folder_error', fe.folder, imapErrorText(new ImapError(fe.error)))} />)
         : null}
+      {emptyReason ? <InfoBanner tone="info" text={emptyReason} /> : null}
       {phase.kind === 'ready' && phase.scan.more ? <InfoBanner tone="info" text={t('web_imap_sync_more')} /> : null}
       {phase.kind === 'ready' && phase.scan.truncated ? <InfoBanner tone="warning" text={t('web_imap_sync_truncated')} /> : null}
       {accountsError ? <ErrorState error={accountsError} /> : null}

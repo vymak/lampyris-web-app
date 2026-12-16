@@ -1,6 +1,6 @@
 /* Pure helpers of the server's e-mail sync (server/imap.mjs); the endpoints themselves: imapServer.test.ts. */
 import { describe, expect, it } from 'vitest';
-import { cameOverHttps, hostAllowed, imapConfig, imapErrorCode, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
+import { cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
 
 const req = (headers: Record<string, string>, remoteAddress = '10.0.0.5', encrypted = false) => ({ headers, socket: { remoteAddress, encrypted } });
 
@@ -55,6 +55,52 @@ describe('imapErrorCode', () => {
     expect(imapErrorCode({ code: 'ENOTFOUND' })).toBe('connect-failed');
     expect(imapErrorCode({ mailboxMissing: true })).toBe('folder-missing');
     expect(imapErrorCode(new Error('something with user@example.test'))).toBe('imap-error');
+  });
+});
+
+describe('findCandidates', () => {
+  const day = (d: number) => new Date(Date.UTC(2026, 11, d));
+  const mails = [
+    { uid: 3, internalDate: day(1), flags: new Set<string>(), envelope: {} },
+    { uid: 7, internalDate: day(15), flags: new Set(['$lampyrisimported']), envelope: {} },
+    { uid: 9, internalDate: day(16), flags: new Set<string>(), envelope: {} },
+  ];
+  /** A mail server whose SEARCH answers [found] (false = refused). */
+  const server = (found: number[] | false, queries: unknown[] = []) => ({
+    mailbox: { exists: mails.length },
+    search: async (query: unknown) => {
+      queries.push(query);
+      return found;
+    },
+    async *fetch(range: string, _items: unknown, o?: { uid?: boolean }) {
+      const uids = range.split(',').map(Number);
+      const first = Number(range.split(':')[0]);
+      yield* o?.uid ? mails.filter((m) => uids.includes(m.uid)) : mails.slice(first - 1);
+    },
+  });
+
+  it('never searches by keyword and reads it from the flags', async () => {
+    const queries: unknown[] = [];
+    const r = await findCandidates(server([9, 7], queries), day(10));
+    expect(queries).toEqual([{ since: day(10) }]);
+    expect(r.candidates.map((c) => [c.uid, c.marked])).toEqual([[7, true], [9, false]]);
+    expect(r.truncated).toBe(false);
+  });
+
+  it('compares the dates itself when the search is refused or finds nothing', async () => {
+    for (const answer of [false, []] as const) {
+      const r = await findCandidates(server(answer as number[] | false), day(10));
+      expect(r.candidates.map((c) => c.uid)).toEqual([7, 9]);
+      expect(r.truncated).toBe(false);
+    }
+  });
+
+  it('keeps the newest when there are too many', async () => {
+    for (const answer of [[3, 7, 9], false] as const) {
+      const r = await findCandidates(server(answer as number[] | false), new Date(0), 2);
+      expect(r.candidates.map((c) => c.uid)).toEqual([7, 9]);
+      expect(r.truncated).toBe(true);
+    }
   });
 });
 

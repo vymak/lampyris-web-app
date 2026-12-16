@@ -58,11 +58,15 @@ async function startWebServer(port: number, env: Record<string, string>): Promis
   throw new Error('web server did not start');
 }
 
-function dockerPort(containerPort: number): number {
-  const out = spawnSync('docker', ['port', CONTAINER, `${containerPort}/tcp`], { encoding: 'utf8' }).stdout;
-  const m = /:(\d+)\s*$/m.exec(out.split('\n')[0] ?? '');
-  if (!m) throw new Error(`no published port for ${containerPort}`);
-  return Number(m[1]);
+/** The published port; Docker Desktop may list it only a moment after the container started. */
+async function dockerPort(containerPort: number): Promise<number> {
+  for (let i = 0; i < 50; i++) {
+    const out = spawnSync('docker', ['port', CONTAINER, `${containerPort}/tcp`], { encoding: 'utf8' }).stdout;
+    const m = /:(\d+)\s*$/m.exec(out.split('\n')[0] ?? '');
+    if (m) return Number(m[1]);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`no published port for ${containerPort}`);
 }
 
 const PORT = 18_960 + Math.floor(Math.random() * 30);
@@ -85,9 +89,9 @@ beforeAll(async () => {
     { encoding: 'utf8' },
   );
   if (run.status !== 0) throw new Error(`GreenMail did not start: ${run.stderr}`);
-  imaps = dockerPort(3993);
-  imapPlain = dockerPort(3143);
-  api = `http://127.0.0.1:${dockerPort(8080)}`;
+  imaps = await dockerPort(3993);
+  imapPlain = await dockerPort(3143);
+  api = `http://127.0.0.1:${await dockerPort(8080)}`;
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`${api}/api/service/readiness`)).ok) break;
@@ -262,7 +266,9 @@ describe.skipIf(!ENABLED)('IMAP endpoints against GreenMail', () => {
     const inbox = await flagsByMessageId(access());
     expect(inbox.get('scan-2@test')).toEqual(['$LampyrisImported']);
     expect(inbox.get('scan-3@test')).toEqual([]);
-    expect((await call('scan', { account: account(), rules: [RULE] })).json.messages).toEqual([]);
+    const empty = await call('scan', { account: account(), rules: [RULE] });
+    expect(empty.json.messages).toEqual([]);
+    expect(empty.json.stats).toEqual({ searched: 3, matched: 2, processed: 1, otherAttachments: [] });
 
     // A stale UIDVALIDITY touches nothing.
     const stale = await call('ack', { account: account(), messages: [{ folder: 'INBOX', uid: two.uid, uidValidity: '1' }] });

@@ -79,6 +79,16 @@ export interface ImapMessage {
   attachments: ImapAttachment[];
 }
 
+/** What a scan looked at, to explain an empty result. */
+export interface ImapScanStats {
+  searched: number;
+  /** Matching a rule's sender and subject, [processed] included. */
+  matched: number;
+  processed: number;
+  /** Names of attachments of types the rules do not take (a few). */
+  otherAttachments: string[];
+}
+
 export interface ImapScanResult {
   messages: ImapMessage[];
   /** More matching messages wait for the next sync. */
@@ -87,6 +97,7 @@ export interface ImapScanResult {
   truncated: boolean;
   keywords: boolean;
   folderErrors: { folder: string; error: ImapErrorCode }[];
+  stats?: ImapScanStats;
 }
 
 export interface ImapAckResult {
