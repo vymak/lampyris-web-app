@@ -11,7 +11,7 @@ Všechny změny Android aplikace až po tento commit jsou ve webové aplikaci (k
 
 - **Commit:** `3a6bf7a8678e` (`v0.10.0`)
 - **Zkontrolováno:** 2026-12-16
-- **Verze webové aplikace:** 0.9.1 (`package.json`)
+- **Verze webové aplikace:** 0.10.0 (`package.json`)
 
 ## Texty
 
@@ -49,11 +49,12 @@ Zjištěno při běhu 2026-12-16; tyhle funkce vznikly nejdřív na webu a Andro
 
 ### Ostatní
 
-- (zatím nic)
+- 2026-12-16: webová a Android aplikace mají společné číslo verze. Přenos vydání Androidu X.Y.Z vychází na webu jako
+  X.Y.Z. Vydání jen na webu mezi tím zvýší poslední číslo a další vydání Androidu pak musí být vyšší než obě.
 
 ## Historie
 
 - 2026-12-16: první běh, `38c18f9284cb`..`3a6bf7a8678e` (v0.9.1 → v0.10.0): funkce z 0.10.0 web už měl (vydání webu 0.2.0 až
   0.9.1), opravy z kritiky odsouhlasení jsou v obou; přeneseny změněné společné texty (export, odhlášení, soukromí AI)
   a pět ikon, přepínač CSV/PDF v exportu je bez ikon jako na Androidu (na mobilu se ořezával popisek), založen tento
-  soubor.
+  soubor. Verze webu sjednocená s Androidem: 0.9.1 → 0.10.0.
