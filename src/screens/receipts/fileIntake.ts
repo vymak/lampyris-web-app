@@ -6,6 +6,7 @@
 import type { SharedItem } from '@/pwa/sharedInbox';
 import { MAX_ATTACHMENT_BYTES, isAllowedAttachmentMime } from '@/screens/editor/attachmentLogic';
 import { scannableKind, type ScannableKind } from '@/screens/editor/receiptLogic';
+import { inlineViewMime } from '@/screens/transactions/attachments';
 
 /** Why a file was left out. */
 export type RejectReason = 'type' | 'size' | 'empty' | 'duplicate';
@@ -22,6 +23,16 @@ export interface IntakeFile {
 }
 
 /** A file's identity for "the same file twice" (name, size and modification time). */
+/**
+ * The file of a receipt row for its preview. A blob URL lives in the app's own origin and a file names its own type
+ * (a shared one may have none, or a wrong one), so the preview gets a type that can only be shown as a picture or a
+ * PDF: opened in a tab, anything else is downloaded instead of running as a page.
+ */
+export function previewBlob(file: Blob, name: string, kind: ScannableKind): Blob {
+  const type = kind === 'PDF' ? 'application/pdf' : inlineViewMime(file.type, name) ?? 'application/octet-stream';
+  return new Blob([file], { type });
+}
+
 export const fileIdentity = (f: { name: string; size: number; lastModified?: number }) => `${f.name}|${f.size}|${f.lastModified ?? 0}`;
 
 /**

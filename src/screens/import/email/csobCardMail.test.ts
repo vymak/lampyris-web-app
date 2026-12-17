@@ -53,4 +53,22 @@ describe('parseCsobCardMail', () => {
   it('decodes entities and drops markup', () => {
     expect(mailText({ html: true, text: '<p>Z&aacute;kazn&iacute;k &ccaron;&#x10D; &amp; <b>1</b>2<br>x</p><script>alert(1)</script>' })).toBe('Zákazník čč & 12 x');
   });
+
+  it('drops comments and hidden elements, and leaves an opening without its end alone', () => {
+    const html = (text: string) => mailText({ html: true, text });
+    expect(html('a<!-- x -->b<!---->c')).toBe('a b c');
+    expect(html('<HEAD><title>T</title><style>p{}</style></HEAD >a<STYLE type="x">b</style\n>c')).toBe('a c');
+    expect(html('1<span class="x">2</span>3 <td>4</td>5')).toBe('123 4 5');
+    // No end: the text stays (only what looks like a tag goes).
+    expect(html('a <!-- b')).toBe('a <!-- b');
+    expect(html('a <style>b')).toBe('a b');
+    expect(html('2 < 3 a 5 > 4')).toBe('2 4');
+    expect(html('2 < 3')).toBe('2 < 3');
+  });
+
+  it('reads a hostile megabyte at once (regression: each of these took minutes as a regular expression)', () => {
+    const started = Date.now();
+    for (const piece of ['<!--', '<style ', '<b ', '<', '&amp']) mailText({ html: true, text: piece.repeat(Math.ceil(1_000_000 / piece.length)) });
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
 });

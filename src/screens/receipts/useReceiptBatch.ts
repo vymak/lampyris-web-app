@@ -21,7 +21,7 @@ import { errorMessage } from '@/ui/components/errors';
 import { MAX_ATTACHMENT_BYTES, attachmentTargetJournal, formatFileSize } from '@/screens/editor/attachmentLogic';
 import { downscaleToJpeg } from '@/screens/editor/receiptImage';
 import { RECEIPT_MAX_EDGE, receiptErrorMessage } from '@/screens/editor/receiptLogic';
-import { fileIdentity, intakeReceipts, type Rejected } from './fileIntake';
+import { fileIdentity, intakeReceipts, previewBlob, type Rejected } from './fileIntake';
 import {
   SCAN_CONCURRENCY, applyScan, batchDuplicates, canSaveRow, defaultAccountId, duplicateRange, findLost, findMatches, isMatchSettled, isRowSelected, missingFields, newRow, rangeCovers,
   rowAttachment, rowDraft, withAccount, type ReceiptMatch, type ReceiptRow,
@@ -165,10 +165,10 @@ export function useReceiptBatch() {
     for (const row of added) {
       if (row.kind === 'IMAGE') {
         // The original first (most browsers show it at once), the downscaled photo once it is ready.
-        setPreview(row.key, URL.createObjectURL(row.file));
+        setPreview(row.key, URL.createObjectURL(previewBlob(row.file, row.name, row.kind)));
         prepareJpeg(row.key).catch(() => undefined);
       } else {
-        setPreview(row.key, URL.createObjectURL(row.file));
+        setPreview(row.key, URL.createObjectURL(previewBlob(row.file, row.name, row.kind)));
       }
     }
     const keys = added.map((r) => r.key);

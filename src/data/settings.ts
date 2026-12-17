@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { canEncrypt, unwrapPlain, wrapPlain } from './secretBox';
 import { removeImapSetup } from './imapSettings';
 import { clearOfflineCache } from '@/pwa/offlineCache';
+import { clearSharedInbox } from '@/pwa/sharedInbox';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ConnectionMode = 'none' | 'server' | 'demo';
@@ -209,7 +210,7 @@ export function enableDemo(): void {
  * reading (which is turned off again: it is opted into per connection), and returns to onboarding. Other preferences
  * stay.
  */
-export async function signOut(): Promise<void> {
+export async function signOut(options: { otherTabs?: boolean } = {}): Promise<void> {
   cachedCredentials = null;
   localStorage.removeItem(SECRET_KEY);
   sessionStorage.removeItem(SECRET_KEY);
@@ -220,7 +221,32 @@ export async function signOut(): Promise<void> {
   }
   await removeImapSetup();
   await clearOfflineCache();
-  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null, offlineReading: false, plannedIncome: null });
+  await clearSharedInbox().catch(() => undefined);
+  updateSettings(SIGNED_OUT);
+  if (options.otherTabs !== false) signOutChannel?.postMessage('sign-out');
+}
+
+const SIGNED_OUT = { connectionMode: 'none', serverUrl: null, defaultAccountId: null, offlineReading: false, plannedIncome: null } as const;
+
+/**
+ * Sign-out reaches every open tab and window of the app: each holds the token in memory (and, signed in for the tab
+ * only, in its own sessionStorage) and would keep working until it is reloaded. Only a sign-out the user asked for is
+ * announced ([signOut] with otherTabs: false is the tab that found its tab-only token gone, which says nothing about
+ * the other tabs).
+ */
+const signOutChannel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lampyris-sign-out') : null;
+if (signOutChannel) signOutChannel.onmessage = () => forgetConnectionHere();
+
+/** What a tab does when another one signed out: forgets the connection without touching the shared storage again. */
+export function forgetConnectionHere(): void {
+  cachedCredentials = null;
+  try {
+    sessionStorage.removeItem(SECRET_KEY);
+  } catch {
+    // blocked storage: nothing was kept there
+  }
+  current = { ...load(), ...SIGNED_OUT };
+  for (const l of [...listeners]) l();
 }
 
 /** Normalizes a typed address: adds https://, drops a trailing slash and /api/v1. Null when not a valid URL. */

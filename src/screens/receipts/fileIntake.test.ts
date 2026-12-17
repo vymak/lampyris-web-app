@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dragHasFiles, fileIdentity, filesOf, intakeAttachments, intakeReceipts, isTextTarget, pasteTakesFiles, pastedFileName, sharedIntake, withUsefulName,
+  dragHasFiles, fileIdentity, filesOf, intakeAttachments, intakeReceipts, isTextTarget, pasteTakesFiles, pastedFileName, previewBlob, sharedIntake, withUsefulName,
 } from './fileIntake';
 
 const file = (name: string, type: string, size = 10, lastModified = 1) => new File([new Uint8Array(size)], name, { type, lastModified });
+
+describe('previewBlob', () => {
+  it('gives a preview only a type that shows as a picture or a PDF', () => {
+    expect(previewBlob(file('uctenka.jpg', 'image/jpeg'), 'uctenka.jpg', 'IMAGE').type).toBe('image/jpeg');
+    expect(previewBlob(file('uctenka.PNG', ''), 'uctenka.PNG', 'IMAGE').type).toBe('image/png');
+    expect(previewBlob(file('faktura.pdf', 'application/pdf'), 'faktura.pdf', 'PDF').type).toBe('application/pdf');
+    // A shared file names its own type: a page called .pdf without one must not open as a page.
+    expect(previewBlob(file('stranka.pdf', ''), 'stranka.pdf', 'PDF').type).toBe('application/pdf');
+    expect(previewBlob(file('stranka.pdf', 'text/html'), 'stranka.pdf', 'PDF').type).toBe('application/pdf');
+    // A picture the browser cannot show inline is downloaded when opened in a tab.
+    expect(previewBlob(file('foto.heic', 'image/heic'), 'foto.heic', 'IMAGE').type).toBe('application/octet-stream');
+  });
+});
 
 describe('intakeReceipts', () => {
   it('takes images and PDFs once and says why others are left out', () => {

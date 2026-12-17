@@ -83,3 +83,8 @@ export const paths = {
   /** A batch of receipts read by the AI; shared=1 takes the files shared to the installed app (src/pwa/sharedInbox.ts). */
   receipts: (options: { shared?: boolean } = {}) => `/receipts${options.shared ? '?shared=1' : ''}`,
 };
+
+/** Whether every route parameter (all are ids) looks like one: letters, digits, "-" and "_". */
+export function validRouteIds(params: Readonly<Record<string, string | undefined>>): boolean {
+  return Object.values(params).every((value) => value === undefined || /^[\w-]{1,64}$/.test(value));
+}

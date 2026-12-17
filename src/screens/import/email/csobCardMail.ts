@@ -28,17 +28,78 @@ function entity(whole: string, name: string): string {
   return accented ? (accented[1] + ACCENTS[accented[2].toLowerCase()]).normalize('NFC') : whole;
 }
 
+/*
+ * The HTML of an e-mail is stripped in single passes with indexOf. As regular expressions ("<!--[\s\S]*?-->",
+ * "<[^>]*>") the same steps searched for the end again from every "<" of a text that has none, and a crafted e-mail
+ * of 1 MB froze the page for minutes. An opening without its end is left as it is, as before.
+ */
+
+function withoutComments(text: string): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', from);
+    const end = start < 0 ? -1 : text.indexOf('-->', start + 4);
+    if (end < 0) break;
+    out += `${text.slice(from, start)} `;
+    from = end + 3;
+  }
+  return out + text.slice(from);
+}
+
+/** Without the elements whose content is not text of the message: style, script, head and title. */
+function withoutHidden(text: string): string {
+  const open = /<(style|script|head|title)\b/gi;
+  const unclosed = new Set<string>();
+  let out = '';
+  let from = 0;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    const name = m[1].toLowerCase();
+    if (unclosed.has(name)) continue;
+    const close = new RegExp(`</${name}\\s*>`, 'gi');
+    close.lastIndex = open.lastIndex;
+    if (!close.exec(text)) {
+      // No end behind this one, so none behind the later ones either: not searched for again.
+      unclosed.add(name);
+      continue;
+    }
+    out += `${text.slice(from, m.index)} `;
+    from = close.lastIndex;
+    open.lastIndex = from;
+  }
+  return out + text.slice(from);
+}
+
+const INLINE_TAG = /<\/?(?:b|strong|i|em|u|span|font|a)\b/iy;
+
+/** Every tag ([only] null) or the tags that begin like [only], from "<" to the next ">", replaced by [by]. */
+function withoutTags(text: string, only: RegExp | null, by: string): string {
+  let out = '';
+  let from = 0;
+  let lt = text.indexOf('<');
+  while (lt >= 0) {
+    if (only) {
+      only.lastIndex = lt;
+      if (!only.test(text)) {
+        lt = text.indexOf('<', lt + 1);
+        continue;
+      }
+    }
+    const gt = text.indexOf('>', lt + 1);
+    if (gt < 0) break;
+    out += text.slice(from, lt) + by;
+    from = gt + 1;
+    lt = text.indexOf('<', from);
+  }
+  return out + text.slice(from);
+}
+
 /** The visible text of an e-mail on one line. */
 export function mailText(body: { html: boolean; text: string }): string {
   let text = body.text;
   if (body.html) {
-    text = text
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-      // Inline tags may sit inside a word or a number; every other tag separates.
-      .replace(/<\/?(?:b|strong|i|em|u|span|font|a)\b[^>]*>/gi, '')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, entity);
+    // Inline tags may sit inside a word or a number; every other tag separates.
+    text = withoutTags(withoutTags(withoutHidden(withoutComments(text)), INLINE_TAG, ''), null, ' ').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, entity);
   }
   return text.normalize('NFC').replace(/[\u200b\u200c\u200d\ufeff\u00ad]/g, '').replace(/\s+/g, ' ').trim();
 }

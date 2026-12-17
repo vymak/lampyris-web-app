@@ -66,6 +66,15 @@ export async function takeSharedItems(now = Date.now()): Promise<SharedItem[]> {
   }
 }
 
+/** Drops everything that waits: on sign-out, so a receipt shared by one user is not offered to the next. */
+export async function clearSharedInbox(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve) => {
+    const req = indexedDB.deleteDatabase(SHARE_DB);
+    req.onsuccess = req.onerror = req.onblocked = () => resolve();
+  });
+}
+
 /** Whether something waits (without taking it). */
 export async function hasSharedItems(): Promise<boolean> {
   if (typeof indexedDB === 'undefined') return false;

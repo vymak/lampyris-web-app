@@ -90,7 +90,8 @@ export default function ExportScreen() {
         rows = null;
       }
       if (gen !== generation.current) return;
-      const typed = blob.type ? blob : new Blob([blob], { type: CSV_MIME_TYPE });
+      // Always as CSV, whatever type the server named: the link opens a blob URL in the app's own origin.
+      const typed = new Blob([blob], { type: CSV_MIME_TYPE });
       setResult({ type: CSV_MIME_TYPE, blob: typed, url: URL.createObjectURL(typed), fileName: exportFileName(period), period, rows });
     } catch (e) {
       if (gen !== generation.current) return;

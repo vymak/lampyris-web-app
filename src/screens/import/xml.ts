@@ -22,9 +22,10 @@ function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (match, body: string) => {
     if (body[0] === '#') {
       const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }
-    return ENTITIES[body] ?? match;
+    // Own keys only: "&constructor;" is no entity.
+    return Object.hasOwn(ENTITIES, body) ? ENTITIES[body] : match;
   });
 }
 
@@ -32,6 +33,43 @@ const localName = (qualified: string) => {
   const i = qualified.indexOf(':');
   return i >= 0 ? qualified.slice(i + 1) : qualified;
 };
+
+const isSpace = (c: string | undefined) => c === ' ' || c === '\n' || c === '\t' || c === '\r' || (c !== undefined && c > '~' && /\s/.test(c));
+
+/**
+ * The attributes in the text of a start tag behind its name: name="value" or name='value', anything else skipped.
+ * One pass; as the regular expression "([^\s=]+)\s*=\s*(…)" a long run without "=" was read again from each of its
+ * characters, and a crafted statement of a few megabytes froze the page for hours.
+ */
+function parseAttributes(text: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  const n = text.length;
+  let i = 0;
+  while (i < n) {
+    if (isSpace(text[i]) || text[i] === '=') {
+      i++;
+      continue;
+    }
+    const nameStart = i;
+    while (i < n && !isSpace(text[i]) && text[i] !== '=') i++;
+    let j = i;
+    while (j < n && isSpace(text[j])) j++;
+    // A name without a value.
+    if (text[j] !== '=') continue;
+    j++;
+    while (j < n && isSpace(text[j])) j++;
+    const quote = text[j];
+    if (quote !== '"' && quote !== "'") {
+      i = j;
+      continue;
+    }
+    const end = text.indexOf(quote, j + 1);
+    if (end < 0) break;
+    attributes[localName(text.slice(nameStart, i))] = decodeEntities(text.slice(j + 1, end));
+    i = end + 1;
+  }
+  return attributes;
+}
 
 /** Parses [source] and returns the root element; throws XmlError for malformed input. */
 export function parseXml(source: string): XmlElement {
@@ -96,12 +134,7 @@ export function parseXml(source: string): XmlElement {
       if (selfClosing) inner = inner.slice(0, -1);
       const nameMatch = /^\s*([^\s/>]+)/.exec(inner);
       if (!nameMatch) throw new XmlError('Tag without a name');
-      const attributes: Record<string, string> = {};
-      const attrPattern = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
-      const rest = inner.slice(nameMatch[0].length);
-      for (let m = attrPattern.exec(rest); m; m = attrPattern.exec(rest)) {
-        attributes[localName(m[1])] = decodeEntities(m[3] ?? m[4] ?? '');
-      }
+      const attributes = parseAttributes(inner.slice(nameMatch[0].length));
       const element: XmlElement = { name: localName(nameMatch[1]), attributes, children: [], text: '' };
       if (stack.length > 0) stack[stack.length - 1].children.push(element);
       else if (root) throw new XmlError('More than one root element');

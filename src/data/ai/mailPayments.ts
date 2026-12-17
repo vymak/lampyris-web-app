@@ -13,7 +13,8 @@ import { normalizeCurrency, parseDecimalText, parseIsoDate, receiptTexts, textOr
 import { privacyMask } from './ruleSuggestions';
 
 const MAX_MAIL_TEXT = 20_000;
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+// Bounded parts (as long as an address may be): without them a megabyte of letters with no "@" took minutes.
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+/g;
 
 /** The text as it is sent: no account numbers, no e-mail addresses. A text too long to send whole is refused. */
 export function maskedMail(text: string): string {

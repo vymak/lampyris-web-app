@@ -6,11 +6,12 @@
  * subscriptions, recurrences) are layout routes: on desktop their children open beside the list (MasterDetail),
  * narrower they replace it. AppShell renders the table with useRoutes.
  */
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
-import type { RouteObject } from 'react-router';
+import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import { useParams, type RouteObject } from 'react-router';
 import { AppShell } from './AppShell';
 import { LoadingState } from '@/ui/components/States';
 import { NotFoundScreen } from './NotFound';
+import { validRouteIds } from './paths';
 import { MasterDetail } from '@/ui/components/MasterDetail';
 import { t } from '@/i18n/i18n';
 
@@ -61,9 +62,19 @@ const Import = screen(() => import('@/screens/import/ImportScreen'));
 const Reconcile = screen(() => import('@/screens/reconcile/ReconcileScreen'));
 const Receipts = screen(() => import('@/screens/receipts/ReceiptsScreen'));
 
+/**
+ * A screen only for ids that look like ids. A parameter arrives percent-decoded, so a link could carry "../x" or
+ * "7/limits/3" as an id, and a screen would then show and change another resource than the one it is for.
+ */
+function IdGuard({ children }: { children: ReactNode }) {
+  return validRouteIds(useParams()) ? children : <NotFoundScreen />;
+}
+
 const el = (C: LazyExoticComponent<ComponentType>) => (
   <Suspense fallback={<LoadingState />}>
-    <C />
+    <IdGuard>
+      <C />
+    </IdGuard>
   </Suspense>
 );
 

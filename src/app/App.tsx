@@ -73,7 +73,8 @@ export function App() {
     void loadCredentials().then(async (c) => {
       if (cancelled) return;
       // The tab-only token is gone (tab closed) or the key was lost: back to onboarding.
-      if (!c) await signOut();
+      // Not announced to the other tabs: a tab-only token missing here says nothing about theirs.
+      if (!c) await signOut({ otherTabs: false });
       setCredentials(c);
     });
     return () => {

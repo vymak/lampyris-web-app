@@ -189,6 +189,8 @@ const moneyJson = (money: Money): JsonObject => ({ amount: plain(money.amount), 
 
 /** A description or an account name as it may leave the device: without IBANs and account numbers. */
 const safe = (text: string) => privacyMask.maskAccounts(text);
+/** The value of a listed key; "constructor" and the like, which every object has, are not listed. */
+const own = <T>(map: Record<string, T>, key: string): T | undefined => (Object.hasOwn(map, key) ? map[key] : undefined);
 
 const errorResult = (message: string): JsonObject => ({ error: message });
 
@@ -276,7 +278,7 @@ export class FireflyChatTools implements ChatToolbox {
 
   private async listAccounts(args: JsonObject): Promise<JsonObject> {
     const types: Record<string, AccountListType> = { asset: 'asset', liabilities: 'liabilities', liability: 'liabilities', expense: 'expense', revenue: 'revenue' };
-    const type = types[stringArg(args, 'type') ?? ''];
+    const type = own(types, stringArg(args, 'type') ?? '');
     if (!type) throw new ToolArgumentError('type must be one of asset, liabilities, expense, revenue.');
     const all = await this.repository.accounts(type);
     const counterparties = type === 'expense' || type === 'revenue';
@@ -314,7 +316,7 @@ export class FireflyChatTools implements ChatToolbox {
 
   private async history(start: LocalDate, end: LocalDate, step: string | null): Promise<JsonObject> {
     const periods: Record<string, ChartPeriod> = { day: '1D', week: '1W', month: '1M', quarter: '3M', year: '1Y' };
-    const period = periods[step ?? 'month'];
+    const period = own(periods, step ?? 'month');
     if (!period) throw new ToolArgumentError('step must be one of day, week, month, quarter, year.');
     const series = await this.repository.incomeExpenseHistory(start, end, period);
     return {
@@ -362,7 +364,7 @@ export class FireflyChatTools implements ChatToolbox {
 
   private async listTransactions(start: LocalDate, end: LocalDate, args: JsonObject): Promise<JsonObject> {
     const types: Record<string, TransactionListType> = { all: 'all', withdrawal: 'withdrawal', deposit: 'deposit', transfer: 'transfer' };
-    const type = types[stringArg(args, 'type') ?? 'all'];
+    const type = own(types, stringArg(args, 'type') ?? 'all');
     if (!type) throw new ToolArgumentError('type must be one of all, withdrawal, deposit, transfer.');
     return transactionPage(await this.repository.transactions(pageArg(args), type, start, end));
   }

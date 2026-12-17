@@ -88,6 +88,26 @@ async function errorFromResponse(response: Response): Promise<FireflyError> {
   }
 }
 
+/**
+ * [path] under /proxy/api/v1/, refused when it would address something else than it names. Ids in paths come from the
+ * address bar ("/budgets/..%2Fcategories%2F7" reaches a screen as the id "../categories/7"), and fetch() resolves ".."
+ * like a browser: the budget screen would show, and delete, a category. A query belongs in the query option.
+ */
+export function apiPath(path: string): string {
+  const clean = path.replace(/^\//, '');
+  if (/[?#\\]/.test(clean)) throw FireflyError.notFound('bad path');
+  for (const segment of clean.split('/')) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      throw FireflyError.notFound('bad path');
+    }
+    if (decoded === '.' || decoded === '..') throw FireflyError.notFound('bad path');
+  }
+  return clean;
+}
+
 export class ApiClient {
   constructor(
     private readonly credentials: Credentials,
@@ -111,7 +131,7 @@ export class ApiClient {
     path: string,
     options: { query?: Query; body?: BodyInit | null; contentType?: string | null; signal?: AbortSignal; accept?: string } = {},
   ): Promise<Response> {
-    const url = `/proxy/api/v1/${path.replace(/^\//, '')}${buildQuery(options.query)}`;
+    const url = `/proxy/api/v1/${apiPath(path)}${buildQuery(options.query)}`;
     const headers = this.headers(method, options.contentType ?? null);
     if (options.accept) headers.set('Accept', options.accept);
     let response: Response;

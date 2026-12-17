@@ -506,3 +506,15 @@ describe('English messages and formats', () => {
     expect(sentenceTexts.warningUnknownAccount('Revolut')).toBe('Účet „Revolut“ mezi vašimi účty není, proto nebyl použit.');
   });
 });
+
+describe('maskedMail', () => {
+  it('reads a megabyte without an address at once (regression: minutes as an unbounded pattern)', async () => {
+    const { maskedMail } = await import('./mailPayments');
+    const started = Date.now();
+    // Too long to send, which is found out only after masking.
+    expect(() => maskedMail('x'.repeat(1_000_000))).toThrow();
+    expect(() => maskedMail('1 '.repeat(500_000))).toThrow();
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(maskedMail('Dotaz na jan.novak@example.cz, karta 5168')).toBe('Dotaz na [e-mail], karta 5168');
+  });
+});
