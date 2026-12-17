@@ -18,6 +18,8 @@ export const MAX_VALUE_LENGTH = 4096;
 const RESERVED = new Set([
   'authorization', 'host', 'accept', 'content-type', 'content-length', 'user-agent', 'connection', 'cookie',
   'transfer-encoding', 'te', 'upgrade', 'keep-alive', 'accept-encoding', 'expect',
+  // Believed by a server only from its own reverse proxy; the web server drops them (server/server.mjs).
+  'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port', 'x-real-ip',
 ]);
 
 /** RFC 9110 token characters (a header name). */

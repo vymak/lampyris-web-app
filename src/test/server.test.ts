@@ -1,17 +1,18 @@
 /*
  * The web server (server/server.mjs) against a fake Firefly III: request bodies reach the server (a write must not be
- * aborted once its body was read), redirects and unreachable servers are reported, the allow-list holds, the token
- * is passed on, and the security headers are set.
+ * aborted once its body was read), redirects and unreachable servers are reported, the allow-list holds (and nothing
+ * is allowed until something is configured), a path cannot leave /api/v1, the token is passed on, and the security
+ * headers are set.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, request, type IncomingMessage, type Server } from 'node:http';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 
 let upstream: Server;
 let upstreamUrl = '';
-const seen: { method: string; url: string; auth?: string; body: string; extra?: string }[] = [];
+const seen: { method: string; url: string; auth?: string; body: string; extra?: string; forwardedFor?: string }[] = [];
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
@@ -36,12 +37,13 @@ async function startWebServer(port: number, env: Record<string, string>): Promis
 
 let web: ChildProcess;
 let allowListed: ChildProcess;
+let unconfigured: ChildProcess;
 const PORT = 18_900 + Math.floor(Math.random() * 50);
 
 beforeAll(async () => {
   upstream = createServer(async (req, res) => {
     const body = await readBody(req);
-    seen.push({ method: req.method ?? '', url: req.url ?? '', auth: req.headers.authorization, body, extra: req.headers['cf-access-client-id'] as string | undefined });
+    seen.push({ method: req.method ?? '', url: req.url ?? '', auth: req.headers.authorization, body, extra: req.headers['cf-access-client-id'] as string | undefined, forwardedFor: req.headers['x-forwarded-for'] as string | undefined });
     if (req.url?.startsWith('/api/v1/redirect')) {
       res.writeHead(302, { Location: '/login' });
       return res.end();
@@ -58,6 +60,10 @@ beforeAll(async () => {
       );
       return;
     }
+    if (req.url?.startsWith('/api/v1/page')) {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end('<script>alert(1)</script>');
+    }
     if (req.url?.startsWith('/api/v1/slow')) {
       // Answers after a while, with a body streamed in parts.
       setTimeout(() => {
@@ -71,13 +77,15 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
   upstreamUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-  web = await startWebServer(PORT, {});
+  web = await startWebServer(PORT, { ALLOW_ANY_SERVER: 'true' });
   allowListed = await startWebServer(PORT + 1, { ALLOWED_SERVERS: 'https://money.example.com', DEMO_ENABLED: 'false' });
+  unconfigured = await startWebServer(PORT + 2, {});
 });
 
 afterAll(() => {
   web?.kill();
   allowListed?.kill();
+  unconfigured?.kill();
   upstream?.close();
 });
 
@@ -86,6 +94,19 @@ const proxy = (path: string, init: RequestInit = {}, port = PORT) =>
     ...init,
     headers: { 'X-Lampyris-Server': upstreamUrl, Authorization: 'Bearer test-token', Accept: 'application/json', ...(init.headers ?? {}) },
   });
+
+/** A request with the path exactly as written: fetch() would resolve ".." before sending it. */
+function rawGet(path: string, headers: Record<string, string> = {}, port = PORT): Promise<{ status: number; error?: string; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, headers: { 'X-Lampyris-Server': upstreamUrl, ...headers } }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, error: res.headers['x-lampyris-error'] as string | undefined, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
 
 describe('web server proxy', () => {
   it('forwards a POST body and returns the answer (regression: writes were aborted)', async () => {
@@ -138,6 +159,64 @@ describe('web server proxy', () => {
     const r = await proxy('about', {}, PORT + 1);
     expect(r.status).toBe(403);
     expect(r.headers.get('X-Lampyris-Error')).toBe('server-not-allowed');
+  });
+
+  it('allows no server until one is configured', async () => {
+    const r = await proxy('about', {}, PORT + 2);
+    expect(r.status).toBe(403);
+    expect(r.headers.get('X-Lampyris-Error')).toBe('server-not-allowed');
+    // The app itself and its demo still load.
+    expect((await (await fetch(`http://127.0.0.1:${PORT + 2}/config.json`)).json()).demo).toBe(true);
+  });
+
+  it('refuses link-local addresses even with ALLOW_ANY_SERVER', async () => {
+    for (const server of ['http://169.254.169.254', 'http://2852039166', 'http://0xa9fea9fe', 'http://[::ffff:169.254.169.254]', 'http://[fe80::1]']) {
+      const r = await fetch(`http://127.0.0.1:${PORT}/proxy/api/v1/about`, { headers: { 'X-Lampyris-Server': server } });
+      expect([server, r.status, r.headers.get('X-Lampyris-Error')]).toEqual([server, 403, 'server-not-allowed']);
+    }
+  });
+
+  it('refuses a path that leaves /api/v1 (regression: "../../login" reached any page of the server)', async () => {
+    const before = seen.length;
+    for (const path of ['../../login', '%2e%2e/%2e%2e/login', '..\\..\\login', '..%2f..%2flogin', 'accounts/..%5c..%5c..%5clogin', '..', '%zz']) {
+      const r = await rawGet(`/proxy/api/v1/${path}`);
+      expect([path, r.status, r.error]).toEqual([path, 400, 'bad-path']);
+    }
+    expect(seen.length).toBe(before);
+    // Inside the API a ".." is harmless, and an encoded slash in a name is kept.
+    expect((await rawGet('/proxy/api/v1/accounts/../about')).status).toBe(200);
+    expect(seen.at(-1)?.url).toBe('/api/v1/about');
+    expect((await rawGet('/proxy/api/v1/tags/a%2Fb')).status).toBe(200);
+    expect(seen.at(-1)?.url).toBe('/api/v1/tags/a%2Fb');
+  });
+
+  it('does not let a path escape a base path of ALLOWED_SERVERS', async () => {
+    const based = await startWebServer(PORT + 3, { ALLOWED_SERVERS: `${upstreamUrl}/firefly` });
+    try {
+      const headers = { 'X-Lampyris-Server': `${upstreamUrl}/firefly` };
+      expect((await rawGet('/proxy/api/v1/../../../other-app/admin', headers, PORT + 3)).error).toBe('bad-path');
+      expect((await rawGet('/proxy/api/v1/about', headers, PORT + 3)).status).toBe(200);
+      expect(seen.at(-1)?.url).toBe('/firefly/api/v1/about');
+    } finally {
+      based.kill();
+    }
+  });
+
+  it('never passes the caller\'s address headers on', async () => {
+    await proxy('about', { headers: { 'X-Lampyris-Fwd-X-Forwarded-For': '127.0.0.1', 'X-Lampyris-Fwd-CF-Access-Client-Id': 'abc' } });
+    expect(seen.at(-1)?.forwardedFor).toBeUndefined();
+    expect(seen.at(-1)?.extra).toBe('abc');
+  });
+
+  it('sends what the server answers as data, never as a page', async () => {
+    const page = await proxy('page');
+    expect(page.headers.get('Content-Type')).toBe('text/html');
+    expect(page.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox; frame-ancestors 'none'");
+    expect(page.headers.get('Content-Disposition')).toBe('attachment');
+    expect(page.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    const json = await proxy('about');
+    expect(json.headers.get('Content-Security-Policy')).toContain('sandbox');
+    expect(json.headers.get('Content-Disposition')).toBeNull();
   });
 
   it('sends the security headers and the config', async () => {

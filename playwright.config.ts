@@ -45,7 +45,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'PORT=8095 node server/server.mjs',
+      // The live specs type the address of the test server in the onboarding.
+      command: 'PORT=8095 ALLOW_ANY_SERVER=true node server/server.mjs',
       url: 'http://localhost:8095/healthz',
       reuseExistingServer: false,
     },

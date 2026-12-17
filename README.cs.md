@@ -21,7 +21,9 @@ git clone <tento repozitář> lampyris-web && cd lampyris-web
 docker compose up -d --build
 ```
 
-Otevřete `http://<server>:8090`, zadejte adresu Firefly III a Personal Access Token, nebo vyzkoušejte demo.
+Nejdřív kontejneru řekněte, se kterým Firefly III smí mluvit: v `docker-compose.yml` nastavte `FIREFLY_URL` (viz
+Nastavení). Do té doby funguje jen demo. Pak otevřete `http://<server>:8090` a zadejte Personal Access Token, nebo
+vyzkoušejte demo.
 
 Bez compose:
 
@@ -35,7 +37,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | Proměnná | Výchozí | Význam |
 |---|---|---|
 | `FIREFLY_URL` | – | Adresa vašeho Firefly III **tak, jak ji vidí kontejner** (např. `http://firefly-iii:8080` ve stejné síti Dockeru). Uživatelé pak zadávají jen token a kontejner nekomunikuje s žádným jiným serverem. **Doporučené, kdykoli je aplikace dostupná z internetu.** |
-| `ALLOWED_SERVERS` | jakýkoli | Bez `FIREFLY_URL`: adresy serverů oddělené čárkou, ke kterým se uživatelé smějí připojit. |
+| `ALLOWED_SERVERS` | – | Bez `FIREFLY_URL`: adresy serverů oddělené čárkou, ke kterým se uživatelé smějí připojit (jednu z nich zadají v aplikaci). |
+| `ALLOW_ANY_SERVER` | `false` | `true` dovolí uživatelům zadat jakoukoli adresu (kromě link-local adres typu `169.254.169.254`). Jen pro instalaci, na kterou se nedá dostat zvenku: kdo se dostane k aplikaci, může kontejner přimět posílat požadavky na kterýkoli server, na který kontejner dosáhne, tedy i do vaší místní sítě. Bez žádné z těchto tří proměnných se aplikace nepřipojí k žádnému serveru. |
 | `PORT` | `8080` | Port uvnitř kontejneru. |
 | `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` skryje „Vyzkoušet demo“ (instalace jen pro skutečná data). |

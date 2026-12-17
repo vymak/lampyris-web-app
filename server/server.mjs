@@ -13,7 +13,11 @@
  *                     address and every request goes there. Recommended whenever the app is reachable from the
  *                     internet, so this server cannot be used to reach other hosts.
  *   ALLOWED_SERVERS   without FIREFLY_URL: comma-separated list of allowed server origins
- *                     (e.g. https://money.example.com,http://192.168.0.10:8080). Unset = any http(s) server.
+ *                     (e.g. https://money.example.com,http://192.168.0.10:8080).
+ *   ALLOW_ANY_SERVER  true = without FIREFLY_URL users may type any http(s) address (link-local addresses such as
+ *                     169.254.169.254 excepted). Only for an installation that is not reachable from outside: anyone
+ *                     who reaches it can make this server send requests into its own network. Default false: with
+ *                     none of the three set, no server is allowed (the demo still works).
  *   UPSTREAM_TIMEOUT  seconds to wait for Firefly III (default 60)
  *   DEMO_ENABLED      false = hide "Try the demo" (an installation only for real data); default true
  *   IMAP_ENABLED      true = e-mail statement sync (/imap/*, see imap.mjs); needs FIREFLY_URL. Default false
@@ -27,7 +31,7 @@
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, dirname } from 'node:path';
+import { extname, join, normalize, resolve, dirname, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createImapHandler, imapConfig } from './imap.mjs';
@@ -71,10 +75,26 @@ const ALLOWED = (process.env.ALLOWED_SERVERS ?? '')
   .map((s) => normalizeServer(s))
   .filter(Boolean);
 
+const ALLOW_ANY = /^(true|1|yes|on)$/i.test((process.env.ALLOW_ANY_SERVER ?? '').trim());
+
+/**
+ * Whether the host of [server] is a link-local address (169.254.0.0/16, fe80::/10, also as an IPv4-mapped IPv6
+ * address): cloud metadata services live there, never a Firefly III. The URL parser has already turned every way
+ * of writing an IPv4 address (decimal, hex, short) into the dotted form.
+ */
+function linkLocal(server) {
+  const host = new URL(server).hostname.toLowerCase();
+  if (/^169\.254\.\d+\.\d+$/.test(host)) return true;
+  if (!host.startsWith('[')) return false;
+  const address = host.slice(1, -1);
+  return /^fe[89ab][0-9a-f]:/.test(address) || /^::ffff:a9fe:[0-9a-f]{1,4}$/.test(address);
+}
+
 function serverAllowed(server) {
   if (FIXED_SERVER) return server === FIXED_SERVER;
-  if (ALLOWED.length === 0) return true;
-  return ALLOWED.some((a) => server === a || server.startsWith(a + '/'));
+  if (ALLOWED.some((a) => server === a || server.startsWith(a + '/'))) return true;
+  // Nothing configured allows nothing: an open forwarder must be asked for (ALLOW_ANY_SERVER=true).
+  return ALLOW_ANY && !linkLocal(server);
 }
 
 const SECURITY_HEADERS = {
@@ -107,7 +127,16 @@ function proxyError(res, status, error, upstreamStatus = 0) {
 // server (Cloudflare Access and the like) come as X-Lampyris-Fwd-<Name> and are passed as <Name>.
 const PASS_REQUEST_HEADERS = ['authorization', 'accept', 'content-type', 'content-length', 'content-disposition'];
 const FWD_PREFIX = 'x-lampyris-fwd-';
-const RESERVED = new Set(['host', 'authorization', 'accept', 'content-type', 'content-length', 'connection', 'cookie', 'transfer-encoding']);
+// Never taken from X-Lampyris-Fwd-*: what the proxy sets itself, hop-by-hop headers, and the headers a server
+// believes only from its own reverse proxy (the caller's address and protocol).
+const RESERVED = new Set([
+  'host', 'authorization', 'accept', 'content-type', 'content-length', 'connection', 'cookie', 'transfer-encoding',
+  'te', 'upgrade', 'keep-alive', 'expect', 'user-agent',
+  'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port', 'x-real-ip',
+]);
+// What Firefly III answers through the proxy is data for the app's fetch(), never a page: opened directly in a
+// browser it runs no script and loads nothing, and anything but JSON is offered as a download.
+const PROXY_CSP = "default-src 'none'; sandbox; frame-ancestors 'none'";
 const PASS_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'date', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
 
 /** The custom headers of a request (X-Lampyris-Fwd-<Name>) as { name: value } for Firefly III. */
@@ -139,13 +168,36 @@ function headerValue(name, value) {
   return `${/^[\x20-\x7e]*$/.test(type) ? type : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+/**
+ * The address of [apiPath] under <server>/api/v1/, or null when the path leaves it. The path comes raw from the
+ * request line, and fetch() resolves "..", "%2e%2e" and "\" like a browser does: "../../login" would reach any page
+ * of the server, and another application on the same host. So the address is resolved here first and must still
+ * start with the API root; a ".." hidden behind an encoded slash ("..%2f") is refused too, since a reverse proxy in
+ * front of Firefly III may decode it.
+ */
+function apiTarget(server, apiPath, query) {
+  const root = `${server}/api/v1/`;
+  let url;
+  let decoded;
+  try {
+    url = new URL(root + apiPath + query);
+    decoded = decodeURIComponent(url.pathname);
+  } catch {
+    return null;
+  }
+  if (!url.href.startsWith(root)) return null;
+  if (decoded.split(/[/\\]/).includes('..')) return null;
+  return url.href;
+}
+
 async function proxy(req, res, apiPath) {
   const server = FIXED_SERVER ?? normalizeServer(req.headers['x-lampyris-server']);
   if (!server) return proxyError(res, 400, 'no-server');
   if (!serverAllowed(server)) return proxyError(res, 403, 'server-not-allowed');
 
   const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-  const target = `${server}/api/v1/${apiPath}${query}`;
+  const target = apiTarget(server, apiPath, query);
+  if (!target) return proxyError(res, 400, 'bad-path');
 
   const headers = {};
   for (const name of PASS_REQUEST_HEADERS) {
@@ -187,11 +239,14 @@ async function proxy(req, res, apiPath) {
     return proxyError(res, 502, 'redirect', upstream.status);
   }
 
-  const out = { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' };
+  const out = { ...SECURITY_HEADERS, 'Content-Security-Policy': PROXY_CSP, 'Cache-Control': 'no-store' };
   for (const name of PASS_RESPONSE_HEADERS) {
     const value = upstream.headers.get(name);
     const safe = value === null ? null : headerValue(name, value);
     if (safe !== null) out[name] = safe;
+  }
+  if (!out['content-disposition'] && !/^application\/(?:[\w.-]+\+)?json\b/i.test(out['content-type'] ?? '')) {
+    out['content-disposition'] = 'attachment';
   }
   out['X-Lampyris-Upstream-Status'] = String(upstream.status);
   res.writeHead(upstream.status, out);
@@ -242,7 +297,8 @@ function serveStatic(req, res, pathname) {
     return sendJson(res, 400, { message: 'bad path' });
   }
   const file = normalize(join(DIST, decoded));
-  if (file.startsWith(DIST) && existsSync(file) && statSync(file).isFile()) {
+  // DIST + separator: "/app/dist-old/x" starts with "/app/dist" too.
+  if (file.startsWith(DIST + sep) && existsSync(file) && statSync(file).isFile()) {
     // Vite puts content-hashed files into /assets: cache them for a year.
     // Everything else (index.html, the manifests, icons) is revalidated on every use.
     const cache = decoded.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
@@ -303,7 +359,16 @@ const server = createServer((req, res) => {
 
 server.requestTimeout = 0; // uploads and exports may take long; upstream has its own timeout
 server.listen(PORT, () => {
-  const mode = FIXED_SERVER ? `fixed server ${FIXED_SERVER}` : ALLOWED.length ? `allowed: ${ALLOWED.join(', ')}` : 'any server';
+  const mode = FIXED_SERVER
+    ? `fixed server ${FIXED_SERVER}`
+    : ALLOW_ANY
+      ? 'any server'
+      : ALLOWED.length
+        ? `allowed: ${ALLOWED.join(', ')}`
+        : 'no server allowed';
+  if (!FIXED_SERVER && !ALLOW_ANY && ALLOWED.length === 0) {
+    console.warn('No Firefly III server is allowed: set FIREFLY_URL (recommended), ALLOWED_SERVERS or ALLOW_ANY_SERVER=true. Only the demo works until then.');
+  }
   const imap = IMAP.enabled ? `, e-mail sync on${IMAP.allowedHosts.length ? ` (${IMAP.allowedHosts.length} allowed hosts)` : ''}${IMAP.requireHttps ? '' : ', HTTPS check OFF'}` : '';
   console.log(`Lampyris web ${VERSION} on port ${PORT} (${mode}${imap})`);
 });

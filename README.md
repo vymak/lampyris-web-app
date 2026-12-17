@@ -21,7 +21,9 @@ git clone <this repository> lampyris-web && cd lampyris-web
 docker compose up -d --build
 ```
 
-Open `http://<host>:8090`, enter your Firefly III address and a Personal Access Token, or try the demo.
+First tell the container which Firefly III it may talk to: set `FIREFLY_URL` in `docker-compose.yml` (see
+Configuration). Until then only the demo works. Then open `http://<host>:8090` and enter a Personal Access Token, or
+try the demo.
 
 Or without compose:
 
@@ -35,7 +37,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | Variable | Default | Meaning |
 |---|---|---|
 | `FIREFLY_URL` | – | The address of your Firefly III **as the container reaches it** (e.g. `http://firefly-iii:8080` in the same Docker network). With it, users only enter a token and the container talks to no other server. **Recommended whenever the app is reachable from the internet.** |
-| `ALLOWED_SERVERS` | any | Without `FIREFLY_URL`: comma-separated server addresses users may connect to. |
+| `ALLOWED_SERVERS` | – | Without `FIREFLY_URL`: comma-separated server addresses users may connect to (they type one of them in the app). |
+| `ALLOW_ANY_SERVER` | `false` | `true` lets users type any address (link-local ones such as `169.254.169.254` excepted). Only for an installation that cannot be reached from outside: whoever reaches the app can make the container send requests to any server it can reach, your local network included. With none of the three set, the app connects to no server. |
 | `PORT` | `8080` | Port inside the container. |
 | `UPSTREAM_TIMEOUT` | `60` | Seconds to wait for Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` hides "Try the demo" (an installation only for real data). |

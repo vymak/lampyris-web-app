@@ -1,6 +1,6 @@
 /* The rule matching of the e-mail sync (server/imapRules.mjs: the server picks the messages with it). */
 import { describe, expect, it } from 'vitest';
-import { extensionOf, matchRule, normalizeExtensions, senderMatches, subjectMatches, wantedAttachment } from '../../../../server/imapRules.mjs';
+import { extensionOf, globMatches, matchRule, normalizeExtensions, senderMatches, subjectMatches, wantedAttachment } from '../../../../server/imapRules.mjs';
 
 describe('senderMatches', () => {
   it('globs the whole address, ignoring case', () => {
@@ -24,6 +24,32 @@ describe('senderMatches', () => {
     expect(senderMatches('*@csob.cz', null)).toBe(false);
     expect(senderMatches('a+b@x.cz', 'a+b@x.cz')).toBe(true);
     expect(senderMatches('a+b@x.cz', 'aab@x.cz')).toBe(false);
+  });
+});
+
+describe('globMatches', () => {
+  it('matches stars and question marks against the whole text', () => {
+    expect(globMatches('', '')).toBe(true);
+    expect(globMatches('*', '')).toBe(true);
+    expect(globMatches('?', '')).toBe(false);
+    expect(globMatches('a*', 'a')).toBe(true);
+    expect(globMatches('*a', 'ba')).toBe(true);
+    expect(globMatches('*a', 'ab')).toBe(false);
+    expect(globMatches('a*b*c', 'a-b-b-c')).toBe(true);
+    expect(globMatches('a*b*c', 'a-c-b')).toBe(false);
+    expect(globMatches('a**b', 'ab')).toBe(true);
+    expect(globMatches('a?c', 'abc')).toBe(true);
+    expect(globMatches('a?c', 'ac')).toBe(false);
+    expect(globMatches('abc', 'abcd')).toBe(false);
+    expect(globMatches('*.cz', 'x.cz.example')).toBe(false);
+  });
+
+  it('answers at once for a pattern full of stars (regression: as a regular expression it took minutes)', () => {
+    const pattern = `${'*a'.repeat(95)}*@bank.cz`;
+    const started = Date.now();
+    expect(senderMatches(pattern, `${'a'.repeat(300)}@example.org`)).toBe(false);
+    expect(senderMatches(pattern, `${'a'.repeat(300)}@bank.cz`)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(500);
   });
 });
 

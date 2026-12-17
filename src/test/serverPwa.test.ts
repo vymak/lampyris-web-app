@@ -5,9 +5,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { request } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const PORT = 18_960 + Math.floor(Math.random() * 30);
 const base = `http://127.0.0.1:${PORT}`;
@@ -38,6 +39,7 @@ beforeAll(async () => {
 afterAll(() => {
   web?.kill();
   rmSync(dist, { recursive: true, force: true });
+  rmSync(`${dist}-old`, { recursive: true, force: true });
 });
 
 describe('web server PWA', () => {
@@ -62,6 +64,23 @@ describe('web server PWA', () => {
   it('keeps hashed assets immutable and other files revalidated', async () => {
     expect((await fetch(`${base}/assets/index-abc.js`)).headers.get('Cache-Control')).toContain('immutable');
     expect((await fetch(`${base}/index.html`)).headers.get('Cache-Control')).toBe('no-cache');
+  });
+
+  it('serves nothing outside the build folder, a folder with the same beginning included', async () => {
+    mkdirSync(`${dist}-old`);
+    writeFileSync(join(`${dist}-old`, 'secret.txt'), 'SECRET');
+    // The path exactly as written: fetch() would resolve ".." before sending it.
+    const body = await new Promise<string>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: PORT, path: `/../${basename(dist)}-old/secret.txt` }, (res) => {
+        let text = '';
+        res.on('data', (c) => (text += c));
+        res.on('end', () => resolve(text));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    expect(body).toContain('<title>Lampyris</title>');
+    expect(body).not.toContain('SECRET');
   });
 
   it('allows the worker and the manifest in the CSP', async () => {

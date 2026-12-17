@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:server": "node server/server.mjs",
+    "dev:server": "ALLOW_ANY_SERVER=true node server/server.mjs",
     "build": "tsc -p . && vite build",
     "typecheck": "tsc -p .",
     "test": "vitest run",

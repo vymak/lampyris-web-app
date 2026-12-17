@@ -23,7 +23,7 @@ describe.skipIf(!LIVE)('live: through the web server proxy', () => {
 
   beforeAll(async () => {
     const { client } = await liveSource(); // safety checks first
-    server = spawn(process.execPath, ['server/server.mjs'], { env: { ...process.env, PORT: String(port), FIREFLY_URL: '' }, stdio: 'ignore' });
+    server = spawn(process.execPath, ['server/server.mjs'], { env: { ...process.env, PORT: String(port), FIREFLY_URL: '', ALLOW_ANY_SERVER: 'true' }, stdio: 'ignore' });
     for (let i = 0; i < 100; i++) {
       const ok = await fetch(`http://localhost:${port}/healthz`).then((r) => r.ok, () => false);
       if (ok) break;

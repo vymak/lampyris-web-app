@@ -17,9 +17,34 @@ export function fold(text) {
     .trim();
 }
 
-function globToRegExp(pattern) {
-  const body = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  return new RegExp(`^${body}$`, 'i');
+/**
+ * Whether the whole [text] matches the glob [pattern] (* = any text, ? = one character); both already lowercase.
+ * Two pointers with one remembered star, so the time is at most |pattern| × |text|. Not a regular expression on
+ * purpose: "*a*a*a*a*a*a*a*@x" as ".*a.*a…" backtracks for minutes on an address that does not match, and that
+ * blocks the whole server.
+ */
+export function globMatches(pattern, text) {
+  let p = 0;
+  let t = 0;
+  let star = -1;
+  let afterStar = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === '?' || pattern[p] === text[t])) {
+      p++;
+      t++;
+    } else if (p < pattern.length && pattern[p] === '*') {
+      star = p++;
+      afterStar = t;
+    } else if (star !== -1) {
+      // The last star takes one more character.
+      p = star + 1;
+      t = ++afterStar;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && pattern[p] === '*') p++;
+  return p === pattern.length;
 }
 
 /** Whether the sender [address] matches [pattern] (see the top of the file). An empty pattern matches nothing. */
@@ -30,10 +55,10 @@ export function senderMatches(pattern, address) {
   if (!p.includes('@')) {
     const domain = p.replace(/^\*?\.?/, '');
     if (!domain) return false;
-    if (domain.includes('*') || domain.includes('?')) return globToRegExp(`*@${domain}`).test(a) || globToRegExp(`*@*.${domain}`).test(a);
+    if (domain.includes('*') || domain.includes('?')) return globMatches(`*@${domain}`, a) || globMatches(`*@*.${domain}`, a);
     return a.endsWith(`@${domain}`) || a.endsWith(`.${domain}`);
   }
-  return globToRegExp(p).test(a);
+  return globMatches(p, a);
 }
 
 /** Whether [subject] contains [contains] (ignoring case and diacritics); an empty [contains] matches every subject. */

@@ -24,6 +24,8 @@ describe('custom headers', () => {
       [2, 'NAME_RESERVED'],
       [3, 'NAME_RESERVED'],
     ]);
+    // Headers a server believes only from its own reverse proxy: the web server would drop them.
+    expect(headerProblems([h('X-Forwarded-For', '127.0.0.1'), h('X-Real-IP', '127.0.0.1')]).size).toBe(2);
   });
 
   it('finds duplicates, missing and invalid values', () => {

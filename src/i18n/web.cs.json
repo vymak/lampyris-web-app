@@ -3,7 +3,7 @@
   "web_onboarding_remember": "Zapamatovat v tomto zařízení",
   "web_onboarding_remember_hint": "Jinak se token drží jen do zavření této karty prohlížeče.",
   "web_onboarding_server_fixed": "Tato instalace se připojuje k %1$s.",
-  "web_proxy_forbidden": "Tato instalace nedovoluje připojení k tomuto serveru.",
+  "web_proxy_forbidden": "Tato instalace nedovoluje připojení k tomuto serveru. Povolené servery nastavuje její správce v nastavení kontejneru (FIREFLY_URL nebo ALLOWED_SERVERS).",
   "web_not_found_title": "Stránka nenalezena",
   "web_back_home": "Zpět na Přehled",
   "web_coming_soon": "Tato část webové verze ještě není hotová.",

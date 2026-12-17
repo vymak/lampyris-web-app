@@ -3,7 +3,7 @@
   "web_onboarding_remember": "Remember on this device",
   "web_onboarding_remember_hint": "Without it, the token is kept only until you close this browser tab.",
   "web_onboarding_server_fixed": "This installation connects to %1$s.",
-  "web_proxy_forbidden": "This installation does not allow connecting to that server.",
+  "web_proxy_forbidden": "This installation does not allow connecting to that server. Its administrator chooses the allowed servers in the container settings (FIREFLY_URL or ALLOWED_SERVERS).",
   "web_not_found_title": "Page not found",
   "web_back_home": "Back to Overview",
   "web_coming_soon": "This part of the web version is not finished yet.",
