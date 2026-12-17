@@ -411,6 +411,9 @@ describe('demo reads', () => {
     const quoted = await ds.firefly.searchTransactions('"Velký nákup"', 1);
     expect(quoted.total).toBeGreaterThan(0);
     expect(quoted.items.every((g) => g.splits.length > 1)).toBe(true);
+    const loose = await ds.firefly.searchTransactions('has_no_category:true type:withdrawal', 1);
+    expect(loose.total).toBeGreaterThan(0);
+    expect(loose.items.every((g) => g.splits.some((s) => s.categoryId === null))).toBe(true);
     const holiday = await ds.firefly.searchTransactions('tag:dovolená', 1);
     expect(holiday.items.some((g) => g.splits[0].currency.code === 'EUR')).toBe(true);
     expect((await ds.firefly.searchTransactions('   ', 1)).total).toBe(0);

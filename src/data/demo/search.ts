@@ -105,6 +105,10 @@ function operatorFor(key: string, value: string): DemoSplitPredicate | null {
     case 'budget':
     case 'budget_is':
       return (_g, s) => s.budgetName?.toLowerCase() === lower;
+    case 'has_no_category':
+      return (_g, s) => s.categoryId === null;
+    case 'has_no_budget':
+      return (_g, s) => s.budgetId === null;
     case 'tag':
     case 'tag_is':
       return (_g, s) => s.tags.some((tag) => tag.toLowerCase() === lower);

@@ -373,11 +373,10 @@ function Legend({ data, view }: { data: MonthlyData; view: View }) {
 /** Where the transactions of a cell are. */
 function useTransactionsPath(): (data: MonthlyData, row: MonthlyRow, month: Month) => string {
   const desktop = useIsDesktop();
-  const server = useData().mode === 'server';
   return (data, row, month) => {
-    // Without a category (budget) there is no page of its own; the demo does not know the search operator.
+    // Without a category (budget) there is no page of its own.
     const without = (operator: string) => {
-      const query = new URLSearchParams({ type: 'withdrawal', period: periodParam(month), ...(server ? { q: `${operator}:true` } : {}) });
+      const query = new URLSearchParams({ type: 'withdrawal', period: periodParam(month), q: `${operator}:true` });
       return `${paths.transactions()}?${query.toString()}`;
     };
     switch (data.rows) {

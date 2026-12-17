@@ -19,7 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const res = process.argv[2] ?? process.env.ANDROID_RES ?? '/mnt/c/Users/vymet/AndroidStudio/firefly-iii/app/src/main/res';
 
 /** Android features ported from the web, whose texts here are src/i18n/web/<feature>.*.json. */
-const OWN_TEXTS = new Set(['imap', 'import', 'receipts', 'reconcile', 'report', 'search'].map((name) => `strings_${name}.xml`));
+const OWN_TEXTS = new Set(['imap', 'import', 'months', 'plan', 'receipts', 'reconcile', 'report', 'search'].map((name) => `strings_${name}.xml`));
 
 /** Decodes the Android string escapes and XML entities of one resource value. */
 function decode(raw) {

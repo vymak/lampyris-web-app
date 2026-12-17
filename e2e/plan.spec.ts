@@ -90,6 +90,17 @@ test('categories by month with averages and transactions', async ({ page }, info
   await expect(page.getByRole('button', { name: /, Otevřít detail$/ }).first()).toBeVisible();
 });
 
+test('an amount without a category leads to its transactions', async ({ page }) => {
+  await openDemo(page, '/monthly');
+  const cell = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Bez kategorie', exact: true }) }).getByRole('button').first();
+  await cell.click();
+  await page.getByRole('region', { name: 'Vybraná částka' }).getByRole('button', { name: 'Zobrazit transakce' }).click();
+  await expect(page).toHaveURL(/has_no_category/);
+  // Only the few without one, not every expense of the month.
+  await expect(page.getByRole('main')).toContainText('Noviny a drobnosti');
+  await expect(page.getByRole('main')).not.toContainText('Supermarket Lípa');
+});
+
 test('year on year, other rows and older months stay in the address', async ({ page }) => {
   await openDemo(page, '/monthly?months=6');
   const main = page.getByRole('main');

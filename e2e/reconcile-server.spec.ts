@@ -117,8 +117,9 @@ test('a connection lost after saving says what is stored and can be retried', as
   server.offlineAfterCreate = true;
   await confirm(page, true);
   await expect(page.getByText(/^Zapsáno\. Seznam se ale nepodařilo znovu načíst/)).toBeVisible({ timeout: 30_000 });
-  // The old difference is not offered for another correction.
-  await expect(page.getByRole('button', { name: 'Vyrovnat rozdíl' })).toBeDisabled();
+  // The old difference is not offered for another correction. The label depends on whether the list was read again
+  // after the marks, before the connection was lost.
+  await expect(page.getByRole('button', { name: /^(Vyrovnat rozdíl|Odsouhlasit \(\d+\))$/ })).toBeDisabled();
   await expect(page.getByText(/^Na výpisu je o /)).toHaveCount(0);
   // Midnight of the last day on the server, not in the browser.
   expect(server.created).toHaveLength(1);
