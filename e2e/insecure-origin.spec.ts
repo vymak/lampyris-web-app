@@ -44,7 +44,15 @@ test('a token is saved and reused on a non-secure origin', async ({ page }) => {
   await page.goto(`${base}/`);
   await page.getByLabel('Adresa serveru').fill('http://firefly.invalid:8080');
   await page.getByLabel('Přístupový token').fill('fake-token-for-tests');
-  await page.getByRole('button', { name: 'Připojit' }).click();
+  const connect = page.getByRole('button', { name: 'Připojit', exact: true });
+  // http:// to an address outside a local network asks once more; cancelling connects to nothing.
+  const question = page.getByRole('dialog', { name: 'Připojit bez šifrování?' });
+  await connect.click();
+  await question.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Připojení k serveru' })).toBeVisible();
+  await connect.click();
+  await question.getByRole('button', { name: 'Přesto připojit' }).click();
   await expect(page.getByRole('heading', { name: 'Přehled' })).toBeVisible({ timeout: 30_000 });
   // After a reload the stored (unencrypted) token still works: no return to the onboarding.
   await page.reload();

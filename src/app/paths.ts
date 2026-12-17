@@ -84,7 +84,10 @@ export const paths = {
   receipts: (options: { shared?: boolean } = {}) => `/receipts${options.shared ? '?shared=1' : ''}`,
 };
 
-/** Whether every route parameter (all are ids) looks like one: letters, digits, "-" and "_". */
+/**
+ * Whether every named route parameter (all are ids) looks like one: letters, digits, "-" and "_". Not "*": the shell
+ * is a splat route, so the rest of the whole path ("accounts/new") comes along under that name.
+ */
 export function validRouteIds(params: Readonly<Record<string, string | undefined>>): boolean {
-  return Object.values(params).every((value) => value === undefined || /^[\w-]{1,64}$/.test(value));
+  return Object.entries(params).every(([name, value]) => name === '*' || value === undefined || /^[\w-]{1,64}$/.test(value));
 }

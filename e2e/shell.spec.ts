@@ -97,3 +97,11 @@ test('a detail of a missing record says it was not found', async ({ page }) => {
   await page.getByRole('main').getByRole('button', { name: 'Zpět' }).click();
   await expect(title(page, 'Transakce')).toBeVisible();
 });
+
+test('an id in the address that is a path opens no screen', async ({ page }) => {
+  // Decoded, the id would be "../categories/7": the budget screen would show, and delete, a category.
+  for (const path of ['/budgets/..%2Fcategories%2F7', '/accounts/7%3Fforce=1', '/transactions/7%2Flinks']) {
+    await openDemo(page, path);
+    await expect(title(page, 'Stránka nenalezena')).toBeVisible();
+  }
+});
