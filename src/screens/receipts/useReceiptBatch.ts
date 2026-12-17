@@ -147,8 +147,11 @@ export function useReceiptBatch() {
     [update],
   );
 
-  /** Adds receipt files; [notes] (a shared text) goes into each row's notes. Returns the new rows' keys. */
-  const addFiles = (files: readonly File[], notes = ''): string[] => {
+  /**
+   * Adds receipt files; [notes] (a shared text) goes into each row's notes. Returns the new rows' keys. [read] false
+   * leaves the reading with the AI to the user's tap: for files that did not come from an action on this page.
+   */
+  const addFiles = (files: readonly File[], notes = '', read = true): string[] => {
     const { accepted, rejected } = intakeReceipts(files, identities.current);
     if (rejected.length > 0) snackbar.show(t('web_receipts_rejected', rejectedText(rejected)), { durationMs: 8000 });
     if (accepted.length === 0) return [];
@@ -169,7 +172,7 @@ export function useReceiptBatch() {
       }
     }
     const keys = added.map((r) => r.key);
-    if (aiReady) requestScan(keys);
+    if (aiReady && read) requestScan(keys);
     return keys;
   };
 

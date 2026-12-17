@@ -56,7 +56,9 @@ export default function ReceiptsScreen() {
       (items) => {
         const intake = sharedIntake(items);
         let added = 0;
-        for (const group of intake.groups) added += batch.addFiles(group.files, group.note).length;
+        // Not read with the AI until the user asks: any website can post a form to /share-target (the service
+        // worker cannot tell it from a real share), and the files would go to the Gemini API on the user's key.
+        for (const group of intake.groups) added += batch.addFiles(group.files, group.note, false).length;
         if (intake.texts.length > 0) setSharedText(intake.texts.join('\n\n'));
         // Files the service worker did not take (too large, too many) are reported, not silently dropped.
         if (intake.skipped.length > 0) snackbar.show(intake.skipped.join(' '));

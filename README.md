@@ -131,7 +131,8 @@ iPhone and iPad. Over plain http on a LAN address browsers allow none of this; t
   version is available · Reload". Your data is not part of this cache: the Firefly III proxy (`/proxy/*`), the
   e-mail sync (`/imap/*`) and `/config.json` always go to the network.
 - **Share to Lampyris** (Android): photos and PDFs shared from the gallery, files or another app land in the installed
-  app's receipts screen (a shared text goes into their notes; a text shared alone is shown there to copy). They wait
+  app's receipts screen (a shared text goes into their notes; a text shared alone is shown there to copy). Shared
+  files are read with the AI only after you tap Extract, never on their own. They wait
   in the browser (IndexedDB) and are dropped after a day if not used. Limits: 20 files of up to 20 MB each per share
   (the attachment limit); a larger file or one beyond 20 is not kept, and the receipts screen gets a note naming it.
   The very first share right after installing can be lost if the service worker is not active yet (the server then

@@ -132,7 +132,7 @@ jako dřív.
   synchronizace e-mailu (`/imap/*`) i `/config.json` jdou vždy po síti.
 - **Sdílet do Lampyris** (Android): fotky a PDF sdílené z galerie, souborů nebo jiné aplikace se objeví na obrazovce
   účtenek nainstalované aplikace (sdílený text se přidá do jejich poznámky; text sdílený samostatně se tam ukáže ke
-  zkopírování). Čekají v prohlížeči (IndexedDB) a po dni se zahodí, pokud se nepoužijí. Limity: 20 souborů po nejvýš
+  zkopírování). Sdílené soubory přečte AI až po klepnutí na Vytěžit, nikdy sama. Čekají v prohlížeči (IndexedDB) a po dni se zahodí, pokud se nepoužijí. Limity: 20 souborů po nejvýš
   20 MB na jedno sdílení (limit příloh); větší soubor nebo soubor nad 20 se nepřevezme a obrazovka účtenek dostane
   poznámku s jeho názvem. Úplně první sdílení hned po instalaci se může ztratit, pokud service worker ještě neběží
   (server pak jen otevře obrazovku účtenek; soubory nikdy neukládá). Sdílení do aplikace umí Chrome na Androidu (a

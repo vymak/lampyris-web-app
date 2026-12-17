@@ -387,6 +387,42 @@ describe('Rule suggestions', () => {
     expect(english(() => privacyMask.mask('Pay 2000145399/0800 jan@example.com'))).toBe('Pay [account] [email]');
   });
 
+  // The same texts as in the Android app (TextFeaturesLogicTest.kt): change both together.
+  it('maskAccounts finds IBANs in small letters and with other separators, and stops where the IBAN ends', () => {
+    expect(privacyMask.maskAccounts('iban cz65 0800 0000 1920 0014 5399 konec')).toBe('iban [IBAN] konec');
+    expect(privacyMask.maskAccounts('cz6508000000192000145399')).toBe('[IBAN]');
+    expect(privacyMask.maskAccounts('CZ65\u00a00800\u00a00000\u00a01920\u00a00014\u00a05399')).toBe('[IBAN]');
+    expect(privacyMask.maskAccounts('CZ65-0800-0000-1920-0014-5399')).toBe('[IBAN]');
+    expect(privacyMask.maskAccounts('DE89 3704 0044 0532 0130 00')).toBe('[IBAN]');
+    expect(privacyMask.maskAccounts('GB82 WEST 1234 5698 7654 32')).toBe('[IBAN]');
+    // The amount behind an IBAN stays (the e-mail payments are checked against the sent text).
+    expect(privacyMask.maskAccounts('IBAN CZ65 0800 0000 1920 0014 5399 1 250,00 CZK')).toBe('IBAN [IBAN] 1 250,00 CZK');
+    // A mistyped IBAN in capitals is still masked whole; words that only begin like one are not.
+    expect(privacyMask.maskAccounts('CZ66 0800 0000 1920 0014 5399')).toBe('[IBAN]');
+    expect(privacyMask.maskAccounts('ab12 cdefghijklmno pqrs')).toBe('ab12 cdefghijklmno pqrs');
+  });
+
+  it('maskAccounts finds account numbers written with spaces and short ones, but no months or invoice numbers', () => {
+    expect(privacyMask.maskAccounts('Na účet 123 456 789 / 0800')).toBe('Na účet [účet]');
+    expect(privacyMask.maskAccounts('Na účet 123456789 / 0100')).toBe('Na účet [účet]');
+    expect(privacyMask.maskAccounts('Na účet 19 - 123 456 789 / 0800')).toBe('Na účet [účet]');
+    expect(privacyMask.maskAccounts('Na účet 123\u00a0456\u00a0789/0800')).toBe('Na účet [účet]');
+    expect(privacyMask.maskAccounts('Účet 12345/0800')).toBe('Účet [účet]');
+    expect(privacyMask.maskAccounts('Účet 123/2010')).toBe('Účet 123/2010');
+    expect(privacyMask.maskAccounts('Faktura 150/2026')).toBe('Faktura 150/2026');
+    expect(privacyMask.maskAccounts('Platba 500 12345/0800')).toBe('Platba 500 [účet]');
+  });
+
+  it('maskAccounts hides a whole card number, not other long numbers', () => {
+    expect(privacyMask.maskAccounts('Karta 4111 1111 1111 1111')).toBe('Karta [číslo]');
+    expect(privacyMask.maskAccounts('Karta 4111-1111-1111-1111')).toBe('Karta [číslo]');
+    expect(privacyMask.maskAccounts('Karta 4111111111111111')).toBe('Karta [číslo]');
+    expect(privacyMask.maskAccounts('Karta 378282246310005')).toBe('Karta [číslo]');
+    // No valid check digit: an order number.
+    expect(privacyMask.maskAccounts('Obj. 4111 1111 1111 1112')).toBe('Obj. 4111 1111 1111 1112');
+    expect(privacyMask.maskAccounts('Částka 1 250 000,00 CZK')).toBe('Částka 1 250 000,00 CZK');
+  });
+
   it('maskAccounts hides only IBANs and account numbers', () => {
     expect(privacyMask.maskAccounts('Na účet 123-1234567890/0800')).toBe('Na účet [účet]');
     expect(privacyMask.maskAccounts('Na účet 2000145399/0800')).toBe('Na účet [účet]');
