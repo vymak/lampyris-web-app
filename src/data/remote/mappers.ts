@@ -521,6 +521,8 @@ export function budgetsOf(budgets: Resource[], limits: Resource[], from?: LocalD
       autoBudgetType: nonBlank(a.auto_budget_type),
       autoBudgetAmount: autoAmount ? scaledTo(autoAmount, autoDecimals) : null,
       autoBudgetPeriod: nonBlank(a.auto_budget_period),
+      // The server fills a budget's currency from its auto-budget only.
+      ...(autoAmount ? { autoBudgetCurrencyCode: nonBlank(a.currency_code) } : {}),
       notes: nonBlank(a.notes),
       order: int(a.order),
     };

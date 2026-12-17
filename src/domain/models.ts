@@ -219,6 +219,8 @@ export interface Budget {
   autoBudgetType: string | null;
   autoBudgetAmount: Big | null;
   autoBudgetPeriod: string | null;
+  /** Currency of the auto-budget; absent when there is none or the source does not say. */
+  autoBudgetCurrencyCode?: string | null;
   notes: string | null;
   order: number | null;
 }

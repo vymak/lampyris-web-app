@@ -26,6 +26,8 @@ export interface AppSettings {
   paceExcludesSubscriptions: boolean;
   /** Keep the last read API answers (encrypted) for reading offline; web only, off by default (src/pwa/offlineCache.ts). */
   offlineReading: boolean;
+  /** Monthly income the budget planning counts with, as the user typed it ("54000.5"); none = the average (web only). */
+  plannedIncome?: string | null;
 }
 
 export interface HttpHeader {
@@ -218,7 +220,7 @@ export async function signOut(): Promise<void> {
   }
   await removeImapSetup();
   await clearOfflineCache();
-  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null, offlineReading: false });
+  updateSettings({ connectionMode: 'none', serverUrl: null, defaultAccountId: null, offlineReading: false, plannedIncome: null });
 }
 
 /** Normalizes a typed address: adds https://, drops a trailing slash and /api/v1. Null when not a valid URL. */

@@ -86,6 +86,13 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   převody mezi vlastními účty, navrhne kategorii, rozpočet a protistranu z vašich pravidel a dřívějších transakcí
   a zapíše schválené řádky s ID banky, takže druhý import stejného výpisu je najde. Výpis, jehož položky nesedí na
   zůstatky, odmítne i s řádkem a důvodem.
+- **Plánování rozpočtů** (Rozpočty → ikona kalendáře, nebo boční menu): limity na další měsíce v jedné tabulce vedle
+  toho, co stály poslední měsíce. Měsíc vyplníte zkopírováním předchozího nebo podle průměru útrat a průběžně vidíte,
+  kolik zbývá rozdělit z očekávaného příjmu (průměr posledních tří celých měsíců, nebo vlastní částka). Před zápisem do
+  Firefly III se ukáže seznam změn k potvrzení.
+- **Měsíční srovnání** (Více → Měsíční srovnání): kategorie, rozpočty, obchodníci nebo štítky po měsících s průměrem
+  a součtem, nebo jako změna proti stejnému měsíci před rokem. Z částky se dostanete na její transakce a tabulku
+  stáhnete jako CSV.
 - **Odsouhlasení účtu s výpisem** (detail účtu → Odsouhlasit s výpisem, nebo po importu): zadáte období a zůstatky
   z výpisu, odškrtáte transakce a aplikace průběžně počítá rozdíl a poradí, která transakce ho vysvětluje. Virtuální
   zůstatek účtu nepočítá, protože na výpisu není. Po potvrzení označí transakce ve Firefly III jako odsouhlasené, zbylý rozdíl umí vyrovnat opravnou transakcí a výsledek uloží jako

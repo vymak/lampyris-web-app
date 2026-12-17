@@ -26,6 +26,7 @@ const AccountEditor = screen(() => import('@/screens/accounts/AccountEditorScree
 const Budgets = screen(() => import('@/screens/budgets/BudgetsScreen'));
 const BudgetDetail = screen(() => import('@/screens/budgets/BudgetDetailScreen'));
 const BudgetEditor = screen(() => import('@/screens/budgets/BudgetEditorScreen'));
+const BudgetPlan = screen(() => import('@/screens/plan/BudgetPlanScreen'));
 const More = screen(() => import('@/screens/more/MoreScreen'));
 const Categories = screen(() => import('@/screens/categories/CategoriesScreen'));
 const CategoryDetail = screen(() => import('@/screens/categories/CategoryDetailScreen'));
@@ -47,6 +48,7 @@ const Recurrences = screen(() => import('@/screens/recurrences/RecurrencesScreen
 const RecurrenceDetail = screen(() => import('@/screens/recurrences/RecurrenceDetailScreen'));
 const RecurrenceEditor = screen(() => import('@/screens/recurrences/RecurrenceEditorScreen'));
 const Insights = screen(() => import('@/screens/insights/InsightsScreen'));
+const Monthly = screen(() => import('@/screens/months/MonthlyScreen'));
 const CashFlow = screen(() => import('@/screens/cashflow/CashFlowScreen'));
 const SpendingCalendar = screen(() => import('@/screens/spending/SpendingCalendarScreen'));
 const Templates = screen(() => import('@/screens/templates/TemplatesScreen'));
@@ -135,6 +137,8 @@ export const shellRoutes: RouteObject[] = [
       { path: ':budgetId/edit', element: el(BudgetEditor) },
     ],
   },
+  // Months side by side need the whole width: a screen of its own, not the budgets' pane.
+  { path: '/budget-plan', element: el(BudgetPlan) },
   { path: '/more', element: el(More) },
   // The category, tag and group editors are bottom sheets / a dialog on phones and tablets; their routes are the
   // desktop pane (and a full screen when such a URL is opened directly on a narrower window).
@@ -202,6 +206,7 @@ export const shellRoutes: RouteObject[] = [
     ],
   },
   { path: '/insights', element: el(Insights) },
+  { path: '/monthly', element: el(Monthly) },
   { path: '/cash-flow', element: el(CashFlow) },
   { path: '/spending-calendar', element: el(SpendingCalendar) },
   { path: '/templates', element: el(Templates) },

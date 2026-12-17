@@ -34,10 +34,10 @@ interface Destination {
 
 function destinations(): Destination[] {
   return [
-    { path: paths.dashboard(), label: t('shell_nav_dashboard'), icon: 'Outlined.Dashboard', selectedIcon: 'Dashboard', prefixes: ['/insights', '/cash-flow', '/spending-calendar', '/chat'] },
+    { path: paths.dashboard(), label: t('shell_nav_dashboard'), icon: 'Outlined.Dashboard', selectedIcon: 'Dashboard', prefixes: ['/insights', '/monthly', '/cash-flow', '/spending-calendar', '/chat'] },
     { path: paths.transactions(), label: t('common_transactions'), icon: 'Outlined.ReceiptLong', selectedIcon: 'ReceiptLong', prefixes: ['/transactions'] },
     { path: paths.accounts(), label: t('common_accounts'), icon: 'Outlined.AccountBalanceWallet', selectedIcon: 'AccountBalanceWallet', prefixes: ['/accounts'] },
-    { path: paths.budgets(), label: t('common_budgets'), icon: 'Outlined.PieChart', selectedIcon: 'PieChart', prefixes: ['/budgets'] },
+    { path: paths.budgets(), label: t('common_budgets'), icon: 'Outlined.PieChart', selectedIcon: 'PieChart', prefixes: ['/budgets', '/budget-plan'] },
     {
       path: paths.more(),
       label: t('common_more'),
@@ -98,6 +98,7 @@ function drawerGroups(aiReady: boolean): DrawerGroup[] {
       items: [
         ...(aiReady ? [item('chat', paths.chat(), t('chat_title'), 'AutoAwesome')] : []),
         item('insights', paths.insights(), t('more_insights'), 'QueryStats'),
+        item('monthly', paths.monthly(), t('web_months_title'), 'BarChart'),
         item('cash_flow', paths.cashFlow(), t('common_cash_flow'), 'Waves'),
         item('spending_calendar', paths.spendingCalendar(), t('spending_calendar_title'), 'CalendarMonth'),
         item('categories', paths.categories(), t('common_categories'), 'Category'),
@@ -109,6 +110,7 @@ function drawerGroups(aiReady: boolean): DrawerGroup[] {
       key: 'planning',
       title: t('more_section_planning'),
       items: [
+        item('budget_plan', paths.budgetPlan(), t('web_plan_title'), 'EditCalendar'),
         item('piggy', paths.piggyBanks(), t('common_piggy_banks'), 'Savings'),
         item('subscriptions', paths.subscriptions(), t('more_subscriptions'), 'EventRepeat'),
         item('templates', paths.templates(), t('templates_title'), 'Bookmarks'),

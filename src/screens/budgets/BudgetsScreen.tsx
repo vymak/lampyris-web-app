@@ -72,7 +72,11 @@ export default function BudgetsScreen() {
   const limitBudget = limitBudgetId && content.data ? content.data.data.budgetsById.get(limitBudgetId) : undefined;
 
   return (
-    <Screen title={t('common_budgets')} fab={<Fab label={t('budgets_add')} to={paths.newBudget()} />}>
+    <Screen
+      title={t('common_budgets')}
+      actions={<IconButton icon="EditCalendar" label={t('web_plan_title')} tone="on-surface" onClick={() => navigate(paths.budgetPlan())} />}
+      fab={<Fab label={t('budgets_add')} to={paths.newBudget()} />}
+    >
       <PeriodSelector value={period} onChange={setPeriod} />
       <UpdatingIndicator visible={updating} />
       {data ? (

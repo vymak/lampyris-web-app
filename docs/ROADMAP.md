@@ -59,7 +59,7 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
     skill offers; today a matched row is only skipped. Also `book_date` from the value date is not stored yet.
   - `[ ]` PDF statements read by the AI (`useAiReady()`): left out, the CSV/XML path is exact and a PDF needs its own
     consent and review of the AI's rows.
-  - `[ ]` Import row in the desktop side navigation (today only in "Více").
+  - `[x]` Import row in the desktop side navigation.
 - `[x]` **Statements from e-mail (IMAP)** (decided with the owner on 2026-12-15): Settings → E-mailové výpisy
   (mailbox: Gmail, Seznam, iCloud or a custom server with TLS/STARTTLS; rules per bank: sender, subject, folder,
   attachment types, ZIP password), Import → "Synchronizovat z e-mailu". The credentials live encrypted in the browser
@@ -85,8 +85,21 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   is an ordinary withdrawal or deposit. Whose reconciliation account it is say its transactions, so a renamed account
   is fine. The server counts the account's virtual balance into every balance (code: `Steam`); the reconciliation takes
   it out. What the demo cannot show is tested against a fake server (`e2e/reconcile-server.spec.ts`).
-- `[ ]` **Budget planning grid:** months × budgets, edit limits at once, copy from last month.
-- `[ ]` **Pivot report** categories × months, year-over-year, averages.
+- `[x]` **Budget planning grid** (`/budget-plan`, `src/screens/plan/`): budgets × months, the last three whole months and
+  the running one (spent / limit) beside three months to plan, up to a year ahead; one month at a time on a phone. A
+  month is filled from the one before or from the average spending (rounded up), the expected income is the average of
+  the last three whole months unless the user types another (kept in the browser's settings) and "Zbývá rozdělit" follows
+  the typing. Saving lists every change first and writes limit by limit (`setBudgetLimit`); a refused one stays typed
+  in. A monthly auto-budget is announced in the empty field and counted (the server's cron keeps a limit that exists);
+  a limit with other dates (a year) is shown by its share and cannot be edited there, a monthly one on top would count
+  twice. Against a fake server: `e2e/plan-server.spec.ts`.
+  - `[ ]` Income expected from recurring transactions instead of the average, if the owner wants.
+- `[x]` **Pivot report = "Měsíční srovnání"** (`/monthly`, `src/screens/months/`): categories, budgets, merchants or tags ×
+  3, 6 or 12 months with the average and sum (months above the row's average are tinted), or the change against the
+  same month a year ago; expenses, income and the rest below; a cell shows its exact amount and leads to its
+  transactions; CSV download. The running month and the empty months before the first data are not averaged or
+  compared. One insight request per month (two for categories, plus two for income and expenses), kept until a write;
+  last year is asked for only when it is shown.
 - `[~]` **Export and print:** the financial overview and the reconciliation report as PDF are done (jsPDF, loaded on
   demand; layout kit `src/lib/pdf/`).
   - `[ ]` XLSX.

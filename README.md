@@ -85,6 +85,13 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   recognises transfers between your own accounts, suggests category, budget and counterparty from your rules and
   earlier transactions, and writes the rows you approve with the bank id, so a second import of the same statement
   finds them. A statement whose items do not add up to its balances is refused with the line and the reason.
+- **Budget planning** (Budgets → the calendar icon, or the side menu): the limits of the coming months in one table
+  beside what the last months cost. Fill a month by copying the one before or from the average spending, and see what is
+  left to assign of the expected income (the average of the last three whole months, or your own number). A list of the
+  changes is shown for confirmation before anything is written to Firefly III.
+- **Monthly comparison** (More → Monthly comparison): categories, budgets, merchants or tags by month with the average
+  and the sum, or as the change against the same month a year ago. An amount leads to its transactions and the table
+  downloads as CSV.
 - **Account reconciliation** (account detail → reconcile with a statement, or after an import): enter the period and the
   balances of the statement and tick off the transactions; the app keeps the difference up to date and names the
   transaction that explains it. A virtual balance of the account is left out, as no statement has it. Confirming marks the transactions as reconciled in Firefly III, can book the rest as a

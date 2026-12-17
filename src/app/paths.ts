@@ -33,6 +33,8 @@ export const paths = {
   budget: (budgetId: string, period?: Period | null) => `/budgets/${id(budgetId)}${q({ period: period ? periodParam(period) : null })}`,
   newBudget: () => '/budgets/new',
   editBudget: (budgetId: string) => `/budgets/${id(budgetId)}/edit`,
+  /** The limits of the coming months in one table (web only). */
+  budgetPlan: () => '/budget-plan',
 
   more: () => '/more',
   categories: () => '/categories',
@@ -65,7 +67,10 @@ export const paths = {
 
   chat: () => '/chat',
   ruleSuggestions: () => '/rules/suggestions',
-  insights: () => '/insights',
+  insights: (options: { mode?: 'MERCHANTS' | 'TAGS' | 'INCOME' | null; period?: Period | null; selected?: string | null } = {}) =>
+    `/insights${q({ mode: options.mode, period: options.period ? periodParam(options.period) : null, sel: options.selected })}`,
+  /** Categories, budgets, merchants or tags by month (web only). */
+  monthly: () => '/monthly',
   cashFlow: () => '/cash-flow',
   spendingCalendar: (month?: string | null) => `/spending-calendar${q({ month })}`,
   templates: () => '/templates',

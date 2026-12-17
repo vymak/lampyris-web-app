@@ -32,6 +32,7 @@ const TONES: Record<GroupTone, { background: string; color: string }> = {
 export default function MoreScreen() {
   const classification: MoreEntry[] = [
     { key: 'insights', icon: 'QueryStats', title: t('more_insights'), description: t('more_insights_description'), to: paths.insights() },
+    { key: 'monthly', icon: 'BarChart', title: t('web_months_title'), description: t('web_months_description'), to: paths.monthly() },
     { key: 'cash_flow', icon: 'Waves', title: t('common_cash_flow'), description: t('more_cash_flow_description'), to: paths.cashFlow() },
     { key: 'spending_calendar', icon: 'CalendarMonth', title: t('spending_calendar_title'), description: t('spending_calendar_more_description'), to: paths.spendingCalendar() },
     { key: 'categories', icon: 'Category', title: t('common_categories'), description: t('more_categories_description'), to: paths.categories() },
@@ -39,6 +40,7 @@ export default function MoreScreen() {
     { key: 'groups', icon: 'Workspaces', title: t('more_object_groups'), description: t('more_object_groups_description'), to: paths.objectGroups() },
   ];
   const planning: MoreEntry[] = [
+    { key: 'budget_plan', icon: 'EditCalendar', title: t('web_plan_title'), description: t('web_plan_description'), to: paths.budgetPlan() },
     { key: 'piggy', icon: 'Savings', title: t('common_piggy_banks'), description: t('more_piggy_banks_description'), to: paths.piggyBanks() },
     { key: 'subscriptions', icon: 'EventRepeat', title: t('more_subscriptions'), description: t('more_subscriptions_description'), to: paths.subscriptions() },
     { key: 'templates', icon: 'Bookmarks', title: t('templates_title'), description: t('templates_more_description'), to: paths.templates() },
