@@ -9,9 +9,9 @@ každého běhu; ručně jen „Rozhodnutí uživatele“.
 
 Všechny změny Android aplikace až po tento commit jsou ve webové aplikaci (kromě oddílu „Otevřeno“):
 
-- **Commit:** `c50120b19a5d` (Release 0.12.0, tag `v0.12.0` je na GitHubu, release s APK při sladění ještě nebyl vytvořený)
+- **Commit:** `42cea18e6a1d` (Release 0.12.1, tag `v0.12.1` je na GitHubu, release s APK při sladění ještě nebyl vytvořený)
 - **Zkontrolováno:** 2026-12-17
-- **Verze webové aplikace:** 0.12.0 (`package.json`)
+- **Verze webové aplikace:** 0.12.1 (`package.json`)
 
 ## Texty
 
@@ -65,6 +65,9 @@ Zjištěno při běhu 2026-12-16; tyhle funkce vznikly nejdřív na webu a Andro
 
 ## Historie
 
+- 2026-12-17: `c50120b19a5d`..`42cea18e6a1d` (0.12.0 → 0.12.1): oprava ověření zařízením v Nastavení Androidu (každé
+  potvrzení provádělo akci toho posledního). Jen Android, web ověření zařízením nemá. Texty, ikony ani kód webu se
+  nemění; verze webu 0.12.0 → 0.12.1 kvůli společnému číslu.
 - 2026-12-17: `f1e7a0ff9eb5`..`c50120b19a5d` (0.11.0 → 0.12.0, vydání po bezpečnostním auditu): maskování čísel účtů před AI
   a jednoprůchodové čtení HTML e-mailů a XML výpisů vznikly v obou aplikacích zároveň (web `3dd71c3`, `31308d3`, stejné
   testovací texty). Přeneseno potvrzení u `http://` mimo místní síť do onboardingu, sedm nových společných textů a ikona
