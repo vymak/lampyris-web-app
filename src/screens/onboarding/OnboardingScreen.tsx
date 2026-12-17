@@ -8,6 +8,7 @@ import { Card } from '@/ui/components/Cards';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { TextField, Chip } from '@/ui/components/Fields';
 import { InfoBanner } from '@/ui/components/Cards';
+import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { Icon } from '@/ui/Icon';
 import { errorMessage, errorTitle } from '@/ui/components/errors';
 import { FireflyError } from '@/domain/errors';
@@ -17,16 +18,8 @@ import { testServerConnection } from '@/data/dataSource';
 import { canEncrypt } from '@/data/secretBox';
 import { useWebConfig } from '@/app/App';
 import { type HeaderProblem, MAX_HEADERS, cleanHeaders, headerProblems } from '@/screens/settings/customHeaders';
+import { asksBeforeCleartext, cleartextKind } from './cleartext';
 
-
-function isPrivateHost(url: string): boolean {
-  try {
-    const host = new URL(url).hostname;
-    return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|[^.]+$|.*\.local$|.*\.lan$|.*\.home\.arpa$)/i.test(host);
-  } catch {
-    return false;
-  }
-}
 
 const PROBLEM_TEXT: Record<HeaderProblem, () => string> = {
   NAME_MISSING: () => t('onboarding_headers_error_name_missing'),
@@ -60,13 +53,16 @@ export default function OnboardingScreen() {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [touched, setTouched] = useState(false);
+  const [confirmCleartext, setConfirmCleartext] = useState(false);
 
   const normalized = fixed ?? normalizeServerUrl(url);
   const urlError = !fixed && touched && url.trim() && !normalized ? t('onboarding_url_invalid') : null;
   const urlSupport = !fixed && normalized && normalized !== url.trim() ? t('onboarding_url_normalized', normalized) : null;
   const hErrors = headerErrors(headers);
   const canConnect = !!normalized && token.trim().length > 0 && !connecting && hErrors.every((e) => e === null);
-  const cleartext = normalized?.startsWith('http://') ?? false;
+  const cleartext = cleartextKind(normalized);
+  // http:// outside a local network: the banner is easy to miss, so connecting asks once more (as on Android).
+  const publicCleartext = asksBeforeCleartext(fixed, normalized);
 
   const connect = async () => {
     setTouched(true);
@@ -117,7 +113,8 @@ export default function OnboardingScreen() {
             className="stack gap-16"
             onSubmit={(e) => {
               e.preventDefault();
-              void connect();
+              if (canConnect && publicCleartext) setConfirmCleartext(true);
+              else void connect();
             }}
           >
             <div>
@@ -145,12 +142,10 @@ export default function OnboardingScreen() {
               />
             )}
 
-            {cleartext ? (
-              normalized && isPrivateHost(normalized) ? (
-                <InfoBanner tone="info" icon="WifiLock" title={t('onboarding_cleartext_local_title')} text={t('onboarding_cleartext_local_text')} />
-              ) : (
-                <InfoBanner tone="warning" title={t('onboarding_cleartext_public_title')} text={t('common_warning_cleartext')} />
-              )
+            {cleartext === 'local' ? (
+              <InfoBanner tone="info" icon="WifiLock" title={t('onboarding_cleartext_local_title')} text={t('onboarding_cleartext_local_text')} />
+            ) : cleartext === 'public' ? (
+              <InfoBanner tone="warning" title={t('onboarding_cleartext_public_title')} text={t('common_warning_cleartext')} />
             ) : null}
 
             {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} /> : null}
@@ -273,6 +268,19 @@ export default function OnboardingScreen() {
 
         <p className="body-small on-surface-variant center" style={{ marginTop: 16 }}>{t('about_unofficial_text')}</p>
       </div>
+      {confirmCleartext ? (
+        <ConfirmDialog
+          title={t('onboarding_cleartext_confirm_title')}
+          text={t('onboarding_cleartext_confirm_text')}
+          confirmLabel={t('perm_local_network_connect_anyway')}
+          icon="Warning"
+          onConfirm={() => {
+            setConfirmCleartext(false);
+            void connect();
+          }}
+          onDismiss={() => setConfirmCleartext(false)}
+        />
+      ) : null}
     </div>
   );
 }

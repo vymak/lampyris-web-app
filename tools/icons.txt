@@ -165,6 +165,7 @@ Rounded.Sync
 Rounded.TaskAlt
 Rounded.TextFields
 Rounded.Timeline
+Rounded.Timer
 Rounded.Title
 Rounded.Today
 Rounded.ToggleOff

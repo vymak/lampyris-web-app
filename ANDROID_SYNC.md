@@ -9,13 +9,14 @@ každého běhu; ručně jen „Rozhodnutí uživatele“.
 
 Všechny změny Android aplikace až po tento commit jsou ve webové aplikaci (kromě oddílu „Otevřeno“):
 
-- **Commit:** `f1e7a0ff9eb5` (Release 0.11.0, tag `v0.11.0` při sladění ještě nebyl zveřejněný)
+- **Commit:** `c50120b19a5d` (Release 0.12.0, tag `v0.12.0` je na GitHubu, release s APK při sladění ještě nebyl vytvořený)
 - **Zkontrolováno:** 2026-12-17
-- **Verze webové aplikace:** 0.11.0 (`package.json`)
+- **Verze webové aplikace:** 0.12.0 (`package.json`)
 
 ## Texty
 
-`src/i18n/strings.*.json` jsou importované (`tools/import-strings.mjs`) z commitu `f1e7a0ff9eb5`. Soubory
+`src/i18n/strings.*.json` jsou importované (`tools/import-strings.mjs`) z commitu `c50120b19a5d`. Nástroj řadí klíče
+podle jazyka prostředí: na stroji s českým prostředím ho spouštěj s `LC_ALL=en_US.UTF-8`, jinak přeskládá celý soubor. Soubory
 `strings_imap|import|months|plan|receipts|reconcile|report|search.xml` nástroj vynechává (viz „Rozdíly webu“).
 
 ## API
@@ -35,7 +36,11 @@ Skill se na tyto věci znovu neptá, dokud se v aplikaci nezmění. Základ je o
 
 ### Jen Android
 
-- (zatím nic)
+- 2026-12-17 (0.12.0): prodleva zámku aplikace, skrytí částek v oznámeních při zámku a ověření zařízením před otevřením
+  uložených vlastních hlaviček patří k zámku aplikace a oznámením, které web nemá. Texty `settings_app_lock_delay*`
+  a ikona `Timer` jsou naimportované jen kvůli shodě s aplikací.
+- 2026-12-17 (0.12.0): blokování SVG, XML a certifikátů v prohlížeči příloh je na Androidu seznam zakázaných typů; web má
+  od začátku seznam povolených (`inlineViewMime`), ostatní se stahuje.
 
 ### Rozdíly webu
 
@@ -49,6 +54,8 @@ Zjištěno při běhu 2026-12-16; tyhle funkce vznikly nejdřív na webu a Andro
   má web tabulku tří měsíců, Android vždy jeden měsíc. Částka obchodníka nebo štítku vede na Androidu vždy do statistik
   daného měsíce, na webu na mobilu do detailu účtu nebo štítku.
 - E-mail čte server webové aplikace (`server/imap.mjs`), Android se připojuje přímo.
+- Potvrzení před připojením přes `http://` mimo místní síť (0.12.0) se na webu neptá u adresy pevně dané instalací
+  (`FIREFLY_URL`): tu zvolil provozovatel a uživatel jinou zadat nemůže (`src/screens/onboarding/cleartext.ts`).
 - Odsouhlasení má na webu dvě pole pro začátek a konec výpisu, na Androidu jeden výběr období.
 
 ### Ostatní
@@ -58,6 +65,11 @@ Zjištěno při běhu 2026-12-16; tyhle funkce vznikly nejdřív na webu a Andro
 
 ## Historie
 
+- 2026-12-17: `f1e7a0ff9eb5`..`c50120b19a5d` (0.11.0 → 0.12.0, vydání po bezpečnostním auditu): maskování čísel účtů před AI
+  a jednoprůchodové čtení HTML e-mailů a XML výpisů vznikly v obou aplikacích zároveň (web `3dd71c3`, `31308d3`, stejné
+  testovací texty). Přeneseno potvrzení u `http://` mimo místní síť do onboardingu, sedm nových společných textů a ikona
+  `Timer`. Zámek, oznámení a ověření před hlavičkami jsou jen pro Android. Verze webu 0.11.0 → 0.12.0. Neověřeno e2e
+  testy ani pohledem v prohlížeči (na stroji nebyl Docker ani prohlížeč).
 - 2026-12-17: `3a6bf7a8678e`..`f1e7a0ff9eb5` (v0.10.0 → 0.11.0): obě nové obrazovky Androidu web už měl (0.10.1). Kritika
   androidí verze našla chyby i tady (tisíce v anglickém poli limitu, hlášení po výpadku spojení, chyba loňských dat),
   opravené v obou. Z Androidu převzaté hledání `has_no_category` a `has_no_budget` v demu. Společné texty a ikony beze

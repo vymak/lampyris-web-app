@@ -64,7 +64,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny**.
 2. V části **Personal Access Tokens** vytvořte nový token, třeba „Lampyris web“, a zkopírujte ho.
 3. V Lampyris zadejte adresu serveru (pokud není nastavené `FIREFLY_URL`) a vložte token. Aplikace spojení
-   ověří dřív, než cokoli uloží.
+   ověří dřív, než cokoli uloží. U adresy `http://` mimo místní síť se zeptá ještě jednou: token i data by mezi
+   tímto kontejnerem a vaším serverem šly nešifrovaně.
 
 ## Jen ve webové verzi
 

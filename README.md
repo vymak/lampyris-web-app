@@ -64,7 +64,8 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 1. In Firefly III, open **Options → Profile → Remote access and tokens**.
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris web", and copy it.
 3. In Lampyris, enter the server address (unless `FIREFLY_URL` is set) and paste the token. The app checks the
-   connection before it saves anything.
+   connection before it saves anything. For an `http://` address outside a local network it asks once more: the
+   token and your data would travel unencrypted between this container and your server.
 
 ## Only in the web version
 
