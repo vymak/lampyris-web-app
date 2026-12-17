@@ -2,7 +2,7 @@
   "web_about_privacy_server_text": "Webová aplikace komunikuje jen s vaším serverem Firefly III. Její požadavky jdou přes vlastní server této webové aplikace, který je předává vašemu Firefly III a token neukládá ani nezapisuje do logů. Výjimkou je volitelná AI (níže). Žádná analytika, reklamy ani sledování; písma a ikony jsou součástí aplikace.",
   "web_about_privacy_token_text": "Přístupový token i případné vlastní hlavičky pro bránu před vaším serverem jsou v tomto prohlížeči uložené šifrovaně klíčem WebCrypto, který prohlížeč drží jako neexportovatelný. Šifrování prohlížeč dovolí jen přes HTTPS (nebo localhost); na adrese bez HTTPS se uloží nešifrovaně. Bez volby „Zapamatovat v tomto zařízení“ vydrží jen do zavření záložky. Hlavičky se posílají jen na váš server.",
   "web_about_privacy_settings_title": "Nastavení v prohlížeči",
-  "web_about_privacy_settings_text": "Motiv, jazyk, Skrýt částky a výchozí účet jsou uložené jen v tomto prohlížeči. Odhlášení zapomene adresu serveru, token, vlastní hlavičky i schránku pro výpisy z e-mailu.",
+  "web_about_privacy_settings_text": "Motiv, jazyk, Skrýt částky, výchozí účet, šablony transakcí a naposledy otevřené položky hledání jsou uložené jen v tomto prohlížeči. Volitelné Offline čtení v něm šifrovaně drží naposledy načtená data a soubory sdílené do nainstalované aplikace tu čekají nejdéle den. Odhlášení zapomene adresu serveru, token, vlastní hlavičky, schránku pro výpisy z e-mailu, šablony tohoto serveru, data pro offline čtení i soubory čekající ze sdílení.",
   "web_about_lib_react_name": "React, React DOM",
   "web_about_lib_react_text": "Uživatelské rozhraní",
   "web_about_lib_router_name": "React Router",
