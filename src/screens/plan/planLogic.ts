@@ -5,8 +5,10 @@
  */
 import type { Budget, ChartSeries, Currency } from '@/domain/models';
 import { type Period, monthPeriod } from '@/domain/period';
+import { formatAmountPlain, formatNumber } from '@/format/money';
+import { language } from '@/i18n/i18n';
 import { addMonths, firstOfMonth, type LocalDate } from '@/lib/dates';
-import { Big, ZERO, sum } from '@/lib/decimal';
+import { Big, ZERO, scaleOf, sum } from '@/lib/decimal';
 import { type AmountInput, autoBudgetTypeFromApi, budgetPeriodFromApi, parseAmountInput } from '@/screens/budgets/budgetLimit';
 import { budgetToRow, overlapDays, proratedLimit } from '@/screens/budgets/budgetModels';
 
@@ -243,6 +245,20 @@ export function fillMonth(rows: readonly PlanRow[], months: readonly Period[], e
   return result;
 }
 
+/** The rows with the limits [stored] (by cell key, null = removed) since they were loaded. */
+export function withStored(rows: PlanRow[], months: readonly Period[], stored: ReadonlyMap<string, Big | null>): PlanRow[] {
+  if (stored.size === 0) return rows;
+  return rows.map((row) => {
+    const cells = new Map(row.cells);
+    for (const month of months) {
+      const amount = stored.get(cellKey(row.id, month));
+      const cell = cells.get(month.start);
+      if (amount !== undefined && cell?.kind === 'limit') cells.set(month.start, { ...cell, amount });
+    }
+    return { ...row, cells };
+  });
+}
+
 /** Without the texts that say what is stored already (after saving, or typed back). */
 export function pruneEdits(rows: readonly PlanRow[], months: readonly Period[], edits: PlanEdits): PlanEdits {
   const open = new Set<string>();
@@ -263,4 +279,13 @@ export function averageIncome(history: readonly ChartSeries[], months: readonly 
   if (first < 0) return null;
   const counted = values.slice(first);
   return sum(counted).div(counted.length).round(0, Big.roundHalfUp);
+}
+
+/**
+ * A limit in its field, without needless decimals. Grouped only with the no-break spaces of Czech, which reading back
+ * ignores: in English "9,500" with its last digit deleted would be 9.50, and "1,234" a fraction with more decimals.
+ */
+export function limitText(amount: Big, currency: Currency): string {
+  if (currency.decimals > 2 || language() !== 'cs') return formatAmountPlain(amount, currency.decimals);
+  return formatNumber(amount, scaleOf(amount) === 0 ? 0 : currency.decimals);
 }

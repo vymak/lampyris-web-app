@@ -3,8 +3,9 @@ import type { Budget, BudgetLimit, ChartSeries, Currency } from '@/domain/models
 import { monthPeriod } from '@/domain/period';
 import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
+import { parseAmountInput } from '@/screens/budgets/budgetLimit';
 import {
-  averageIncome, cellKey, changedElsewhere, expectedLimit, fillMonth, pastMonths, planChanges, planProblem, planRows, plannableMonths, plannedTotal, pruneEdits, roundUpLimit,
+  averageIncome, cellKey, changedElsewhere, expectedLimit, fillMonth, limitText, pastMonths, planChanges, planProblem, planRows, plannableMonths, plannedTotal, pruneEdits, roundUpLimit, withStored,
 } from './planLogic';
 
 const CZK: Currency = { id: '1', code: 'CZK', symbol: 'Kč', decimals: 2, name: 'Česká koruna' };
@@ -169,6 +170,31 @@ describe('edits', () => {
   it('fills in the average, rounded up', () => {
     expect([...fillMonth(rows, MONTHS, new Map(), FEB, 'average')].map(([k, v]) => [k, v.toString()])).toEqual([[cellKey('1', FEB), '9700']]);
     expect(['9620', '9600', '431', '42.1'].map((v) => roundUpLimit(new Big(v)).toString())).toEqual(['9700', '9600', '440', '43']);
+  });
+});
+
+describe('after writing', () => {
+  it('a stored limit is no change, also before the table is loaded again', () => {
+    const rows = planRows([budget('1', 'Jídlo', { limits: [monthly('10000', JAN.start)] })], MONTHS, [], CZK, TODAY);
+    const written = withStored(rows, MONTHS, new Map([[cellKey('1', JAN), new Big('500')], [cellKey('1', FEB), new Big('700')]]));
+    expect(planChanges(written, MONTHS, new Map([[cellKey('1', JAN), '500'], [cellKey('1', FEB), '800']])).map((c) => [text(c.from), text(c.to)])).toEqual([['700', '800']]);
+    expect(withStored(written, MONTHS, new Map([[cellKey('1', JAN), null]]))[0].cells.get(JAN.start)).toEqual({ kind: 'limit', amount: null, auto: null });
+    expect(withStored(rows, MONTHS, new Map())).toBe(rows);
+  });
+});
+
+describe('limitText', () => {
+  it.each(['cs', 'en'] as const)('reads back as the same amount in %s, also with a digit deleted', (lang) => {
+    setLanguageForTests(lang);
+    const read = (typed: string, decimals = 2) => {
+      const input = parseAmountInput(typed, decimals);
+      return input.kind === 'valid' ? input.amount.toString() : input.kind;
+    };
+    for (const amount of ['9500', '1234567.5', '12']) expect(read(limitText(new Big(amount), CZK))).toBe(amount);
+    expect(read(limitText(new Big('1.234'), { ...CZK, decimals: 8 }), 8)).toBe('1.234');
+    // Never 9.50.
+    expect(read(limitText(new Big('9500'), CZK).slice(0, -1))).toBe('950');
+    setLanguageForTests('cs');
   });
 });
 

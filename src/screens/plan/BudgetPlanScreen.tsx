@@ -12,6 +12,7 @@ import type { Period } from '@/domain/period';
 import { formatMonthYear, monthName } from '@/format/date';
 import { t } from '@/i18n/i18n';
 import { monthOf } from '@/lib/dates';
+import type { Big } from '@/lib/decimal';
 import { amountErrorText } from '@/screens/budgets/BudgetLimitDialog';
 import { useToday } from '@/screens/dashboard/DashboardCommon';
 import { goBackOr, useEditorGuard } from '@/screens/accounts/editorNavigation';
@@ -25,9 +26,9 @@ import { errorMessage } from '@/ui/components/errors';
 import { useMediaQuery } from '@/ui/useMediaQuery';
 import { loadPlan } from './planData';
 import {
-  WINDOW, cellKey, cellValue, changedElsewhere, fillMonth, planChanges, planProblem, pruneEdits, type FillSource, type PlanChange, type PlanEdits, type PlanRow,
+  WINDOW, cellKey, cellValue, changedElsewhere, fillMonth, limitText, planChanges, planProblem, pruneEdits, withStored, type FillSource, type PlanChange, type PlanEdits, type PlanRow,
 } from './planLogic';
-import { ConfirmChanges, IncomeCard, PlanList, PlanNotes, PlanTable, averageMonths, capitalize, limitText, monthLabel } from './PlanParts';
+import { ConfirmChanges, IncomeCard, PlanList, PlanNotes, PlanTable, averageMonths, capitalize, isUnfinished, monthLabel } from './PlanParts';
 import '@/screens/budgets/budgets.css';
 import './plan.css';
 
@@ -52,20 +53,44 @@ export default function BudgetPlanScreen() {
   const [confirming, setConfirming] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failures, setFailures] = useState<{ change: PlanChange; error: unknown }[]>([]);
+  /** Limits written since the table was loaded: no open changes, also when it cannot be loaded again. */
+  const [stored, setStored] = useState<ReadonlyMap<string, Big | null>>(new Map());
+  const [typing, setTyping] = useState<string | null>(null);
   /** Why nothing was written at all. */
   const [refused, setRefused] = useState<string | null>(null);
 
-  const rows = useMemo(() => data?.rows ?? [], [data]);
   const months = useMemo(() => data?.months ?? [], [data]);
+  const rows = useMemo(() => withStored(data?.rows ?? [], months, stored), [data, months, stored]);
   const changes = useMemo(() => planChanges(rows, months, edits), [rows, months, edits]);
   const problem = useMemo(() => planProblem(rows, months, edits), [rows, months, edits]);
   const busy = progress !== null;
-  const { blocker } = useEditorGuard(changes.length > 0 || problem !== null, busy);
+  const dirty = data ? changes.length > 0 || problem !== null : edits.size > 0;
+  const { blocker } = useEditorGuard(dirty, busy);
+  // The answer to a limit may get lost although it was stored: then the table has it and the change is gone.
+  const open = useMemo(() => failures.filter((f) => changes.some((c) => c.key === f.change.key)), [failures, changes]);
 
   // What has been stored is no change any more.
+  const firstMonth = useRef<string | null>(null);
   useEffect(() => {
-    if (data) setEdits((current) => pruneEdits(data.rows, data.months, current));
+    if (!data) return;
+    setEdits((current) => pruneEdits(data.rows, data.months, current));
+    if (!saving.current) setStored((current) => (current.size > 0 ? new Map() : current));
+    // A new month has begun: the same months stay on screen.
+    const start = data.months[0].start;
+    if (firstMonth.current !== null && firstMonth.current !== start) {
+      setSelected((i) => Math.max(0, i - 1));
+      setFirst((i) => Math.max(0, i - 1));
+    }
+    firstMonth.current = start;
   }, [data]);
+
+  /** How many limits the last saving wrote if every lost answer was a stored limit. */
+  const attempted = useRef(0);
+  useEffect(() => {
+    if (failures.length === 0 || open.length > 0) return;
+    setFailures([]);
+    snackbar.show(t('web_plan_saved', attempted.current));
+  }, [failures, open, snackbar]);
 
   const canSave = changes.length > 0 && !problem && !busy;
   const clearResult = () => {
@@ -82,7 +107,10 @@ export default function BudgetPlanScreen() {
       const value = cellValue(row, month, current);
       const key = cellKey(row.id, month);
       if (value.problem || !current.has(key)) return current;
-      return pruneEdits(rows, months, new Map(current).set(key, value.amount ? limitText(value.amount, row.currency) : ''));
+      const next = new Map(current).set(key, value.amount ? limitText(value.amount, row.currency) : '');
+      // More decimals than the usual form has: what was typed stays.
+      if (value.amount && !cellValue(row, month, next).amount?.eq(value.amount)) return current;
+      return pruneEdits(rows, months, next);
     });
   const discard = () => {
     setEdits(new Map());
@@ -125,20 +153,27 @@ export default function BudgetPlanScreen() {
       return;
     }
     // One by one: Firefly III has no call for more limits at once.
-    for (const change of changes) {
+    for (const [index, change] of changes.entries()) {
       if (stop.current || disconnected) break;
       try {
         await source.management.setBudgetLimit(change.budgetId, change.month.start, change.month.end, change.to, change.currency.code);
         done++;
+        setStored((current) => new Map(current).set(change.key, change.to));
+        setEdits((current) => {
+          const next = new Map(current);
+          next.delete(change.key);
+          return next;
+        });
       } catch (e) {
-        failed.push({ change, error: e });
-        // The rest would fail the same way; it stays typed in.
         disconnected = isFireflyError(e) && (e.kind === 'network' || e.kind === 'unauthorized');
+        // Without a connection the rest would fail the same way: it was not saved either and stays typed in.
+        for (const lost of disconnected ? changes.slice(index) : [change]) failed.push({ change: lost, error: e });
       }
       setProgress({ done: done + failed.length, total: changes.length });
     }
     saving.current = false;
     setProgress(null);
+    attempted.current = done + failed.length;
     setFailures(failed);
     if (done > 0 || failed.length > 0) reload(true);
     if (done === changes.length) snackbar.show(t('web_plan_saved', done));
@@ -161,13 +196,14 @@ export default function BudgetPlanScreen() {
 
   const shown = narrow ? months.slice(selected, selected + 1) : months.slice(first, first + WINDOW);
   const month = months[selected];
+  const table = data && { ...data, rows };
   const before = months[selected - 1] ?? data?.past[data.past.length - 2];
 
   return (
     <Screen title={t('web_plan_title')} onBack={() => goBackOr(navigate, 1, paths.budgets())} wide onSaveShortcut={canSave ? () => setConfirming(true) : undefined}>
       {state.status === 'error' ? (
         <ErrorState error={state.error} onRetry={() => reload()} />
-      ) : !data || !month || !before ? (
+      ) : !data || !table || !month || !before ? (
         <div style={{ paddingTop: 8 }}>
           <SkeletonList rows={7} />
         </div>
@@ -202,20 +238,20 @@ export default function BudgetPlanScreen() {
             </Card>
           </div>
           {narrow ? (
-            <PlanList data={data} month={month} edits={edits} busy={busy} onEdit={edit} onCommit={commit} />
+            <PlanList data={table} month={month} edits={edits} busy={busy} typing={typing} onTyping={setTyping} onEdit={edit} onCommit={commit} />
           ) : (
-            <PlanTable data={data} months={shown} selected={month} edits={edits} today={today} busy={busy} onEdit={edit} onCommit={commit} onSelect={(m) => setSelected(months.indexOf(m))} />
+            <PlanTable data={table} months={shown} selected={month} edits={edits} today={today} busy={busy} typing={typing} onTyping={setTyping} onEdit={edit} onCommit={commit} onSelect={(m) => setSelected(months.indexOf(m))} />
           )}
           <PlanNotes rows={rows} months={shown} edits={edits} primary={data.primary} />
-          {problem ? (
+          {problem && !isUnfinished(cellKey(problem.row.id, problem.month), edits, typing) ? (
             <InfoBanner tone="error" text={`${problem.row.name}, ${formatMonthYear(problem.month.start)}: ${amountErrorText(problem.problem) ?? ''}`} />
           ) : null}
           {refused ? <InfoBanner tone="error" title={t('web_plan_nothing_saved')} text={refused} /> : null}
-          {failures.length > 0 ? (
+          {open.length > 0 ? (
             <InfoBanner
               tone="error"
-              title={t('web_plan_failed', failures.length)}
-              text={failures.map(({ change, error }) => (
+              title={t('web_plan_failed', open.length)}
+              text={open.map(({ change, error }) => (
                 <div key={change.key}>{`${change.budgetName}, ${formatMonthYear(change.month.start)}: ${errorMessage(error)}`}</div>
               ))}
             />

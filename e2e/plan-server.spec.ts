@@ -176,3 +176,122 @@ test('a server with last year: changes, an unreachable month and the number of r
   await main.getByRole('button', { name: 'Zkusit znovu' }).click();
   await expect(row('Jídlo').getByRole('cell').first()).toBeVisible();
 });
+
+test('a lost answer, a lost connection and a failed reload say what is stored', async ({ page }) => {
+  const CZK = { currency_id: '1', currency_code: 'CZK', currency_symbol: 'Kč', currency_decimal_places: 2 };
+  const stored = new Map<string, { start: string; end: string; amount: string }>();
+  let writes = 0;
+  /** Loses the answers of writes; `stores`: the limit is written all the same. */
+  let lose: 'no' | 'stores' | 'nothing' = 'no';
+  let readsLeft = Infinity;
+  await page.route('**/proxy/api/v1/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/proxy/api/v1/', '');
+    const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    const list = (data: unknown[]) => json({ data, meta: { pagination: { total: data.length, count: data.length, per_page: 50, current_page: 1, total_pages: 1 } } });
+    const limit = ([budget, l]: [string, { start: string; end: string; amount: string }]) => ({ type: 'budget_limits', id: `1${budget}`, attributes: { ...CZK, budget_id: budget, start: `${l.start}T00:00:00+01:00`, end: `${l.end}T23:59:59+01:00`, amount: l.amount, spent: [] } });
+    const ofBudget = /^budgets\/(\d+)\/limits(?:\/\d+)?$/.exec(path)?.[1];
+    if (ofBudget && request.method() !== 'GET') {
+      writes++;
+      const body = request.postDataJSON() as { start: string; end: string; amount: string };
+      const before = stored.get(ofBudget);
+      const made = { start: body.start ?? before!.start, end: body.end ?? before!.end, amount: body.amount };
+      if (lose !== 'nothing') stored.set(ofBudget, made);
+      return lose === 'no' ? json({ data: limit([ofBudget, made]) }) : route.abort('connectionreset');
+    }
+    if (ofBudget) return list([...stored].filter(([b]) => b === ofBudget).map(limit));
+    switch (path) {
+      case 'currencies/primary': return json({ data: { type: 'currencies', id: '1', attributes: { code: 'CZK', symbol: 'Kč', decimal_places: 2, name: 'Czech koruna' } } });
+      case 'budgets':
+        if (readsLeft-- <= 0) return route.abort('connectionreset');
+        return list(['Jídlo', 'Doprava'].map((name, i) => ({ type: 'budgets', id: String(i + 1), attributes: { name, active: true, order: i + 1, spent: [] } })));
+      case 'budget-limits': return list([...stored].map(limit));
+      default: return path.startsWith('insight/') ? json([]) : list([]);
+    }
+  });
+  await signIn(page);
+  await page.goto('/budget-plan');
+  const main = page.getByRole('main');
+  const save = async (count: number) => {
+    await main.getByRole('button', { name: 'Uložit limity' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: `Uložit (${count})` }).click();
+  };
+
+  // An unfinished calculation is no error while it is typed, but after leaving the field.
+  await limits(page, 'Jídlo').first().fill('120+');
+  await expect(main.getByText(/^Jídlo, .+: /)).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Uložit limity' })).toBeDisabled();
+  await limits(page, 'Jídlo').first().blur();
+  await expect(main.getByText(/^Jídlo, .+: /)).toBeVisible();
+
+  // Only the answer is lost: it counts as saved.
+  lose = 'stores';
+  await limits(page, 'Jídlo').first().fill('5000');
+  await save(1);
+  await expect(page.getByText('Uložené limity: 1')).toBeVisible();
+  await expect(unsaved(page)).toHaveCount(0);
+  await expect(main).not.toContainText('Neuložené limity');
+
+  // Without a connection the second limit is not even tried, and is not saved either.
+  lose = 'nothing';
+  writes = 0;
+  await limits(page, 'Jídlo').first().fill('6000');
+  await limits(page, 'Doprava').first().fill('700');
+  await save(2);
+  await expect(main).toContainText('Neuložené limity: 2');
+  await expect(unsaved(page)).toHaveText('Neuložené změny: 2');
+  expect(writes).toBe(1);
+
+  // Both are stored, only reading them again fails: nothing is open, and the next save works.
+  lose = 'no';
+  readsLeft = 1;
+  await save(2);
+  await expect(main).toContainText('Limity se nepodařilo znovu načíst');
+  await expect(unsaved(page)).toHaveCount(0);
+  await expect(limits(page, 'Doprava').first()).toHaveValue('700');
+  readsLeft = Infinity;
+  await limits(page, 'Doprava').first().fill('800');
+  await save(1);
+  await expect(unsaved(page)).toHaveCount(0);
+  await expect(main).not.toContainText('Nic se neuložilo');
+  expect(stored.get('2')?.amount).toBe('800');
+});
+
+test('an amount only from a year ago has no transactions to show, and a failed year ago can be repeated', async ({ page }) => {
+  const year = new Date().getFullYear();
+  const since = new Date(year - 1, new Date().getMonth() + 1, 1);
+  let down = true;
+  const CZK = { currency_id: '1', currency_code: 'CZK' };
+  await page.route('**/proxy/api/v1/**', (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/proxy/api/v1/', '');
+    const old = new Date(url.searchParams.get('start') ?? '') < since;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const row = (id: string, name: string, amount: number) => ({ id, name, difference: String(amount), difference_float: amount, ...CZK });
+    switch (path) {
+      case 'currencies/primary': return json({ data: { type: 'currencies', id: '1', attributes: { code: 'CZK', symbol: 'Kč', decimal_places: 2, name: 'Czech koruna' } } });
+      case 'insight/expense/category':
+        if (old && down) return json({ message: 'Server Error' }, 500);
+        return json(old ? [row('1', 'Jídlo', -100), row('3', 'Auto', -50)] : [row('1', 'Jídlo', -150)]);
+      case 'insight/expense/total': return json([row('', '', -150)]);
+      case 'insight/income/total': return json([row('', '', 1000)]);
+      case 'insight/expense/no-category': return json([]);
+      default: return json({ data: [], meta: { pagination: { total: 0, count: 0, per_page: 50, current_page: 1, total_pages: 1 } } });
+    }
+  });
+  await signIn(page);
+  await page.goto('/monthly?months=3');
+  const main = page.getByRole('main');
+  const cell = (name: string) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) }).getByRole('button').first();
+  const detail = page.getByRole('region', { name: 'Vybraná částka' });
+  await cell('Jídlo').click();
+  await detail.getByRole('button', { name: 'Zkusit znovu' }).waitFor();
+  down = false;
+  await detail.getByRole('button', { name: 'Zkusit znovu' }).click();
+  await expect(detail).toContainText(/Před rokem 100,00\sKč/);
+  await expect(detail.getByRole('button', { name: 'Zobrazit transakce' })).toBeVisible();
+  await main.getByRole('button', { name: 'Meziročně' }).click();
+  await cell('Auto').click();
+  await expect(detail).toContainText('Auto, ');
+  await expect(detail.getByRole('button', { name: 'Zobrazit transakce' })).toHaveCount(0);
+});

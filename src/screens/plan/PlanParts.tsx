@@ -6,11 +6,12 @@ import { useState, type KeyboardEvent } from 'react';
 import { updateSettings, useSettings } from '@/data/settings';
 import type { Currency } from '@/domain/models';
 import type { Period } from '@/domain/period';
+import { isAmountExpression } from '@/format/amountExpression';
 import { formatMonthYear, monthName } from '@/format/date';
-import { formatAmountPlain, formatNumber } from '@/format/money';
+import { formatNumber } from '@/format/money';
 import { t } from '@/i18n/i18n';
 import { monthOf, yearOf, type LocalDate } from '@/lib/dates';
-import { type Big, ZERO, decimalOrNull, scaleOf, sum } from '@/lib/decimal';
+import { type Big, ZERO, decimalOrNull, sum } from '@/lib/decimal';
 import { amountErrorText } from '@/screens/budgets/BudgetLimitDialog';
 import { parseAmountInput } from '@/screens/budgets/budgetLimit';
 import { fractionOf } from '@/screens/budgets/budgetModels';
@@ -21,14 +22,7 @@ import { Dialog } from '@/ui/components/Dialogs';
 import { TextField } from '@/ui/components/Fields';
 import { MoneyText, useHideAmounts, useMoneyString } from '@/ui/components/Money';
 import type { PlanData } from './planData';
-import { cellKey, cellValue, plannedTotal, type PlanChange, type PlanEdits, type PlanPast, type PlanRow } from './planLogic';
-
-/** A limit in its field: grouped, without needless decimals. */
-export function limitText(amount: Big, currency: Currency): string {
-  // With three and more decimals "1,234" would read back as a fraction in English.
-  if (currency.decimals > 2) return formatAmountPlain(amount, currency.decimals);
-  return formatNumber(amount, scaleOf(amount) === 0 ? 0 : currency.decimals);
-}
+import { cellKey, cellValue, limitText, plannedTotal, type PlanChange, type PlanEdits, type PlanPast, type PlanRow } from './planLogic';
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -58,7 +52,8 @@ export function IncomeCard({ data }: { data: PlanData }) {
   /** Only while typing; otherwise the field shows what the plan counts with. */
   const [text, setText] = useState<string | null>(null);
   const input = text === null ? null : parseAmountInput(text, primary.decimals);
-  const error = input && input.kind !== 'valid' && input.kind !== 'blank' ? amountErrorText(input) : null;
+  // The text is only kept while typing, when an unfinished calculation is no error yet.
+  const error = input && input.kind !== 'valid' && input.kind !== 'blank' && !isAmountExpression(text ?? '') ? amountErrorText(input) : null;
   return (
     <Card>
       <div className={`stack gap-4${hidden ? ' plan-masked' : ''}`}>
@@ -100,7 +95,13 @@ interface Editing {
   busy: boolean;
   onEdit: (key: string, text: string) => void;
   onCommit: (row: PlanRow, month: Period) => void;
+  /** Key of the cell being typed in. */
+  typing: string | null;
+  onTyping: (key: string | null) => void;
 }
+
+/** A calculation still being typed ("120+") is no error yet, like in every amount field. */
+export const isUnfinished = (key: string, edits: PlanEdits, typing: string | null) => key === typing && isAmountExpression(edits.get(key) ?? '');
 
 /** Enter and the arrows go to the same month of the next or previous budget. */
 function moveInColumn(e: KeyboardEvent<HTMLInputElement>) {
@@ -116,7 +117,7 @@ function moveInColumn(e: KeyboardEvent<HTMLInputElement>) {
   } else if (e.key === 'Enter') e.currentTarget.blur();
 }
 
-function LimitCell({ row, month, edits, busy, onEdit, onCommit }: Editing & { row: PlanRow; month: Period }) {
+function LimitCell({ row, month, edits, busy, onEdit, onCommit, typing, onTyping }: Editing & { row: PlanRow; month: Period }) {
   const hidden = useHideAmounts();
   const cell = row.cells.get(month.start);
   if (!cell) return null;
@@ -136,12 +137,16 @@ function LimitCell({ row, month, edits, busy, onEdit, onCommit }: Editing & { ro
       value={edits.get(key) ?? (cell.amount ? limitText(cell.amount, row.currency) : '')}
       placeholder={cell.auto ? t('web_plan_auto', hidden ? '•••' : limitText(cell.auto, row.currency)) : t('web_plan_no_limit')}
       aria-label={t('web_plan_limit_of', row.name, formatMonthYear(month.start), row.currency.code)}
-      aria-invalid={value.problem ? true : undefined}
+      aria-invalid={value.problem && !isUnfinished(key, edits, typing) ? true : undefined}
       disabled={busy}
       inputMode="decimal"
       autoComplete="off"
       onChange={(e) => onEdit(key, e.target.value)}
-      onBlur={() => onCommit(row, month)}
+      onFocus={() => onTyping(key)}
+      onBlur={() => {
+        onTyping(null);
+        onCommit(row, month);
+      }}
       onKeyDown={moveInColumn}
     />
   );

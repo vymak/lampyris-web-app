@@ -190,7 +190,7 @@ export default function MonthlyScreen() {
             </div>
             <Legend data={data} view={view} />
             {table.others.length > 0 ? <OmittedCurrenciesNote currencyCode={currencyLabel(data.primary)} textKey="insights_other_currencies" /> : null}
-            {cell && !updating ? <CellDetail data={data} table={table} cell={cell} onClose={() => setCell(null)} /> : null}
+            {cell && !updating ? <CellDetail data={data} table={table} cell={cell} error={earlier.state.status === 'error' ? earlier.state.error : null} onRetry={() => earlier.reload()} onClose={() => setCell(null)} /> : null}
           </>
         )}
       </div>
@@ -394,7 +394,15 @@ function useTransactionsPath(): (data: MonthlyData, row: MonthlyRow, month: Mont
   };
 }
 
-function CellDetail({ data, table, cell, onClose }: { data: MonthlyData; table: Table; cell: { key: string; month: string }; onClose: () => void }) {
+function CellDetail({ data, table, cell, error, onRetry, onClose }: {
+  data: MonthlyData;
+  table: Table;
+  cell: { key: string; month: string };
+  /** Why there is no year ago. */
+  error: unknown;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
   const navigate = useNavigate();
   const transactionsPath = useTransactionsPath();
   const index = data.months.findIndex((m) => m.start === cell.month);
@@ -408,7 +416,9 @@ function CellDetail({ data, table, cell, onClose }: { data: MonthlyData; table: 
       <div className="grow stack" style={{ minWidth: 0 }}>
         <span className="title-medium ellipsis">{`${rowName(row, data.rows)}, ${formatMonthYear(month.start)}`}</span>
         <span className="body-small on-surface-variant">
-          {earlier && table.known && !table.known[index] ? (
+          {error ? (
+            errorMessage(error)
+          ) : earlier && table.known && !table.known[index] ? (
             t('web_months_no_year_ago_month')
           ) : earlier ? (
             <>
@@ -421,7 +431,11 @@ function CellDetail({ data, table, cell, onClose }: { data: MonthlyData; table: 
         </span>
       </div>
       <MoneyText amount={row.values[index]} currency={currency} className="title-large" />
-      <Button variant="tonal" icon="ReceiptLong" onClick={() => navigate(transactionsPath(data, row, month))}>{t('web_months_transactions')}</Button>
+      {error ? <Button variant="text" onClick={onRetry}>{t('common_retry')}</Button> : null}
+      {/* An amount that is only from a year ago has no transactions in this month. */}
+      {row.values[index].gt(0) ? (
+        <Button variant="tonal" icon="ReceiptLong" onClick={() => navigate(transactionsPath(data, row, month))}>{t('web_months_transactions')}</Button>
+      ) : null}
       <IconButton icon="Close" label={t('common_close')} onClick={onClose} />
     </section>
   );
