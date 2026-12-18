@@ -8,7 +8,8 @@ Webová verze aplikace [Lampyris](https://www.lampyris.app), neoficiálního kli
 (hledání, filtry, rozdělené transakce, cizí měny, přílohy, propojení), účty, rozpočty, kategorie, štítky, skupiny,
 pokladničky, pravidelné platby, opakované transakce, pravidla, statistiky, peněžní tok, kalendář výdajů, šablony
 a export do CSV. Je česky i anglicky a v motivu Lampyris Dark (světlý motiv je volitelný). Režim **Demo** ukáže
-aplikaci na ukázkových datech bez serveru.
+aplikaci na ukázkových datech bez serveru; vyzkoušet si ho můžete online na
+**[demo.lampyris.app](https://demo.lampyris.app)**.
 
 Běží jako jeden malý kontejner Dockeru. Stejně jako aplikace pro Android je ověřená proti REST API v1 Firefly III
 ve verzi v6.7.15.

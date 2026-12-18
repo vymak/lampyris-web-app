@@ -8,7 +8,7 @@ The web version of [Lampyris](https://www.lampyris.app), an unofficial client fo
 transactions (search, filters, splits, foreign currency, attachments, links), accounts, budgets, categories, tags,
 groups, piggy banks, subscriptions, recurring transactions, rules, statistics, cash flow, spending calendar,
 templates and CSV export, in English and Czech, with the Lampyris Dark theme (light theme optional). A **Demo** mode
-shows the app on sample data without a server.
+shows the app on sample data without a server; try it online at **[demo.lampyris.app](https://demo.lampyris.app)**.
 
 It runs as one small Docker container. It is verified against the Firefly III REST API v1 of v6.7.15, like the
 Android app.
