@@ -238,9 +238,11 @@ npm run strings      # re-import the texts from the Android app's string resourc
 ## Release
 
 `bin/release.sh [version]` builds the production image (type check and unit tests included) and pushes it to
-`$IMAGE_NAMESPACE/lampyris-web-app` as `latest` and, with a version, also under that tag. `IMAGE_NAMESPACE` comes from
-`.env` (copy `.env.example`); log in once with `docker login gitea.vymak.cz`. It refuses uncommitted changes, and
-`DRY_RUN=1` builds without pushing. Run the end-to-end tests (`tools/e2e-docker.sh`, with `LIVE=1` against the test
+`<namespace>/lampyris-web-app` as `latest` and, with a version, also under that tag. `IMAGE_NAMESPACE` comes from `.env`
+(copy `.env.example`) and may list several registries separated by spaces (`gitea.vymak.cz/vymak ghcr.io/vymak`); the
+image is built once and pushed to each. Log in to each once with `docker login <registry>`; for ghcr.io use a token
+with `write:packages`, for example `gh auth token | docker login ghcr.io -u <user> --password-stdin`. The script stops
+before the build when a login is missing, refuses uncommitted changes, and `DRY_RUN=1` builds without pushing. Run the end-to-end tests (`tools/e2e-docker.sh`, with `LIVE=1` against the test
 server) before a release.
 
 ## License

@@ -22,6 +22,7 @@ FROM node:24-alpine
 LABEL org.opencontainers.image.title="Lampyris web" \
       org.opencontainers.image.description="Unofficial web client for a self-hosted Firefly III server" \
       org.opencontainers.image.url="https://www.lampyris.app" \
+      org.opencontainers.image.source="https://github.com/vymak/lampyris-web-app" \
       org.opencontainers.image.licenses="PolyForm-Strict-1.0.0"
 ENV NODE_ENV=production \
     PORT=8080

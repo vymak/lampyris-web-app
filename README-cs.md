@@ -236,9 +236,12 @@ npm run strings      # znovu převzít texty z řetězců aplikace pro Android
 ## Vydání
 
 `bin/release.sh [verze]` sestaví produkční image (včetně typové kontroly a unit testů) a odešle ho do
-`$IMAGE_NAMESPACE/lampyris-web-app` jako `latest` a s verzí i pod jejím tagem. `IMAGE_NAMESPACE` se bere z `.env`
-(zkopírujte `.env.example`); jednou se přihlaste přes `docker login gitea.vymak.cz`. Necommitnuté změny skript odmítne,
-`DRY_RUN=1` jen sestaví bez odeslání. Před vydáním spusťte end-to-end testy (`tools/e2e-docker.sh`, s `LIVE=1` i proti
+`<namespace>/lampyris-web-app` jako `latest` a s verzí i pod jejím tagem. `IMAGE_NAMESPACE` se bere z `.env`
+(zkopírujte `.env.example`) a může obsahovat víc registrů oddělených mezerou (`gitea.vymak.cz/vymak ghcr.io/vymak`);
+image se sestaví jednou a odešle do každého. Do každého se jednou přihlaste přes `docker login <registr>`; pro ghcr.io
+token s oprávněním `write:packages`, například `gh auth token | docker login ghcr.io -u <uživatel> --password-stdin`.
+Když přihlášení chybí, skript skončí ještě před sestavením. Necommitnuté změny odmítne, `DRY_RUN=1` jen sestaví bez
+odeslání. Před vydáním spusťte end-to-end testy (`tools/e2e-docker.sh`, s `LIVE=1` i proti
 testovacímu serveru).
 
 ## Licence
