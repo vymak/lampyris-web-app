@@ -9,5 +9,14 @@
   "web_settings_ai_error_title_blocked": "Google požadavek nezpracoval",
   "web_settings_ai_error_title_unreadable": "Odpověď nejde přečíst",
   "web_settings_ai_error_title_server": "Chyba služby Google AI",
-  "web_settings_ai_error_title_storage": "Nastavení AI se neuložilo"
+  "web_settings_ai_error_title_storage": "Nastavení AI se neuložilo",
+  "web_accent_title": "Barva",
+  "web_accent_text": "Barva tlačítek, zvýraznění a pozadí. Platí pro světlý i tmavý motiv.",
+  "web_accent_lampyris": "Lampyris",
+  "web_accent_rose": "Růžová",
+  "web_accent_orange": "Oranžová",
+  "web_accent_yellow": "Žlutá",
+  "web_accent_green": "Zelená",
+  "web_accent_blue": "Modrá",
+  "web_accent_violet": "Fialová"
 }

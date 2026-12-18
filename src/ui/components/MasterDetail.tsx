@@ -12,12 +12,13 @@
  * Every detail and every editor of an object opens this way (also "Nový …"); usePaneExit() gives them the same way
  * out: after a save the saved object's detail (or the pane clears), after a delete the pane clears.
  */
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createSearchParams, useLocation, useNavigate, useOutlet, useSearchParams, type SetURLSearchParams } from 'react-router';
 import type { IconName } from '../Icon';
 import { useIsDesktop } from '../useMediaQuery';
 import { ScreenFrameProvider, type ScreenFrame } from './Screen';
 import { EmptyState } from './States';
+import { LIST_ROW_SELECTOR, rowArrowKeys } from '../listKeys';
 
 export interface MasterDetailState {
   /** The list's path ("/transactions"). */
@@ -184,14 +185,20 @@ export function MasterDetail({ base, master, empty, wideMaster }: MasterDetailPr
   if (!split) {
     return (
       <MasterDetailContext.Provider value={state}>
-        {childOpen ? outlet : <ScreenFrameProvider value={masterFrame}>{master}</ScreenFrameProvider>}
+        {childOpen ? (
+          outlet
+        ) : (
+          <div className="lp-md-keys" onKeyDown={listArrowKeys}>
+            <ScreenFrameProvider value={masterFrame}>{master}</ScreenFrameProvider>
+          </div>
+        )}
       </MasterDetailContext.Provider>
     );
   }
   return (
     <MasterDetailContext.Provider value={state}>
       <div className={`lp-md${wideMaster ? ' wide-master' : ''}${childOpen ? ' has-child' : ''}`}>
-        <div className="lp-md-master">
+        <div className="lp-md-master" onKeyDown={listArrowKeys}>
           <ScreenFrameProvider value={masterFrame}>{master}</ScreenFrameProvider>
         </div>
         {wideMaster && !childOpen ? null : (
@@ -208,6 +215,11 @@ export function MasterDetail({ base, master, empty, wideMaster }: MasterDetailPr
       </div>
     </MasterDetailContext.Provider>
   );
+}
+
+/** ↑/↓ between the rows of any list (each row's main button is marked data-row); the table has its own. */
+function listArrowKeys(e: KeyboardEvent<HTMLElement>): void {
+  rowArrowKeys(e, LIST_ROW_SELECTOR);
 }
 
 function safeDecode(value: string): string {

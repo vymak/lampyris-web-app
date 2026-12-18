@@ -36,10 +36,10 @@ test('the token help and the custom headers expand', async ({ page }) => {
 
 test('the language switch reloads the app in English and back', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Čeština' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('radio', { name: 'Čeština' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'English' }).click();
   await expect(page.getByText('Your Firefly III in your pocket')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
   // The demo data is generated in the UI language.

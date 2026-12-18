@@ -3,7 +3,8 @@
  * name, linked asset accounts (one currency), optional target amount and dates, notes and group. Money is added and
  * withdrawn on the list screen; here the saved amounts are only shown. Close (X) asks before discarding changes,
  * delete is confirmed, and unlinking money or lowering the target below the saved amount is confirmed first. On
- * desktop (web only) it opens in the pane beside the list, which clears after a save or delete.
+ * desktop (web only) it opens in the pane beside the list; a save shows the piggy bank's detail there, a delete
+ * clears the pane.
  */
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -33,6 +34,7 @@ import {
   formFromDraft, isCompatible, mapServerErrors, monthlyToSave, newOptions, removedWithMoney, sameForm, saveConfirmation, selectedOptions,
   toDraft, validTarget, validatePiggyBank, visiblePiggyErrors,
 } from './piggyBankEditor';
+import { deletePiggyBankText } from './piggyBankTexts';
 
 const MAX_AMOUNT_TEXT_LENGTH = 18;
 const FIELD_BG = 'var(--surface-container-low)';
@@ -171,12 +173,12 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
     setServerErrors({});
     setSaving(true);
     try {
-      if (piggyBankId === null) await source.management.createPiggyBank(draft);
-      else await source.management.updatePiggyBank(piggyBankId, draft);
-      // "saving" stays true: the screen closes and must not accept a second click meanwhile. A piggy bank has no detail:
-      // beside the list the pane clears.
+      const stored = piggyBankId === null ? await source.management.createPiggyBank(draft) : await source.management.updatePiggyBank(piggyBankId, draft);
+      // "saving" stays true: the screen closes and must not accept a second click meanwhile. The detail is web only
+      // (Android has none): beside the list, or when the editor came from it, the saved piggy bank's detail follows;
+      // narrower the editor simply goes back to the list.
       allowLeave();
-      exit.saved(null, paths.piggyBanks());
+      exit.saved(exit.split || exit.fromDetail ? paths.piggyBank(stored.id) : null, paths.piggyBanks());
     } catch (e) {
       setSaving(false);
       if (e instanceof FireflyError && e.kind === 'validation') {
@@ -227,12 +229,7 @@ function EditorForm({ piggyBankId, title, loaded }: { piggyBankId: string | null
   const excess = excessRaw && excessRaw.gt(0) ? excessRaw : null;
   const linked = accounts.filter((o) => o.saved !== null && initialForm.accountIds.includes(o.id));
 
-  const deleteText = () => {
-    const parts = [t('piggy_editor_delete_text', initialForm.name.trim())];
-    if (storedCurrency && savedTotal.gt(0)) parts.push(t('piggy_editor_delete_text_saved', money(savedTotal, storedCurrency)));
-    parts.push(t('piggy_editor_delete_text_end'));
-    return parts.join(' ');
-  };
+  const deleteText = () => deletePiggyBankText(initialForm.name, savedTotal, storedCurrency, money);
 
   const confirmationText = (c: SaveConfirmation) => {
     const parts: string[] = [];

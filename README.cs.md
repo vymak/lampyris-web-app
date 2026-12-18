@@ -57,7 +57,18 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   zavření karty. Odhlášení ho smaže i s klíčem.
 - Nic dalšího se nekontaktuje (písmo i ikony jsou součástí aplikace), kromě Google Gemini API, pokud nastavíte
   volitelnou AI, a vašeho poštovního serveru, pokud zapnete volitelné výpisy z e-mailu (níže).
-- Mimo domácí síť dejte aplikaci za HTTPS (reverzní proxy).
+- Mimo domácí síť dejte aplikaci za HTTPS (reverzní proxy). Upozornění na přihlašovací stránce rozbalí **Jak zapnout
+  HTTPS** s Caddyfilem a blokem pro nginx pro adresu, na které aplikaci máte otevřenou. Ve zkratce s
+  [Caddy](https://caddyserver.com), který si certifikát získá sám:
+
+  ```
+  lampyris.example.com {
+    reverse_proxy 127.0.0.1:8090
+  }
+  ```
+
+  Port kontejneru zpřístupněte jen proxy (`"127.0.0.1:8090:8080"` v `docker-compose.yml`) a z jiné proxy posílejte
+  `X-Forwarded-Proto: https`.
 
 ### Připojení k serveru
 
@@ -70,20 +81,31 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 ## Jen ve webové verzi
 
 - **Rozložení pro desktop** (od 1100 px): boční menu s popisky, seznamy s detailem vedle sebe (transakce, účty,
-  rozpočty, pravidla) a editor transakce v postranním panelu, takže seznam zůstává na očích.
-- **Transakce jako tabulka** na desktopu: řazení načtených řádků, úprava kategorie, rozpočtu a štítků přímo v řádku
+  rozpočty, pravidla, pokladničky, pravidelné platby …) a editor transakce v postranním panelu, takže seznam zůstává
+  na očích.
+- **Chat s AI vedle každé stránky** (desktop, s nastavenou AI): „Chat s AI“ v bočním menu, jiskra na Přehledu nebo
+  `C` připne chat k pravému okraji, kde zůstane i při přecházení mezi stránkami (pod 1400 px se boční menu
+  mezitím zúží na lištu). S každou otázkou se jako poznámka aplikace odešle i to, co máte otevřené (název obrazovky,
+  otevřený detail, filtry seznamu), takže „tento účet“ nebo „tento rozpočet“ znamená ten na obrazovce, a prázdný
+  panel nabízí otázky k ní.
+- **Vlastní výběr data**: datum se píše ve formátu vašeho jazyka (`18. 12. 2026`, `Dec 18, 2026`, i `2026-12-18`)
+  nebo vybírá z kalendáře (šipky měsíců, seznam let, Dnes, ovládání šipkami), v každém prohlížeči stejně.
+- **Barva** (Nastavení → Barva): barvy Lampyris nebo růžová, oranžová, žlutá, zelená, modrá či fialová, ve světlém
+  i tmavém motivu.
+- **Transakce jako tabulka** na desktopu: řazení (Firefly III transakce řadit neumí, proto „Seřadit všechny“ nejdřív
+  načte zbývající stránky, nejvýš 2 000 transakcí), úprava kategorie, rozpočtu a štítků přímo v řádku
   a výběr více transakcí s hromadnými akcemi (kategorie, rozpočet, přidat či odebrat štítky, smazat) s výsledkem
   u každé transakce. Firefly III na to nemá hromadné API, proto se upravuje transakce po transakci; pravidla se
   nespouštějí.
 - **Rychlé hledání** (Ctrl+K nebo ⌘K, pole Hledat v bočním menu, lupa na Přehledu na všech velikostech obrazovky):
   jedno pole pro akce (nový výdaj, příjem či převod, import výpisu, účtenky, synchronizace z e-mailu, nastavení,
   odhlášení, skrytí částek, motiv), všechny stránky bočního menu, účty se zůstatky, kategorie, rozpočty, štítky,
-  pokladničky, pravidelné platby a pravidla a transakce přes vyhledávání Firefly III (jeho syntaxe jako
+  pokladničky, pravidelné platby, opakované transakce, šablony, skupiny, pravidla, obchodníky a plátce a transakce přes vyhledávání Firefly III (jeho syntaxe jako
   `category:Potraviny amount_more:100` funguje tak, jak ji napíšete; „Zobrazit všechny výsledky“ otevře seznam
   transakcí). Na diakritice nezáleží, s prázdným polem ukáže nedávné položky a respektuje skryté částky.
-- **Klávesové zkratky**: `/` hledat v seznamu, `N` nová transakce, `G` a pak `P`/`T`/`U`/`R` Přehled, Transakce,
+- **Klávesové zkratky**: `/` hledat v seznamu, `N` nová transakce, `C` chat s AI vedle stránky, `G` a pak `P`/`T`/`U`/`R` Přehled, Transakce,
   Účty, Rozpočty, `Esc` zavře dialog, panel s detailem nebo editor, `Ctrl+Enter` uloží editor, `↑`/`↓` a `Enter`
-  v seznamu transakcí, `?` je vypíše všechny (i v Nastavení). Při psaní do pole (kromě `Ctrl+Enter` a `Esc`) ani
+  v každém seznamu, `?` je vypíše všechny (i v Nastavení). Při psaní do pole (kromě `Ctrl+Enter` a `Esc`) ani
   s otevřeným dialogem nedělají nic.
 - **Import bankovních výpisů** (Více → Import výpisu): CSV z KB+ a ČSOB, ISO 20022 camt.053 („SEPA XML“ z ČSOB)
   a GPC (ABO). Předvybere účet, najde transakce, které už ve Firefly III jsou (podle ID banky, částky a data), pozná

@@ -22,6 +22,7 @@ function sections(): { title: string; rows: Row[] }[] {
         { keys: [SHORTCUTS.search], text: t('web_palette_shortcuts_search') },
         { keys: [SHORTCUTS.newTransaction], text: t('web_palette_shortcuts_new') },
         { keys: [SHORTCUTS.help], text: t('web_palette_shortcuts_help') },
+        { keys: [SHORTCUTS.chat], text: t('web_palette_shortcuts_chat') },
       ],
     },
     {

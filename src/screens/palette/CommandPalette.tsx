@@ -83,6 +83,10 @@ const ENTITY_TITLE: Record<EntityKind, string> = {
   tag: 'common_tags',
   piggy: 'common_piggy_banks',
   subscription: 'more_subscriptions',
+  recurrence: 'more_recurrences',
+  template: 'templates_title',
+  counterparty: 'web_palette_group_counterparties',
+  group: 'more_object_groups',
   rule: 'more_rules',
 };
 

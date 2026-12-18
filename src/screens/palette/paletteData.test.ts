@@ -3,7 +3,8 @@ import { createDemoDataSourceWith } from '@/data/demo/dataSource';
 import type { DataSource } from '@/domain/repository';
 import { setLanguageForTests } from '@/i18n/i18n';
 import { Big } from '@/lib/decimal';
-import { ENTITY_KINDS, PaletteCache, paletteCache, transactionsSearchPath } from './paletteData';
+import { ENTITY_KINDS, PaletteCache, paletteCache, templateEntities, transactionsSearchPath } from './paletteData';
+import type { TransactionTemplate } from '@/screens/templates/templateStore';
 import { rankItems } from './paletteLogic';
 
 const demo = (): DataSource => createDemoDataSourceWith({ today: () => '2026-12-10', latencyMs: 0 });
@@ -14,7 +15,15 @@ describe('PaletteCache (demo data)', () => {
   it('loads every kind of record with paths and balances', async () => {
     const load = await new PaletteCache(demo()).entities();
     expect(load.failed).toEqual([]);
-    for (const kind of ENTITY_KINDS) expect(load.items.some((e) => e.kind === kind), kind).toBe(true);
+    // Templates live in the browser (none saved here); every other kind comes from the demo data.
+    for (const kind of ENTITY_KINDS.filter((k) => k !== 'template')) expect(load.items.some((e) => e.kind === kind), kind).toBe(true);
+    const shop = load.items.find((e) => e.kind === 'counterparty')!;
+    expect(shop.path).toBe(`/accounts/${shop.id}`);
+    expect(shop.money).toBeNull();
+    const recurrence = load.items.find((e) => e.kind === 'recurrence')!;
+    expect(recurrence.path).toBe(`/recurrences/${recurrence.id}`);
+    const group = load.items.find((e) => e.kind === 'group')!;
+    expect(group.path).toBe(`/groups/${group.id}`);
     const account = load.items.find((e) => e.kind === 'account' && e.title === 'Běžný účet')!;
     expect(account.path).toBe(`/accounts/${account.id}`);
     expect(account.money?.currency.code).toBe('CZK');
@@ -34,7 +43,7 @@ describe('PaletteCache (demo data)', () => {
 
     const first = await cache.entities();
     expect(await cache.entities()).toBe(first);
-    expect(accounts).toHaveBeenCalledTimes(2); // asset + liabilities, once
+    expect(accounts).toHaveBeenCalledTimes(4); // asset, liabilities, expense and revenue, once
 
     const page = await cache.searchTransactions('category:Potraviny');
     expect(page.items.length).toBeGreaterThan(0);
@@ -67,6 +76,22 @@ describe('PaletteCache (demo data)', () => {
     await expect(cache.searchTransactions('kava')).rejects.toThrow('offline');
     await cache.searchTransactions('kava');
     expect(search).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('templateEntities', () => {
+  it('starts a new transaction from the template', () => {
+    setLanguageForTests('cs');
+    const template = {
+      id: 'tpl1', name: 'Oběd', type: 'WITHDRAWAL', amount: null, amountDecimals: 2, currencyCode: null, currencySymbol: null,
+      description: 'Oběd v práci', assetAccountId: null, assetAccountName: null, otherAccountId: null, otherAccountName: 'Jídelna',
+      categoryName: 'Jídlo', budgetId: null, budgetName: null, tags: [], notes: null,
+    } satisfies TransactionTemplate;
+    const [row] = templateEntities([template]);
+    expect(row.kind).toBe('template');
+    expect(row.path).toBe('/transactions/new?type=WITHDRAWAL&template=tpl1');
+    expect(row.subtitle).toBe('Výdaj · Oběd v práci');
+    expect(rankItems('jidelna', [row])[0].item).toBe(row);
   });
 });
 

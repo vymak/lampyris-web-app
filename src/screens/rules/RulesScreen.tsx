@@ -399,7 +399,7 @@ function RuleRow({
 }) {
   return (
     <div className={`lp-list-item rules-row${selected ? ' selected' : ''}`}>
-      <button type="button" className={`rules-row-main${rule.active ? '' : ' dimmed'}`} aria-current={selected ? 'true' : undefined} onClick={onOpen}>
+      <button type="button" data-row className={`rules-row-main${rule.active ? '' : ' dimmed'}`} aria-current={selected ? 'true' : undefined} onClick={onOpen}>
         <span className="title-medium ellipsis">{rule.title}</span>
         <span className="rules-row-summary">{buildRuleSummary(rule)}</span>
         <span className="rules-meta">

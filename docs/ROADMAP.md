@@ -11,8 +11,10 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
    amount; day separators with day totals in date order; sorting of the loaded rows (the UI says so); the filters
    above the header; inline edit of category, budget and tags; columns hide while a detail is open. Phones and
    tablets keep today's list (`src/screens/transactions/TransactionTable.tsx`, `tableLogic.ts`).
-   - `[ ]` Sorting across all pages, not only the loaded rows (check first whether the Firefly III API can sort
-     transactions).
+   - `[x]` Sorting across all pages: the Firefly III API cannot sort transactions (v6.7.21: `/transactions` and
+     `/search/transactions` take no `sort`; `allowed_sort_parameters` lists only Account, Category and Bill), so a sorted
+     table offers "Seřadit všechny", which loads the remaining pages one after another (with Stop, at most
+     `MAX_SORT_PAGES` = 40 pages) and sorts them in the browser (`usePagedTransactions.loadAll`).
 3. `[x]` **A labelled side menu instead of "More".** Every section one click away on desktop.
 4. `[x]` **The editor in a side panel** over the list on desktop, so the context stays.
 5. `[x]` **Quick search (Ctrl+K)** across transactions, accounts, categories, tags and actions ("new transfer").
@@ -23,8 +25,10 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
    all results" → `/transactions?q=`). Diacritics-insensitive ranking with highlights (`paletteLogic.ts`), recent
    items per data source, Hide amounts respected; a modal dialog with a combobox and a grouped listbox
    (`aria-activedescendant`), ↑/↓, Enter, Tab between groups, Esc. Texts in `src/i18n/web/palette.*.json`.
-   - `[ ]` Search more kinds (recurrences, templates, object groups, expense/revenue accounts) if the owner wants.
-   - `[ ]` Open a piggy bank or subscription in its own detail: today they open their editor (there is no detail).
+   - `[x]` Search more kinds: recurrences (with the next date), templates (start a new transaction; read from the
+     browser on every search), object groups, expense and revenue accounts (no balances).
+   - `[x]` Piggy banks and subscriptions open in their own read-only detail (`/piggy-banks/:id`, `/subscriptions/:id`),
+     from the palette and from the list on desktop.
 6. `[x]` **Keyboard shortcuts:** `N` new transaction, `/` search, `Ctrl+Enter` save, `Esc` close, arrows in lists.
    `useHotkeys` (`src/ui/useHotkeys.ts`, logic in `src/ui/hotkeys.ts`): one window listener (capture phase), the newest
    registration wins, ignored while typing (except form shortcuts) and while a modal dialog that does not contain the
@@ -32,11 +36,20 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
    `Esc` and `Ctrl+Enter` are `Screen` features (pane/sheet `Esc` = its X; `onSaveShortcut` in the transaction,
    account, budget, rule, recurrence, piggy bank and subscription editors); arrows in the transaction list/table
    (`src/ui/listKeys.ts`); `/` focuses any `SearchField` or the transaction search.
-   - `[ ]` Arrows in the other lists (accounts, budgets, rules …).
-7. `[ ]` **One date picker** in the app's style instead of the browser's `<input type=date>`.
-8. `[ ]` **Accessibility leftovers** from the e2e tests: dialogs without an accessible name (category, tag, piggy bank
-   amount, AI key, budget limit), template menu buttons without the template's name.
-9. `[ ]` **HTTPS guidance**: link the "stored unencrypted" warning to a how-to (reverse proxy).
+   - `[x]` Arrows in the other lists (accounts, budgets, categories, tags, groups, rules, recurrences, subscriptions):
+     each row's main button is marked `data-row`, `MasterDetail` moves the focus (`LIST_ROW_SELECTOR`).
+7. `[x]` **One date picker** in the app's style instead of the browser's `<input type=date>`: `TextField type="date"`
+   renders `DateField` (`src/ui/components/DateField.tsx`, logic in `dateFieldLogic.ts`): the date typed in the UI
+   language's format (ISO too) or picked from a Material 3 calendar popup (month arrows, year list, Today, the keyboard
+   of an ARIA date grid; Esc closes only the calendar).
+8. `[x]` **Accessibility leftovers**: a dialog or sheet without a title is named by its first heading (or `label`), the
+   category sheet's title is a heading, template menu buttons name their template.
+9. `[x]` **HTTPS guidance**: the "stored unencrypted" warnings (onboarding, AI key) expand "Jak zapnout HTTPS"
+   (`HttpsHowTo`): why, a Caddyfile and an nginx block for the address the app is open on, the port bound to the proxy only.
+10. `[x]` **Accent colour** (Settings → Barva): Lampyris (the Android colours), rose, orange, yellow, green, blue, violet,
+    as cards previewing the hue in the current theme; the other hues are generated in OKLCH (`theme.css`, `data-accent`).
+11. `[x]` **Language flags**: small SVG flags instead of the names on the sign-in page, and next to the language in
+    Settings (flag emoji do not render on Windows).
 
 ## Beyond the Android app
 
@@ -121,7 +134,12 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   Without the AI the rows are filled by hand (`src/screens/receipts/`).
   - `[ ]` Withdrawals only; a deposit (a refund receipt) needs the editor.
   - `[ ]` A receipt in another currency asks for the amount in the account's currency by hand (no rates yet).
-- `[ ]` **Chat as a side panel** on every page, aware of the current screen.
+- `[x]` **Chat as a side panel** on every page, aware of the current screen (desktop): "Chat s AI" in the side menu,
+  the dashboard's sparkle or `C` docks it at the right edge beside the page (open across navigation, kept in the
+  browser), the same conversation as `/chat`. Every shown `Screen` registers its title (`src/ui/screenContext.ts`);
+  each question carries what is open (`ChatContext.screen`, `chatScreenContext.ts`) as a marked note in the user's
+  turn (never the system instruction; the consent and the privacy policy say so), and the empty panel offers
+  questions about that screen. Below 1400 px the side menu narrows to the rail while the panel is open.
 - `[x]` **PWA:** install, faster start, offline cache for reading, Web Share Target ("Share to Lampyris")
   (`src/pwa/`, `public/sw.js`, `public/manifest*.webmanifest`, `e2e/pwa.spec.ts`). Manifest per UI language
   (`manifest.cs.webmanifest` set by the app), maskable icon (`tools/gen-maskable-icon.mjs`), shortcuts (new

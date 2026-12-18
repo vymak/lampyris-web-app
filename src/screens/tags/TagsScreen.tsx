@@ -173,6 +173,7 @@ function TagRow({ tag, index, count, deleting, selected, onClick, onEdit, onDele
     <div className={`lp-list-item${selected ? ' selected' : ''}`} style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0, opacity: deleting ? 0.45 : 1, transition: 'opacity 0.2s' }}>
       <button
         type="button"
+        data-row
         className="row gap-16 grow"
         aria-current={selected ? 'true' : undefined}
         disabled={deleting}

@@ -2,7 +2,7 @@
   "web_table_col_counterparty": "Counterparty",
   "web_table_select_all": "Select all loaded transactions",
   "web_table_select_row": "Select: %1$s",
-  "web_table_sorted_note": "Sorting applies to the loaded transactions only (%1$d). Older ones join in as they load while you scroll.",
+  "web_table_sorted_note": "Only the loaded transactions are sorted (%1$d). The server cannot sort transactions, so the rest has to be loaded first.",
   "web_table_sorted_note_all": "Every transaction matching the filters is sorted (%1$d).",
   "web_table_sort_reset": "Default order",
   "web_table_cell_edit": "%1$s: %2$s",
@@ -59,5 +59,9 @@
   "web_table_reason_cancelled": "stopped before it was processed",
   "web_table_bulk_failed": "The bulk edit failed: %1$s",
   "web_table_bulk_category_remove": "Remove category",
-  "web_table_bulk_budget_remove": "Remove budget"
+  "web_table_bulk_budget_remove": "Remove budget",
+  "web_table_sort_all": "Sort all",
+  "web_table_sort_all_retry": "Load again",
+  "web_table_sort_loading": "Loading every transaction, page %1$d of %2$d…",
+  "web_table_sorted_note_capped": "The first %1$d transactions are sorted; no more are loaded for sorting. Narrow the filter, for example the period."
 }

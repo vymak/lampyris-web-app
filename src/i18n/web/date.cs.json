@@ -1,0 +1,10 @@
+{
+  "web_date_choose": "Vybrat datum",
+  "web_date_prev_month": "Předchozí měsíc",
+  "web_date_next_month": "Následující měsíc",
+  "web_date_choose_year": "%1$s, vybrat rok",
+  "web_date_year": "Rok",
+  "web_date_format": "d. m. rrrr",
+  "web_date_rejected_kept": "„%1$s“ není platné datum, zůstává %2$s.",
+  "web_date_rejected": "„%1$s“ není platné datum. Zadejte ho například jako %2$s."
+}

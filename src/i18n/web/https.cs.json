@@ -1,0 +1,10 @@
+{
+  "web_https_howto": "Jak zapnout HTTPS",
+  "web_https_why": "Prohlížeč šifruje uložené údaje jen na stránce otevřené přes HTTPS (nebo na localhost). Postavte proto před kontejner Lampyris reverzní proxy s certifikátem:",
+  "web_https_step_name": "Zvolte jméno, pod kterým bude aplikace dostupná (například lampyris.example.com), a nasměrujte ho na počítač s proxy.",
+  "web_https_step_caddy": "Nejjednodušší je Caddy, který si certifikát od Let's Encrypt sám získá a obnovuje. Celý Caddyfile:",
+  "web_https_step_other": "Jiná proxy (nginx, Traefik, Nginx Proxy Manager) potřebuje certifikát a hlavičku X-Forwarded-Proto. Příklad pro nginx:",
+  "web_https_step_port": "Port kontejneru (%1$s) pak zpřístupněte jen proxy, například v docker-compose.yml jako \"127.0.0.1:8090:8080\", aby proxy nešlo obejít.",
+  "web_https_step_open": "Otevřete aplikaci na nové adrese https:// a znovu se přihlaste: token se uloží šifrovaně. Na staré adrese se odhlaste, ať tam nešifrovaný nezůstane.",
+  "web_https_local": "Jen doma bez vlastní domény poslouží i Tailscale (tailscale serve) nebo certifikát od vlastní certifikační autority, kterou zařízení důvěřují."
+}

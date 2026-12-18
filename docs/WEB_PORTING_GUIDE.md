@@ -108,6 +108,16 @@ Below 600 px a phone (bottom bar), 600–1099 px a tablet (rail): both exactly l
   or sheet closes on Esc by itself (its X). A list search built on `SearchField` gets `/` for free. Register other
   shortcuts with `useHotkeys([...])`, never with a raw `keydown` listener.
 
+- Lists: mark each row's main button (the one that opens it) with `data-row`; `MasterDetail` then moves the focus
+  between rows with ↑/↓. The transaction table has its own handler.
+- The AI chat side panel (`src/screens/chat/ChatPanel.tsx`) docks at the right edge (`.lp-shell.chat-open`); fixed
+  elements of a page (a FAB outside a list column) must not assume the full window width. A screen tells the chat
+  what it shows through its `Screen` `title` and `subtitle` (plain strings); nothing else is needed.
+- Dates: `TextField type="date"` is the app's own `DateField` (typed in the UI language or picked from a calendar);
+  never a raw `<input type="date">`.
+- Colours: use the theme's custom properties only. Besides light and dark, `html[data-accent]` swaps the primary
+  colours and tints the surfaces (Settings → Barva), so no hard-coded teal.
+
 Icons: `<Icon icon="ReceiptLong" />` = `Icons.Rounded.ReceiptLong`, `"Outlined.Dashboard"` = `Icons.Outlined.Dashboard`.
 All icons the Android app uses are available (the type `IconName` lists them). Do not edit `tools/icons.txt`.
 

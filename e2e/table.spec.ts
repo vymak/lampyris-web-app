@@ -57,8 +57,14 @@ test('the table shows the columns and sorts the loaded rows', async ({ page }, i
   // Amount: largest first, then smallest first, then the server's order again.
   await header(page, 'Částka').getByRole('button').click();
   await expect(header(page, 'Částka')).toHaveAttribute('aria-sort', 'descending');
-  await expect(page.getByText(/^Řazení platí jen pro načtené transakce \(\d+\)/)).toBeVisible();
+  await expect(page.getByText(/^Seřazeny jsou jen načtené transakce \(\d+\)/)).toBeVisible();
   await expect(table(page).getByRole('heading', { name: 'Dnes' })).toHaveCount(0);
+  expect(isSorted(await shownAmounts(page), 'desc')).toBe(true);
+  // The server cannot sort: "Seřadit všechny" loads the remaining pages and sorts them all.
+  const loadedBefore = (await shownAmounts(page)).length;
+  await page.getByRole('button', { name: 'Seřadit všechny' }).click();
+  await expect(page.getByText(/^Seřazeny jsou všechny transakce podle filtrů \(\d+\)/)).toBeVisible({ timeout: 30_000 });
+  expect((await shownAmounts(page)).length).toBeGreaterThan(loadedBefore);
   expect(isSorted(await shownAmounts(page), 'desc')).toBe(true);
   await page.screenshot({ path: info.outputPath('table-sorted-amount.png') });
   await header(page, 'Částka').getByRole('button').click();

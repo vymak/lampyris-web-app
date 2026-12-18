@@ -7,6 +7,7 @@ export const SHORTCUTS = {
   search: '/',
   newTransaction: 'n',
   help: '?',
+  chat: 'c',
   goDashboard: 'g p',
   goTransactions: 'g t',
   goAccounts: 'g u',

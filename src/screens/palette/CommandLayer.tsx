@@ -13,6 +13,8 @@ import { paths } from '@/app/paths';
 import { t } from '@/i18n/i18n';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { useHotkeys } from '@/ui/useHotkeys';
+import { useIsDesktop } from '@/ui/useMediaQuery';
+import { toggleChatPanel } from '@/screens/chat/chatPanelStore';
 import { CommandPalette, type PaletteNavGroup } from './CommandPalette';
 import { ShortcutsHelpDialog } from './ShortcutsHelpDialog';
 import { closeOverlay, openPalette, openShortcutsHelp, useOverlay } from './paletteStore';
@@ -34,6 +36,7 @@ export function CommandLayer({ pages }: { pages: (aiReady: boolean) => PaletteNa
   const navigate = useNavigate();
   const aiReady = useAiReady();
   const overlay = useOverlay();
+  const desktop = useIsDesktop();
   const [signingOut, setSigningOut] = useState(false);
 
   useHotkeys([
@@ -52,6 +55,8 @@ export function CommandLayer({ pages }: { pages: (aiReady: boolean) => PaletteNa
     },
     { keys: SHORTCUTS.newTransaction, handler: () => void navigate(paths.newTransaction()) },
     { keys: SHORTCUTS.help, handler: openShortcutsHelp },
+    // C: the AI chat beside the screen on a desktop, its page on narrower screens.
+    aiReady && { keys: SHORTCUTS.chat, handler: () => (desktop ? toggleChatPanel() : void navigate(paths.chat())) },
     { keys: SHORTCUTS.goDashboard, handler: () => void navigate(paths.dashboard()) },
     { keys: SHORTCUTS.goTransactions, handler: () => void navigate(paths.transactions()) },
     { keys: SHORTCUTS.goAccounts, handler: () => void navigate(paths.accounts()) },

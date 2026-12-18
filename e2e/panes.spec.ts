@@ -155,32 +155,31 @@ test.describe('desktop', () => {
     await expect(page.getByText('Vyberte skupinu')).toBeVisible();
   });
 
-  test('piggy banks: a card opens its editor, its money actions stay dialogs', async ({ page }, info) => {
+  test('piggy banks: a card opens its detail, its money actions stay dialogs', async ({ page }, info) => {
     await openDemo(page, '/piggy-banks');
     await expect(page.getByText('Vyberte pokladničku')).toBeVisible();
 
-    // A click on the card opens its editor beside the list.
-    await page.getByRole('main').getByText('Rezerva', { exact: true }).click();
-    await expect(page).toHaveURL(/\/piggy-banks\/\d+\/edit$/);
-    await expect(title(page, 'Upravit pokladničku')).toBeVisible();
-    await expect(field(page, 'Název')).toHaveValue('Rezerva');
+    // A click on the card opens its detail beside the list.
+    await page.getByRole('main').getByText('Rezerva', { exact: true }).first().click();
+    await expect(page).toHaveURL(/\/piggy-banks\/\d+$/);
+    await expect(title(page, 'Rezerva')).toBeVisible();
     const piggyBanks = list(page, 'Pokladničky');
     await expect(piggyBanks.locator('[aria-current="true"]')).toHaveCount(1);
     await expect(piggyBanks.locator('[aria-current="true"]')).toContainText('Rezerva');
-    await page.screenshot({ path: info.outputPath('desktop-piggy-bank-edit.png') });
+    await page.screenshot({ path: info.outputPath('desktop-piggy-bank-detail.png') });
 
-    // Adding money stays a dialog and keeps the editor open.
+    // Adding money stays a dialog and keeps the detail open.
     await piggyBanks.getByRole('button', { name: 'Přidat do pokladničky Rezerva', exact: true }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: 'Přidat do pokladničky' })).toBeVisible();
     await sheet.getByLabel('Částka', { exact: true }).fill('100');
     await sheet.getByRole('button', { name: 'Přidat', exact: true }).click();
     await expect(snackbar(page)).toContainText('Rezerva');
-    await expect(title(page, 'Upravit pokladničku')).toBeVisible();
+    await expect(title(page, 'Rezerva')).toBeVisible();
     await close(page).click();
     await expect(page.getByText('Vyberte pokladničku')).toBeVisible();
 
-    // Nová: in the pane; a piggy bank has no detail, so saving clears the pane.
+    // Nová: in the pane; saving shows the new piggy bank's detail.
     await page.getByRole('link', { name: 'Nová pokladnička' }).click();
     await expect(page).toHaveURL(/\/piggy-banks\/new$/);
     await expect(title(page, 'Nová pokladnička')).toBeVisible();
@@ -189,52 +188,47 @@ test.describe('desktop', () => {
     await page.getByRole('button', { name: 'Spořicí účet · CZK' }).click();
     await page.getByRole('main').getByLabel('Cílová částka', { exact: true }).and(page.getByRole('textbox')).fill('5000');
     await save(page).click();
-    await expect(page).toHaveURL(/\/piggy-banks$/);
-    await expect(page.getByText('Vyberte pokladničku')).toBeVisible();
-    await expect(page.getByRole('main').getByText('E2E panel kasička', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/piggy-banks\/\d+$/);
+    await expect(title(page, 'E2E panel kasička')).toBeVisible();
 
-    // Deleting from the editor clears the pane as well.
-    await page.getByRole('main').getByText('E2E panel kasička', { exact: true }).click();
-    await page.getByRole('button', { name: 'Smazat pokladničku' }).click();
+    // Deleting from the detail clears the pane.
+    await topBar(page).getByRole('button', { name: 'Smazat pokladničku' }).click();
     await page.getByRole('dialog', { name: 'Smazat pokladničku?' }).getByRole('button', { name: 'Smazat' }).click();
     await expect(page).toHaveURL(/\/piggy-banks$/);
     await expect(page.getByText('Vyberte pokladničku')).toBeVisible();
     await expect(page.getByRole('main').getByText('E2E panel kasička', { exact: true })).toHaveCount(0);
   });
 
-  test('subscriptions: a row opens its editor and shows its payments', async ({ page }, info) => {
+  test('subscriptions: a row opens its detail and shows its payments', async ({ page }, info) => {
     await openDemo(page, '/subscriptions');
     await expect(page.getByText('Vyberte pravidelnou platbu')).toBeVisible();
 
     await page.getByRole('main').getByRole('button', { name: 'Posilovna, Rozbalit' }).click();
-    await expect(page).toHaveURL(/\/subscriptions\/\d+\/edit$/);
-    await expect(title(page, 'Upravit pravidelnou platbu')).toBeVisible();
-    await expect(field(page, 'Název')).toHaveValue('Posilovna');
+    await expect(page).toHaveURL(/\/subscriptions\/\d+$/);
+    await expect(title(page, 'Posilovna')).toBeVisible();
     const subscriptions = list(page, 'Pravidelné platby');
     const row = subscriptions.getByRole('button', { name: 'Posilovna, Sbalit' });
     await expect(row).toHaveAttribute('aria-expanded', 'true');
     await expect(subscriptions.locator('[aria-current="true"]')).toContainText('Posilovna');
     await expect(subscriptions).toContainText('Další platba');
-    await page.screenshot({ path: info.outputPath('desktop-subscription-edit.png') });
+    await page.screenshot({ path: info.outputPath('desktop-subscription-detail.png') });
     // A second click on the open row only collapses it.
     await row.click();
     await expect(subscriptions.getByRole('button', { name: 'Posilovna, Rozbalit' })).toHaveAttribute('aria-expanded', 'false');
-    await expect(title(page, 'Upravit pravidelnou platbu')).toBeVisible();
+    await expect(title(page, 'Posilovna')).toBeVisible();
     await close(page).click();
     await expect(page.getByText('Vyberte pravidelnou platbu')).toBeVisible();
 
-    // Nová: in the pane; saving clears it (a subscription has no detail), deleting too.
+    // Nová: in the pane; saving shows the new subscription's detail, deleting there clears the pane.
     await page.getByRole('button', { name: 'Nová platba' }).click();
     await expect(page).toHaveURL(/\/subscriptions\/new$/);
     await expect(list(page, 'Pravidelné platby')).toBeVisible();
     await field(page, 'Název').fill('E2E panel platba');
     await field(page, 'Částka').fill('199');
     await save(page).click();
-    await expect(page).toHaveURL(/\/subscriptions$/);
-    await expect(page.getByText('Vyberte pravidelnou platbu')).toBeVisible();
-    await page.getByRole('main').getByRole('button', { name: 'E2E panel platba, Rozbalit' }).click();
-    await expect(title(page, 'Upravit pravidelnou platbu')).toBeVisible();
-    await page.getByRole('main').getByRole('button', { name: /^Smazat/ }).click();
+    await expect(page).toHaveURL(/\/subscriptions\/\d+$/);
+    await expect(title(page, 'E2E panel platba')).toBeVisible();
+    await topBar(page).getByRole('button', { name: /^Smazat/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Smazat' }).click();
     await expect(page).toHaveURL(/\/subscriptions$/);
     await expect(page.getByText('Vyberte pravidelnou platbu')).toBeVisible();

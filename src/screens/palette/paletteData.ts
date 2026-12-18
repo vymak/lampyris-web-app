@@ -1,23 +1,31 @@
 /*
  * The data the command palette searches (web only), loaded through the repositories the screens use, so it works
  * the same against a server and in the demo:
- * - accounts (asset and liabilities, with balances), categories, budgets, tags, piggy banks, subscriptions and rules:
- *   loaded once when the palette first opens and kept for the session; any write in the app (changes) drops them;
+ * - accounts (asset and liabilities, with balances), categories, budgets, tags, piggy banks, subscriptions, rules,
+ *   recurrences, object groups and the expense and revenue accounts: loaded once when the palette first opens and kept
+ *   for the session; any write in the app (changes) drops them;
+ * - templates: kept in this browser (templateStore), read again every time, so a new or renamed one is found at once;
  * - transactions: the server's search (Firefly III search syntax works as typed), first page only, cached per query
  *   for the session (dropped by a write too). The palette debounces and ignores outdated answers.
  */
 import type { DataSource } from '@/domain/repository';
 import type { Money, Page, TransactionGroup } from '@/domain/models';
+import { nextOccurrence } from '@/domain/models';
 import { thisMonth } from '@/domain/period';
+import { formatDate } from '@/format/date';
+import { listTemplates, type TransactionTemplate } from '@/screens/templates/templateStore';
 import { paths } from '@/app/paths';
 import { t } from '@/i18n/i18n';
 import type { IconName } from '@/ui/Icon';
-import { accountIconOf, accountSubtitle, repeatFrequencyLabel } from '@/ui/components/labels';
+import { accountIconOf, accountListTypeLabel, accountSubtitle, repeatFrequencyLabel, transactionTypeLabel } from '@/ui/components/labels';
 
-export type EntityKind = 'account' | 'category' | 'budget' | 'tag' | 'piggy' | 'subscription' | 'rule';
+export type EntityKind = 'account' | 'counterparty' | 'category' | 'budget' | 'tag' | 'piggy' | 'subscription' | 'recurrence' | 'template' | 'group' | 'rule';
 
 /** The order of the data groups when they score the same. */
-export const ENTITY_KINDS: EntityKind[] = ['account', 'category', 'budget', 'tag', 'piggy', 'subscription', 'rule'];
+export const ENTITY_KINDS: EntityKind[] = ['account', 'category', 'budget', 'tag', 'piggy', 'subscription', 'recurrence', 'template', 'counterparty', 'group', 'rule'];
+
+/** The kinds loaded from the data source (templates live in this browser and are read on every search). */
+const LOADED_KINDS: EntityKind[] = ENTITY_KINDS.filter((k) => k !== 'template');
 
 export interface PaletteEntity {
   kind: EntityKind;
@@ -68,6 +76,22 @@ async function loadKind(source: DataSource, kind: EntityKind): Promise<PaletteEn
         }),
       );
     }
+    case 'counterparty': {
+      // Shops, payees and payers: found by name, opened like any account (their transactions); no balances shown.
+      const [expense, revenue] = await Promise.all([source.firefly.accounts('expense'), source.firefly.accounts('revenue')]);
+      return [...expense.map((a) => ({ a, list: 'expense' as const })), ...revenue.map((a) => ({ a, list: 'revenue' as const }))].map(({ a, list }) =>
+        entity({
+          kind,
+          id: a.id,
+          title: a.name,
+          subtitle: a.active ? accountListTypeLabel(list) : `${accountListTypeLabel(list)} · ${t('web_palette_inactive')}`,
+          keywords: [a.iban ?? '', a.accountNumber ?? ''].filter(Boolean),
+          icon: accountIconOf(a),
+          path: paths.account(a.id),
+          boost: a.active ? 0 : INACTIVE,
+        }),
+      );
+    }
     case 'category':
       return (await source.firefly.autocompleteCategories(''))
         .filter((c): c is { id: string; name: string } => !!c.id)
@@ -89,7 +113,7 @@ async function loadKind(source: DataSource, kind: EntityKind): Promise<PaletteEn
           subtitle: p.accounts.map((a) => a.accountName).join(', ') || null,
           keywords: [p.groupTitle ?? ''].filter(Boolean),
           icon: 'Savings',
-          path: paths.editPiggyBank(p.id),
+          path: paths.piggyBank(p.id),
           money: { amount: p.currentAmount, currency: p.currency },
           boost: p.active ? 0 : INACTIVE,
         }),
@@ -104,12 +128,31 @@ async function loadKind(source: DataSource, kind: EntityKind): Promise<PaletteEn
           subtitle: s.active ? repeatFrequencyLabel(s.repeatFrequency) : `${repeatFrequencyLabel(s.repeatFrequency)} · ${t('web_palette_inactive')}`,
           keywords: [s.groupTitle ?? ''].filter(Boolean),
           icon: 'EventRepeat',
-          path: paths.editSubscription(s.id),
+          path: paths.subscription(s.id),
           money: { amount: s.amountMax, currency: s.currency },
           boost: s.active ? 0 : INACTIVE,
         }),
       );
     }
+    case 'recurrence':
+      return (await source.management.recurrences()).map((r) => {
+        const next = r.active ? nextOccurrence(r) : null;
+        const parts = [transactionTypeLabel(r.type), next ? t('web_palette_next_on', formatDate(next)) : null, r.active ? null : t('web_palette_inactive')];
+        return entity({
+          kind,
+          id: r.id,
+          title: r.title,
+          subtitle: parts.filter(Boolean).join(' · '),
+          keywords: [r.description ?? ''].filter(Boolean),
+          icon: 'Autorenew',
+          path: paths.recurrence(r.id),
+          boost: r.active ? 0 : INACTIVE,
+        });
+      });
+    case 'group':
+      return (await source.management.objectGroups()).map((g) => entity({ kind, id: g.id, title: g.title, icon: 'Workspaces', path: paths.objectGroup(g.id) }));
+    case 'template':
+      return templateEntities(listTemplates());
     case 'rule':
       return (await source.management.rules()).map((r) =>
         entity({
@@ -126,6 +169,21 @@ async function loadKind(source: DataSource, kind: EntityKind): Promise<PaletteEn
   }
 }
 
+/** The templates as palette rows: picking one starts a new transaction filled from it. */
+export function templateEntities(templates: TransactionTemplate[]): PaletteEntity[] {
+  return templates.map((tpl) =>
+    entity({
+      kind: 'template',
+      id: tpl.id,
+      title: tpl.name,
+      subtitle: [transactionTypeLabel(tpl.type), tpl.description].filter(Boolean).join(' · '),
+      keywords: [tpl.categoryName ?? '', tpl.otherAccountName ?? ''].filter(Boolean),
+      icon: 'Bookmarks',
+      path: paths.newTransaction({ type: tpl.type, templateId: tpl.id }),
+    }),
+  );
+}
+
 /** The palette's session cache for one data source. */
 export class PaletteCache {
   private entityLoad: Promise<EntityLoad> | null = null;
@@ -139,10 +197,29 @@ export class PaletteCache {
   }
 
   /** Every searchable record; loaded once (again after a write). A kind that fails is reported, not thrown. */
+  /** The last answer of entities(): the same object while neither the records nor the templates changed. */
+  private merged: { loaded: EntityLoad; templates: TransactionTemplate[]; result: EntityLoad } | null = null;
+
   entities(): Promise<EntityLoad> {
+    return this.loadedEntities().then((loaded) => {
+      let templates: TransactionTemplate[] = [];
+      try {
+        templates = listTemplates();
+      } catch (e) {
+        console.warn(e);
+      }
+      const m = this.merged;
+      if (m && m.loaded === loaded && m.templates.length === templates.length && m.templates.every((x, i) => x === templates[i])) return m.result;
+      const result = { ...loaded, items: [...loaded.items, ...templateEntities(templates)] };
+      this.merged = { loaded, templates, result };
+      return result;
+    });
+  }
+
+  private loadedEntities(): Promise<EntityLoad> {
     if (!this.entityLoad) {
       const load = Promise.all(
-        ENTITY_KINDS.map((kind) =>
+        LOADED_KINDS.map((kind) =>
           loadKind(this.source, kind).then(
             (items) => ({ kind, items, ok: true }),
             (error: unknown) => {
@@ -155,7 +232,7 @@ export class PaletteCache {
       this.entityLoad = load;
       // A complete failure (offline) is tried again next time.
       void load.then((r) => {
-        if (r.failed.length === ENTITY_KINDS.length && this.entityLoad === load) this.entityLoad = null;
+        if (r.failed.length === LOADED_KINDS.length && this.entityLoad === load) this.entityLoad = null;
       });
     }
     return this.entityLoad;

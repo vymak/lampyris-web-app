@@ -43,6 +43,11 @@ export interface TransactionTableProps {
   items: TransactionGroup[];
   /** More pages exist (sorting then covers only the loaded rows). */
   hasMore: boolean;
+  /**
+   * Loading every page for a sort over all transactions (the Firefly III API cannot sort them): the pages loaded and
+   * in all, whether it runs, and its start and stop. Without it the note only says what is sorted.
+   */
+  allPages?: { page: number; totalPages: number; loading: boolean; failed: boolean; load: () => void; stop: () => void };
   /** Changes with the filters: the selection is cleared. */
   filterKey: string;
   /** The row whose detail is open beside the table. */
@@ -71,9 +76,15 @@ const COLUMN_LABEL: Record<ColumnKey, string> = {
   tags: 'common_tags',
   amount: 'common_amount',
 };
+/**
+ * The most pages loaded to sort over all transactions (the API's page is 50 groups or fewer): a sort is meant for a
+ * filtered list, not the whole history.
+ */
+export const MAX_SORT_PAGES = 40;
+
 const SORTABLE: Partial<Record<ColumnKey, SortKey>> = { date: 'date', description: 'description', amount: 'amount' };
 
-export function TransactionTable({ items, hasMore, filterKey, current, stickyTop, empty }: TransactionTableProps) {
+export function TransactionTable({ items, hasMore, filterKey, current, stickyTop, empty, allPages }: TransactionTableProps) {
   const navigate = useNavigate();
   const source = useData();
   const snackbar = useSnackbar();
@@ -209,7 +220,24 @@ export function TransactionTable({ items, hasMore, filterKey, current, stickyTop
       {sort && items.length > 0 ? (
         <div className="txt-sortnote">
           <Icon icon="Info" size={18} />
-          <span className="grow">{hasMore ? t('web_table_sorted_note', rows.length) : t('web_table_sorted_note_all', rows.length)}</span>
+          <span className="grow" aria-live="polite">
+            {allPages?.loading
+              ? t('web_table_sort_loading', allPages.page, Math.min(allPages.totalPages, MAX_SORT_PAGES))
+              : !hasMore
+                ? t('web_table_sorted_note_all', rows.length)
+                : allPages && allPages.page >= MAX_SORT_PAGES
+                  ? t('web_table_sorted_note_capped', rows.length)
+                  : t('web_table_sorted_note', rows.length)}
+          </span>
+          {allPages?.loading ? (
+            <Button variant="text" onClick={allPages.stop}>
+              {t('web_table_bulk_stop')}
+            </Button>
+          ) : hasMore && allPages && allPages.page < MAX_SORT_PAGES ? (
+            <Button variant="text" icon={allPages.failed ? 'Refresh' : 'SwapVert'} onClick={allPages.load}>
+              {t(allPages.failed ? 'web_table_sort_all_retry' : 'web_table_sort_all')}
+            </Button>
+          ) : null}
           <Button variant="text" onClick={() => setSort(null)}>
             {t('web_table_sort_reset')}
           </Button>

@@ -6,6 +6,11 @@ import { readFileSync } from 'node:fs';
 import { expect, go, openDemo, test, title } from './demo';
 
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+/** The same day as the date field shows it in Czech ("18. 11. 2026"). */
+const shown = (daysAgo: number) => {
+  const [y, m, d] = iso(daysAgo).split('-').map(Number);
+  return new RegExp(`^${d}\\.\\s${m}\\.\\s${y}$`);
+};
 const czk = (value: number) => value.toFixed(2).replace('.', ',');
 
 test('an account is reconciled with a correction and its protocol is saved', async ({ page }, info) => {
@@ -38,7 +43,7 @@ test('an account is reconciled with a correction and its protocol is saved', asy
   await expect(title(page, 'Odsouhlasení účtu')).toHaveCount(0);
   await page.goBack();
   await expect(page.getByLabel('Konečný zůstatek na výpisu')).toHaveValue(czk(balance + 12.34));
-  await expect(page.getByLabel('Začátek výpisu')).toHaveValue(iso(30));
+  await expect(page.getByLabel('Začátek výpisu')).toHaveValue(shown(30));
   await expect(boxes.nth(1)).not.toBeChecked();
   await boxes.nth(1).check();
 
@@ -60,7 +65,8 @@ test('an account is reconciled with a correction and its protocol is saved', asy
   expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe('%PDF-');
 
   // The editor of a reconciled transaction warns.
-  await page.getByRole('button', { name: /^Otevřít transakci: / }).nth(1).click();
+  // In the statement's period (today's transactions after it are listed above it, not reconciled).
+  await page.getByRole('region', { name: 'V období výpisu' }).getByRole('button', { name: /^Otevřít transakci: / }).nth(1).click();
   await page.getByRole('button', { name: 'Upravit', exact: true }).first().click();
   await expect(page.getByText(/^Transakce je odsouhlasená s bankovním výpisem/)).toBeVisible();
   await page.goBack();

@@ -1,0 +1,8 @@
+{
+  "web_subs_detail_title": "Pravidelná platba",
+  "web_subs_payments": "Platby",
+  "web_subs_paid_since": "Zaplaceno od %1$s",
+  "web_subs_no_paid": "Od %1$s nebylo nic zaplaceno.",
+  "web_subs_upcoming_until": "Očekáváno do %1$s",
+  "web_subs_no_upcoming": "Do %1$s se žádná platba neočekává."
+}

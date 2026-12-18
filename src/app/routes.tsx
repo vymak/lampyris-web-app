@@ -33,8 +33,10 @@ const Categories = screen(() => import('@/screens/categories/CategoriesScreen'))
 const CategoryDetail = screen(() => import('@/screens/categories/CategoryDetailScreen'));
 const CategoryEditor = screen(() => import('@/screens/categories/CategoryEditorScreen'));
 const PiggyBanks = screen(() => import('@/screens/piggybanks/PiggyBanksScreen'));
+const PiggyBankDetail = screen(() => import('@/screens/piggybanks/PiggyBankDetailScreen'));
 const PiggyBankEditor = screen(() => import('@/screens/piggybanks/PiggyBankEditorScreen'));
 const Subscriptions = screen(() => import('@/screens/subscriptions/SubscriptionsScreen'));
+const SubscriptionDetail = screen(() => import('@/screens/subscriptions/SubscriptionDetailScreen'));
 const SubscriptionEditor = screen(() => import('@/screens/subscriptions/SubscriptionEditorScreen'));
 const Tags = screen(() => import('@/screens/tags/TagsScreen'));
 const TagDetail = screen(() => import('@/screens/tags/TagDetailScreen'));
@@ -167,6 +169,7 @@ export const shellRoutes: RouteObject[] = [
     element: <PiggyBanksLayout />,
     children: [
       { path: 'new', element: el(PiggyBankEditor) },
+      { path: ':piggyBankId', element: el(PiggyBankDetail) },
       { path: ':piggyBankId/edit', element: el(PiggyBankEditor) },
     ],
   },
@@ -175,6 +178,7 @@ export const shellRoutes: RouteObject[] = [
     element: <SubscriptionsLayout />,
     children: [
       { path: 'new', element: el(SubscriptionEditor) },
+      { path: ':subscriptionId', element: el(SubscriptionDetail) },
       { path: ':subscriptionId/edit', element: el(SubscriptionEditor) },
     ],
   },

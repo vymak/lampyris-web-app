@@ -11,6 +11,7 @@ import { useIsDesktop } from '../useMediaQuery';
 import { IconButton } from './Buttons';
 import { useHotkeys } from '../useHotkeys';
 import { isTypingTarget } from '../hotkeys';
+import { registerScreen } from '../screenContext';
 import { t } from '@/i18n/i18n';
 
 export type ScreenFrameKind = 'page' | 'master' | 'pane' | 'sheet';
@@ -125,6 +126,10 @@ export function Screen({ title, subtitle, onBack, onClose, actions, fab, wide, f
   const rootRef = useRef<HTMLDivElement>(null);
   const scrolled = useScrolledPast(4);
   useDocumentTitle(typeof title === 'string' ? title : null);
+  // What is on screen, for the AI chat side panel (src/ui/screenContext.ts).
+  const titleText = typeof title === 'string' ? title : null;
+  const subtitleText = typeof subtitle === 'string' ? subtitle : null;
+  useEffect(() => (titleText ? registerScreen(frame.kind, titleText, subtitleText) : undefined), [frame.kind, titleText, subtitleText]);
 
   // In the pane beside a list a screen also gets a Zavřít (X) at the end of its top bar that closes the pane; the back
   // arrow stays for steps inside the pane (e.g. a rule test opened from its editor). Editors have their own X there.

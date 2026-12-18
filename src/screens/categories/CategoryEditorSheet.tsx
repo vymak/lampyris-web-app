@@ -195,7 +195,7 @@ export function CategoryEditorSheet({
           <div className="row gap-16">
             <CircleIcon icon="Category" size={48} background="var(--primary-container)" color="var(--on-primary-container)" />
             <div className="grow stack" style={{ minWidth: 0 }}>
-              <span className="title-large">{t(isNew ? 'categories_editor_new_title' : 'categories_editor_edit_title')}</span>
+              <h2 className="title-large" style={{ margin: 0 }}>{t(isNew ? 'categories_editor_new_title' : 'categories_editor_edit_title')}</h2>
               <span className="body-medium on-surface-variant clamp-2">{category?.name ?? t('categories_editor_new_subtitle')}</span>
             </div>
           </div>

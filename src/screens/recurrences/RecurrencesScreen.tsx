@@ -154,7 +154,7 @@ function RecurrenceRow({ item, today, selected, onClick }: { item: RecurrenceIte
   else if (item.nextDate) status = { icon: 'Schedule', text: t('recur_next_occurrence', formatRelativeDays(item.nextDate, today), formatDateShort(item.nextDate)) };
   else status = { icon: 'Schedule', text: t('recur_no_upcoming') };
   return (
-    <button type="button" className={`recur-row${dimmed ? ' dimmed' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onClick} aria-label={`${r.title}, ${t('common_open_detail')}`}>
+    <button type="button" data-row className={`recur-row${dimmed ? ' dimmed' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onClick} aria-label={`${r.title}, ${t('common_open_detail')}`}>
       <span className="recur-row-content">
         <TransactionTypeIcon type={r.type} />
         <span className="recur-row-text">

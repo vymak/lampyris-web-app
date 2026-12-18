@@ -143,6 +143,7 @@ function GroupRow({
     <div className={`lp-list-item${selected ? ' selected' : ''}`} style={{ ...groupedRadius(index, count), padding: '0 4px 0 0', gap: 0 }}>
       <button
         type="button"
+        data-row
         className="row gap-16 grow"
         aria-current={selected ? 'true' : undefined}
         disabled={reordering}

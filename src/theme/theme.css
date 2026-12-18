@@ -280,3 +280,87 @@ a {
 @media (min-width: 1700px) {
   :root { --content-wide: 1560px; }
 }
+
+/*
+ * Accent colours (Settings → Barva, web only): html[data-accent] other than "lampyris" replaces the primary colours
+ * and tints the surfaces with one hue, generated in OKLCH so that every hue keeps the contrast of the others. The
+ * default "lampyris" keeps the exact Android colour schemes above. The amber secondary (the "Přidat" FABs) and the
+ * finance colours stay. .lp-accent-preview[data-accent] draws one hue in the picker without applying it.
+ */
+[data-accent='rose'] { --accent-h: 12; }
+[data-accent='orange'] { --accent-h: 50; }
+[data-accent='yellow'] { --accent-h: 88; }
+[data-accent='green'] { --accent-h: 150; }
+[data-accent='blue'] { --accent-h: 255; }
+[data-accent='violet'] { --accent-h: 300; }
+html:not([data-theme='light'])[data-accent]:not([data-accent='lampyris']),
+html:not([data-theme='light']) .lp-accent-preview[data-accent]:not([data-accent='lampyris']) {
+  --primary: oklch(0.80 0.14 var(--accent-h));
+  --on-primary: oklch(0.22 0.04 var(--accent-h));
+  --primary-container: oklch(0.40 0.09 var(--accent-h));
+  --on-primary-container: oklch(0.95 0.04 var(--accent-h));
+  --inverse-primary: oklch(0.50 0.12 var(--accent-h));
+  --secondary-container: oklch(0.35 0.05 var(--accent-h));
+  --on-secondary-container: oklch(0.93 0.04 var(--accent-h));
+  --tertiary-container: oklch(0.33 0.05 var(--accent-h));
+  --on-tertiary-container: oklch(0.92 0.04 var(--accent-h));
+  --background: oklch(0.20 0.02 var(--accent-h));
+  --on-background: oklch(0.95 0.015 var(--accent-h));
+  --surface: oklch(0.20 0.02 var(--accent-h));
+  --on-surface: oklch(0.95 0.015 var(--accent-h));
+  --surface-variant: oklch(0.29 0.028 var(--accent-h));
+  --on-surface-variant: oklch(0.77 0.03 var(--accent-h));
+  --inverse-surface: oklch(0.95 0.015 var(--accent-h));
+  --inverse-on-surface: oklch(0.29 0.028 var(--accent-h));
+  --outline: oklch(0.63 0.04 var(--accent-h));
+  --outline-variant: oklch(0.33 0.03 var(--accent-h));
+  --surface-container-lowest: oklch(0.17 0.016 var(--accent-h));
+  --surface-container-low: oklch(0.22 0.022 var(--accent-h));
+  --surface-container: oklch(0.245 0.025 var(--accent-h));
+  --surface-container-high: oklch(0.29 0.028 var(--accent-h));
+  --surface-container-highest: oklch(0.32 0.03 var(--accent-h));
+  --surface-bright: oklch(0.37 0.034 var(--accent-h));
+  --neutral: oklch(0.77 0.03 var(--accent-h));
+  --neutral-container: oklch(0.32 0.03 var(--accent-h));
+  --hero-gradient: radial-gradient(circle at 92% 8%, color-mix(in oklch, var(--primary) 22%, transparent), transparent 65%), linear-gradient(135deg, var(--primary-container), var(--surface-container-highest));
+}
+html[data-theme='light'][data-accent]:not([data-accent='lampyris']),
+html[data-theme='light'] .lp-accent-preview[data-accent]:not([data-accent='lampyris']) {
+  --primary: oklch(0.50 0.13 var(--accent-h));
+  --on-primary: #ffffff;
+  --primary-container: oklch(0.92 0.05 var(--accent-h));
+  --on-primary-container: oklch(0.25 0.06 var(--accent-h));
+  --inverse-primary: oklch(0.80 0.13 var(--accent-h));
+  --secondary-container: oklch(0.90 0.03 var(--accent-h));
+  --on-secondary-container: oklch(0.30 0.04 var(--accent-h));
+  --tertiary-container: oklch(0.91 0.03 var(--accent-h));
+  --on-tertiary-container: oklch(0.28 0.04 var(--accent-h));
+  --background: oklch(0.98 0.007 var(--accent-h));
+  --on-background: oklch(0.22 0.03 var(--accent-h));
+  --surface: oklch(0.98 0.007 var(--accent-h));
+  --on-surface: oklch(0.22 0.03 var(--accent-h));
+  --surface-variant: oklch(0.94 0.014 var(--accent-h));
+  --on-surface-variant: oklch(0.45 0.03 var(--accent-h));
+  --inverse-surface: oklch(0.28 0.03 var(--accent-h));
+  --inverse-on-surface: oklch(0.95 0.015 var(--accent-h));
+  --outline: oklch(0.60 0.03 var(--accent-h));
+  --outline-variant: oklch(0.87 0.015 var(--accent-h));
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: oklch(0.965 0.009 var(--accent-h));
+  --surface-container: oklch(0.95 0.011 var(--accent-h));
+  --surface-container-high: oklch(0.93 0.013 var(--accent-h));
+  --surface-container-highest: oklch(0.91 0.015 var(--accent-h));
+  --surface-bright: oklch(0.98 0.007 var(--accent-h));
+  --neutral: oklch(0.45 0.03 var(--accent-h));
+  --neutral-container: oklch(0.91 0.015 var(--accent-h));
+  --hero-gradient: radial-gradient(circle at 92% 8%, color-mix(in oklch, var(--primary) 18%, transparent), transparent 65%), linear-gradient(135deg, var(--primary-container), var(--surface-container-high));
+}
+/* The default hue in the picker while another one is applied: the Android colours. */
+html:not([data-theme='light']) .lp-accent-preview[data-accent='lampyris'] {
+  --primary: #00d4b2; --primary-container: #004f45; --surface-container-high: #133642; --surface-container-low: #0a242d;
+  --surface: #081e26; --on-surface-variant: #8fb5be; --outline-variant: #1a3e4c;
+}
+html[data-theme='light'] .lp-accent-preview[data-accent='lampyris'] {
+  --primary: #006d70; --primary-container: #c2f5ec; --surface-container-high: #e2edf0; --surface-container-low: #eef6f8;
+  --surface: #f4fafb; --on-surface-variant: #3e5e67; --outline-variant: #c2d7dd;
+}

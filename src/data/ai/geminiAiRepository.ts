@@ -324,7 +324,7 @@ export class GeminiAiRepository implements AiRepository {
     if (text.length > chat.MAX_MESSAGE_LENGTH) throw aiErrors.unreadable('message too long');
 
     const contents: JsonObject[] = chat.historyForNextMessage(history.contents);
-    contents.push(chat.userText(text));
+    contents.push(chat.userText(text, context.screen));
     const used: string[] = [];
     let thinking = receiptThinkingLevel(modelId);
     let round = 0;

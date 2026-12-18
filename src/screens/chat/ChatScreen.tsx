@@ -3,10 +3,14 @@
  * read-only tools over the current data source (server or demo). It opens from the dashboard's top bar, which offers
  * it only while an AI key and model are set. The conversation lives in a ChatSession that outlasts the screen (as the
  * Android ViewModel on the dashboard's back stack entry) and is kept in memory only.
+ *
+ * The parts below (intro, messages, input bar, consent) also make the desktop side panel (ChatPanel.tsx), which
+ * shares the same conversation; each question then carries a description of the screen beside it.
  */
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router';
 import { useAi, useAiSettings } from '@/app/ai';
+import { shownScreens } from '@/ui/screenContext';
 import { useData } from '@/app/data';
 import { paths } from '@/app/paths';
 import { aiErrorMessage, createChatToolbox } from '@/data/ai';
@@ -21,12 +25,13 @@ import { Chip } from '@/ui/components/Fields';
 import { Screen } from '@/ui/components/Screen';
 import { EmptyState } from '@/ui/components/States';
 import { ChatMarkdown } from './ChatMarkdown';
+import { describeScreen } from './chatScreenContext';
 import { ChatSession, MAX_MESSAGE_LENGTH, chatSessionFor, type ChatMessage, type ChatState } from './chatSession';
 import { CHAT_SUGGESTIONS, chatProgressText, chatToolsUsedText } from './chatTools';
 import './chat.css';
 
-export default function ChatScreen() {
-  const navigate = useNavigate();
+/** The conversation of the current data source, its state and whether the AI is set up. */
+export function useChatSession() {
   const ai = useAi();
   const settings = useAiSettings();
   const source = useData();
@@ -34,7 +39,12 @@ export default function ChatScreen() {
   const session = useMemo(() => chatSessionFor(source, () => createSession(ai, source)), [ai, source]);
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const modelName = settings.modelDisplayName?.trim() || settings.modelId;
-  const canSend = ready && !state.sending;
+  return { session, state, ready, modelName, canSend: ready && !state.sending };
+}
+
+export default function ChatScreen() {
+  const navigate = useNavigate();
+  const { session, state, ready, modelName, canSend } = useChatSession();
 
   return (
     <Screen
@@ -48,40 +58,66 @@ export default function ChatScreen() {
     >
       <div className="chat-page">
         <div className="chat-body">
-          {!ready ? (
-            <EmptyState
-              icon="KeyOff"
-              title={t('chat_title')}
-              message={t('chat_not_ready')}
-              action={
-                <Button variant="tonal" icon="Settings" onClick={() => void navigate(paths.settings())}>
-                  {t('common_settings')}
-                </Button>
-              }
-            />
-          ) : state.messages.length === 0 && !state.sending && state.error == null ? (
-            <ChatIntro modelName={modelName} canSend={canSend} onSuggestion={(text) => session.send(text)} />
-          ) : (
-            <ChatMessages state={state} onCancel={() => session.cancel()} onRetry={() => session.retry()} />
-          )}
+          <ChatBody session={session} state={state} ready={ready} modelName={modelName} canSend={canSend} />
         </div>
         {ready ? <ChatInputBar session={session} input={state.input} canSend={canSend} /> : null}
       </div>
-      {state.showConsent ? (
-        <ConfirmDialog
-          icon="Chat"
-          title={t('ai_chat_consent_title')}
-          text={t('ai_chat_consent_text')}
-          confirmLabel={t('ai_consent_agree')}
-          onConfirm={() => session.agreeConsent()}
-          onDismiss={() => session.dismissConsent()}
-        />
-      ) : null}
+      <ChatConsent session={session} state={state} />
     </Screen>
   );
 }
 
-/** A session for [source]: its toolbox, and the context of every question (today, primary currency, demo). */
+/** The not-set-up state, the intro with suggestions, or the messages. */
+export function ChatBody({
+  session, state, ready, modelName, canSend, scroller, extraSuggestions,
+}: {
+  session: ChatSession;
+  state: ChatState;
+  ready: boolean;
+  modelName: string | null;
+  canSend: boolean;
+  /** The panel's own scroll container (else the window). */
+  scroller?: RefObject<HTMLElement | null>;
+  /** Questions about the screen beside the panel, offered first. */
+  extraSuggestions?: { title: string; keys: string[] };
+}) {
+  const navigate = useNavigate();
+  if (!ready) {
+    return (
+      <EmptyState
+        icon="KeyOff"
+        title={t('chat_title')}
+        message={t('chat_not_ready')}
+        action={
+          <Button variant="tonal" icon="Settings" onClick={() => void navigate(paths.settings())}>
+            {t('common_settings')}
+          </Button>
+        }
+      />
+    );
+  }
+  if (state.messages.length === 0 && !state.sending && state.error == null) {
+    return <ChatIntro modelName={modelName} canSend={canSend} onSuggestion={(text) => session.send(text)} extra={extraSuggestions} />;
+  }
+  return <ChatMessages state={state} scroller={scroller} onCancel={() => session.cancel()} onRetry={() => session.retry()} />;
+}
+
+/** The one-time chat consent before the first question. */
+export function ChatConsent({ session, state }: { session: ChatSession; state: ChatState }) {
+  return state.showConsent ? (
+    <ConfirmDialog
+      icon="Chat"
+      title={t('ai_chat_consent_title')}
+      // Web: the side panel also sends what is open beside it (chatScreenContext.ts).
+      text={`${t('ai_chat_consent_text')}\n\n${t('web_chat_consent_screen')}`}
+      confirmLabel={t('ai_consent_agree')}
+      onConfirm={() => session.agreeConsent()}
+      onDismiss={() => session.dismissConsent()}
+    />
+  ) : null;
+}
+
+/** A session for [source]: its toolbox, and the context of every question (today, primary currency, demo, screen). */
 function createSession(ai: AiRepository, source: DataSource): ChatSession {
   // Read once; a failure is retried with the next question (the context then goes without a currency).
   let currencyCode: string | undefined;
@@ -96,7 +132,9 @@ function createSession(ai: AiRepository, source: DataSource): ChatSession {
           console.warn(e);
         }
       }
-      return { today: today(), currencyCode: currencyCode ?? null, demo: source.mode === 'demo' };
+      // What is open beside the side panel when the question is sent (null on the chat's own page).
+      const screen = describeScreen(window.location.pathname, window.location.search, shownScreens());
+      return { today: today(), currencyCode: currencyCode ?? null, demo: source.mode === 'demo', screen };
     },
   });
 }
@@ -108,32 +146,43 @@ function goBack(navigate: NavigateFunction, fallback: string): void {
   else void navigate(fallback, { replace: true });
 }
 
-function ChatIntro({ modelName, canSend, onSuggestion }: { modelName: string | null; canSend: boolean; onSuggestion: (text: string) => void }) {
+function ChatIntro({
+  modelName, canSend, onSuggestion, extra,
+}: { modelName: string | null; canSend: boolean; onSuggestion: (text: string) => void; extra?: { title: string; keys: string[] } }) {
+  const chip = (key: string) => {
+    const text = t(key);
+    // The sparkle marks a question that is sent on click (a bare outline reads as a passive tag).
+    return <Chip key={key} assist icon="AutoAwesome" label={text} disabled={!canSend} onClick={() => onSuggestion(text)} />;
+  };
+  const here = extra?.keys ?? [];
   return (
     <div className="chat-intro">
       <CircleIcon icon="AutoAwesome" size={80} background="var(--primary-container)" color="var(--on-primary-container)" />
       <h2 className="title-large chat-intro-title">{t('chat_empty_title')}</h2>
       <p className="body-medium chat-intro-text">{t('chat_empty_text')}</p>
       {modelName ? <p className="body-small chat-intro-model">{t('chat_empty_model', modelName)}</p> : null}
+      {here.length > 0 ? (
+        <>
+          <h3 className="label-large chat-intro-suggestions-label">{extra!.title}</h3>
+          <div className="chat-suggestions">{here.map(chip)}</div>
+        </>
+      ) : null}
       <h3 className="label-large chat-intro-suggestions-label">{t('chat_suggestions')}</h3>
-      <div className="chat-suggestions">
-        {CHAT_SUGGESTIONS.map((key) => {
-          const text = t(key);
-          // The sparkle marks a question that is sent on click (a bare outline reads as a passive tag).
-          return <Chip key={key} assist icon="AutoAwesome" label={text} disabled={!canSend} onClick={() => onSuggestion(text)} />;
-        })}
-      </div>
+      <div className="chat-suggestions">{(here.length > 0 ? CHAT_SUGGESTIONS.slice(0, 2) : CHAT_SUGGESTIONS).map(chip)}</div>
     </div>
   );
 }
 
-function ChatMessages({ state, onCancel, onRetry }: { state: ChatState; onCancel: () => void; onRetry: () => void }) {
+function ChatMessages({ state, scroller, onCancel, onRetry }: { state: ChatState; scroller?: RefObject<HTMLElement | null>; onCancel: () => void; onRetry: () => void }) {
   const first = useRef(true);
   // Keep the newest message in view, as the Android list does.
   useLayoutEffect(() => {
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: first.current ? 'auto' : 'smooth' });
+    const behavior = first.current ? 'auto' : 'smooth';
+    const el = scroller?.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+    else window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
     first.current = false;
-  }, [state.messages.length, state.sending, state.error != null]);
+  }, [state.messages.length, state.sending, state.error != null, scroller]);
   return (
     <div className="chat-messages">
       {state.messages.map((m) => (
@@ -171,7 +220,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   );
 }
 
-function ChatInputBar({ session, input, canSend }: { session: ChatSession; input: string; canSend: boolean }) {
+export function ChatInputBar({ session, input, canSend }: { session: ChatSession; input: string; canSend: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // Grows with the text up to five lines (max-height in chat.css), then scrolls.
   useLayoutEffect(() => {

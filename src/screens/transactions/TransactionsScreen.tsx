@@ -31,7 +31,7 @@ import { t } from '@/i18n/i18n';
 import { useIsDesktop } from '@/ui/useMediaQuery';
 import { focusFirstRow, rowArrowKeys } from '@/ui/listKeys';
 import { LIST_TYPES, buildSearchQuery, groupByDay, parseListType, type TransactionDay } from './transactionsList';
-import { TransactionTable } from './TransactionTable';
+import { MAX_SORT_PAGES, TransactionTable } from './TransactionTable';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -225,6 +225,14 @@ export default function TransactionsScreen() {
             <TransactionTable
               items={paged.items}
               hasMore={paged.hasMore}
+              allPages={{
+                page: paged.page,
+                totalPages: paged.totalPages,
+                loading: paged.loadingAll,
+                failed: !!paged.moreError,
+                load: () => paged.loadAll(MAX_SORT_PAGES),
+                stop: paged.stopLoadingAll,
+              }}
               filterKey={`${query}|${type}|${periodKey}`}
               current={selected}
               stickyTop={`calc(var(--bar-height) + ${filtersHeight}px)`}

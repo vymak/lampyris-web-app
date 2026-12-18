@@ -52,6 +52,7 @@ export default function TemplatesScreen() {
                 onClick={() => use(template)}
                 trailing={
                   <OverflowMenu
+                    label={t('web_templates_row_menu', template.name)}
                     items={[
                       { label: t('templates_rename'), icon: 'DriveFileRenameOutline', onClick: () => setRenaming(template.id) },
                       { label: t('common_delete'), icon: 'DeleteOutline', danger: true, onClick: () => setDeleting(template.id) },

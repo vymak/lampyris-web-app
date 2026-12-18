@@ -6,7 +6,9 @@
 import { useState } from 'react';
 import { Card } from '@/ui/components/Cards';
 import { Button, IconButton } from '@/ui/components/Buttons';
-import { TextField, Chip } from '@/ui/components/Fields';
+import { TextField } from '@/ui/components/Fields';
+import { HttpsHowTo } from '@/ui/components/HttpsHowTo';
+import { LanguageFlag } from '@/ui/components/LanguageFlag';
 import { InfoBanner } from '@/ui/components/Cards';
 import { ConfirmDialog } from '@/ui/components/Dialogs';
 import { Icon } from '@/ui/Icon';
@@ -95,9 +97,22 @@ export default function OnboardingScreen() {
     <div style={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', padding: '32px 16px 48px' }}>
       <div className="stack gap-16" style={{ width: '100%', maxWidth: 520 }}>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <div className="lp-chips">
+          {/* The language as small flags, each named in its own language. */}
+          <div className="lp-flag-switch" role="radiogroup" aria-label={t('settings_language')}>
             {LANGUAGES.map((l) => (
-              <Chip key={l.tag} label={l.endonym} selected={language() === l.tag} onClick={() => language() !== l.tag && setLanguage(l.tag)} />
+              <button
+                key={l.tag}
+                type="button"
+                role="radio"
+                aria-checked={language() === l.tag}
+                aria-label={l.endonym}
+                title={l.endonym}
+                lang={l.tag}
+                className="lp-flag-btn"
+                onClick={() => language() !== l.tag && setLanguage(l.tag)}
+              >
+                <LanguageFlag lang={l.tag} size={28} />
+              </button>
             ))}
           </div>
         </div>
@@ -148,7 +163,7 @@ export default function OnboardingScreen() {
               <InfoBanner tone="warning" title={t('onboarding_cleartext_public_title')} text={t('common_warning_cleartext')} />
             ) : null}
 
-            {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} /> : null}
+            {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} action={<HttpsHowTo />} /> : null}
 
             <TextField
               label={t('onboarding_token_label')}

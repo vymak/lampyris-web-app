@@ -22,6 +22,9 @@ import { paths } from './paths';
 // Quick search (Ctrl+K) and keyboard shortcuts (src/screens/palette).
 import { CommandLayer } from '@/screens/palette/CommandLayer';
 import { DrawerSearchButton } from '@/screens/palette/SearchButtons';
+// The AI chat as a side panel beside every page (desktop, src/screens/chat).
+import { ChatPanel } from '@/screens/chat/ChatPanel';
+import { toggleChatPanel, useChatPanelOpen } from '@/screens/chat/chatPanelStore';
 
 interface Destination {
   path: string;
@@ -167,6 +170,7 @@ function Drawer({ pathname }: { pathname: string }) {
               </div>
             ) : null}
             {group.items.map((item) => {
+              if (item.key === 'chat') return <DrawerChatToggle key={item.key} item={item} />;
               const selected = drawerItemSelected(item, pathname);
               return (
                 <Link key={item.key} to={item.path} className="lp-drawer-item" aria-current={selected ? 'page' : undefined}>
@@ -179,6 +183,17 @@ function Drawer({ pathname }: { pathname: string }) {
         ))}
       </div>
     </nav>
+  );
+}
+
+/** "Chat s AI" in the drawer opens and closes the side panel instead of leaving the page. */
+function DrawerChatToggle({ item }: { item: DrawerItem }) {
+  const open = useChatPanelOpen();
+  return (
+    <button type="button" className="lp-drawer-item" aria-pressed={open} title={t('web_chat_panel_open')} onClick={toggleChatPanel}>
+      <Icon icon={item.icon} />
+      <span className="ellipsis">{item.label}</span>
+    </button>
   );
 }
 
@@ -231,6 +246,10 @@ export function AppShell({ routes, sheetRoutes }: AppShellProps) {
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
   const sheetFrame = useMemo<ScreenFrame>(() => ({ kind: 'sheet', scroller: sheetEl }), [sheetEl]);
   const sheetOpen = background != null;
+  // The chat panel: desktop only, with the AI set up, not beside the chat's own page.
+  const aiReady = useAiReady();
+  const chatWanted = useChatPanelOpen();
+  const chatOpen = desktop && aiReady && chatWanted && pathname !== paths.chat();
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -242,7 +261,7 @@ export function AppShell({ routes, sheetRoutes }: AppShellProps) {
   }, [sheetOpen]);
 
   return (
-    <div className={`lp-shell${topLevel ? '' : ' no-nav'}`}>
+    <div className={`lp-shell${topLevel ? '' : ' no-nav'}${chatOpen ? ' chat-open' : ''}`}>
       <nav className="lp-rail" aria-label="Lampyris" inert={sheetOpen || undefined}>
         <img className="lp-rail-logo" src="/icon-192.png" alt="Lampyris" />
         {items.map((d) => {
@@ -280,6 +299,11 @@ export function AppShell({ routes, sheetRoutes }: AppShellProps) {
           );
         })}
       </nav>
+      {chatOpen ? (
+        <div className="lp-chat-panel-host" inert={sheetOpen || undefined} aria-hidden={sheetOpen || undefined}>
+          <ChatPanel />
+        </div>
+      ) : null}
       {sheetOpen ? (
         <div
           className="lp-side-sheet-scrim"

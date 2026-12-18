@@ -2,7 +2,7 @@
   "web_table_col_counterparty": "Protistrana",
   "web_table_select_all": "Vybrat všechny načtené transakce",
   "web_table_select_row": "Vybrat: %1$s",
-  "web_table_sorted_note": "Řazení platí jen pro načtené transakce (%1$d). Starší se zařadí, jakmile se při posouvání načtou.",
+  "web_table_sorted_note": "Seřazeny jsou jen načtené transakce (%1$d). Server transakce řadit neumí, ostatní je potřeba nejdřív načíst.",
   "web_table_sorted_note_all": "Seřazeny jsou všechny transakce podle filtrů (%1$d).",
   "web_table_sort_reset": "Výchozí pořadí",
   "web_table_cell_edit": "%1$s: %2$s",
@@ -59,5 +59,9 @@
   "web_table_reason_cancelled": "zastaveno před zpracováním",
   "web_table_bulk_failed": "Hromadná úprava selhala: %1$s",
   "web_table_bulk_category_remove": "Odebrat kategorii",
-  "web_table_bulk_budget_remove": "Odebrat rozpočet"
+  "web_table_bulk_budget_remove": "Odebrat rozpočet",
+  "web_table_sort_all": "Seřadit všechny",
+  "web_table_sort_all_retry": "Načíst znovu",
+  "web_table_sort_loading": "Načítám všechny transakce, strana %1$d z %2$d…",
+  "web_table_sorted_note_capped": "Seřazeno je prvních %1$d transakcí, víc se pro řazení nenačítá. Zužte filtr, třeba období."
 }

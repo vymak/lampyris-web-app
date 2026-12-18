@@ -310,7 +310,7 @@ function LimitedBudgetRow({ row, selected, onClick, onEditLimit }: { row: Budget
   const remaining = remainingRaw ? (overspent ? remainingRaw.abs() : remainingRaw) : null;
   const percent = formatPercent(fraction * 100);
   return (
-    <div className="lpb-row lpb-row-limited" role="button" tabIndex={0} aria-current={selected ? 'true' : undefined} onClick={onClick} onKeyDown={activateOnKey(onClick)}>
+    <div className="lpb-row lpb-row-limited" role="button" tabIndex={0} data-row aria-current={selected ? 'true' : undefined} onClick={onClick} onKeyDown={activateOnKey(onClick)}>
       <div className="row gap-12">
         <span className="title-medium grow ellipsis">{row.name}</span>
         <div className="stack" style={{ alignItems: 'flex-end' }}>
@@ -351,6 +351,7 @@ function SimpleBudgetRow({ row, selected, onClick, onSetLimit, inactive }: { row
       className={`lpb-row lpb-row-simple${onSetLimit ? ' with-chip' : ''}${inactive ? ' inactive' : ''}`}
       role="button"
       tabIndex={0}
+      data-row
       aria-current={selected ? 'true' : undefined}
       onClick={onClick}
       onKeyDown={activateOnKey(onClick)}

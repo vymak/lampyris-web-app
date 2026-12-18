@@ -198,6 +198,12 @@ export interface ChatContext {
   today: LocalDate;
   currencyCode?: string | null;
   demo?: boolean;
+  /**
+   * What the user has open in the app (web: the chat side panel), described in the UI language, e.g. "obrazovka
+   * „Účty“, vedle ní otevřený detail „Běžný účet“ [/accounts/3]". Names in it come from the user's records, so it goes
+   * into the user's turn as a marked note (chatRequests.userText), never into the system instruction.
+   */
+  screen?: string | null;
 }
 
 export interface ChatAnswer {

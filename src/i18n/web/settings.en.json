@@ -9,5 +9,14 @@
   "web_settings_ai_error_title_blocked": "Google didn't process the request",
   "web_settings_ai_error_title_unreadable": "Unreadable answer",
   "web_settings_ai_error_title_server": "Google AI service error",
-  "web_settings_ai_error_title_storage": "AI settings not saved"
+  "web_settings_ai_error_title_storage": "AI settings not saved",
+  "web_accent_title": "Colour",
+  "web_accent_text": "The colour of buttons, highlights and backgrounds, in the light and the dark theme.",
+  "web_accent_lampyris": "Lampyris",
+  "web_accent_rose": "Rose",
+  "web_accent_orange": "Orange",
+  "web_accent_yellow": "Yellow",
+  "web_accent_green": "Green",
+  "web_accent_blue": "Blue",
+  "web_accent_violet": "Violet"
 }

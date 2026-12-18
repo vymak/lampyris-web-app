@@ -64,7 +64,7 @@ export function ShareBar({ share, color }: { share: number; color: string }) {
 /** A ranked category: avatar in its chart colour, name, amount, a share bar and the share in percent. */
 export function CategoryRankRow({ row, color, index, count, onClick, selected }: { row: CategoryRow; color: string; index: number; count: number; onClick: () => void; selected?: boolean }) {
   return (
-    <button type="button" className="lp-list-item" aria-current={selected ? 'true' : undefined} onClick={onClick} style={{ ...groupedRadius(index, count), padding: '14px 20px 14px 16px', alignItems: 'center' }}>
+    <button type="button" data-row className="lp-list-item" aria-current={selected ? 'true' : undefined} onClick={onClick} style={{ ...groupedRadius(index, count), padding: '14px 20px 14px 16px', alignItems: 'center' }}>
       <InitialAvatar name={row.name} color={color} />
       <span className="grow stack" style={{ minWidth: 0 }}>
         <span className="row gap-12">
@@ -84,7 +84,7 @@ export function CategoryRankRow({ row, color, index, count, onClick, selected }:
 /** A category without activity in the period: dimmed name and a chevron. */
 export function InactiveCategoryRow({ row, index, count, onClick, selected }: { row: CategoryRow; index: number; count: number; onClick: () => void; selected?: boolean }) {
   return (
-    <button type="button" className="lp-list-item" aria-current={selected ? 'true' : undefined} onClick={onClick} style={{ ...groupedRadius(index, count), minHeight: 56, padding: '8px 12px 8px 16px' }}>
+    <button type="button" data-row className="lp-list-item" aria-current={selected ? 'true' : undefined} onClick={onClick} style={{ ...groupedRadius(index, count), minHeight: 56, padding: '8px 12px 8px 16px' }}>
       <span className="row gap-16 grow" style={{ opacity: 0.6, minWidth: 0 }}>
         <InitialAvatar name={row.name} color="var(--secondary-container)" textColor="var(--on-secondary-container)" size={32} />
         <span className="grow ellipsis body-large">{row.name}</span>

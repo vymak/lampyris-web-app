@@ -2,9 +2,10 @@
  * Form controls in the Material 3 outlined style: TextField, SelectField, AutocompleteField, Switch/SwitchRow,
  * Chip, SegmentedButtons, SearchField.
  */
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Icon, type IconName } from '../Icon';
 import { IconButton } from './Buttons';
+import { DateField } from './DateField';
 import { t } from '@/i18n/i18n';
 
 interface FieldFrameProps {
@@ -19,17 +20,19 @@ interface FieldFrameProps {
   className?: string;
   /** Background behind the floating label (the container the field sits on). */
   labelBackground?: string;
+  /** The outlined box (a popup such as the date picker's calendar anchors to it). */
+  boxRef?: Ref<HTMLDivElement>;
   children: (id: string, describedBy: string | undefined) => ReactNode;
 }
 
-function FieldFrame({ label, leadingIcon, trailing, trailingText, supportingText, error, filled, disabled, className, labelBackground, children }: FieldFrameProps) {
+export function FieldFrame({ label, leadingIcon, trailing, trailingText, supportingText, error, filled, disabled, className, labelBackground, boxRef, children }: FieldFrameProps) {
   const id = useId();
   const supportId = `${id}-support`;
   const support = error || supportingText;
   const classes = ['lp-field', leadingIcon ? 'has-leading' : '', filled ? 'filled' : '', error ? 'error' : '', disabled ? 'disabled' : '', className ?? ''].filter(Boolean).join(' ');
   return (
     <div className={classes} style={labelBackground ? ({ '--field-bg': labelBackground } as React.CSSProperties) : undefined}>
-      <div className="lp-field-box">
+      <div className="lp-field-box" ref={boxRef}>
         {leadingIcon ? (
           <span className="lp-field-leading">
             <Icon icon={leadingIcon} />
@@ -66,9 +69,14 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   labelBackground?: string;
 }
 
-export function TextField({ label, value, onChange, leadingIcon, trailing, suffix, supportingText, error, disabled, className, labelBackground, placeholder, onFocus, onBlur, ...rest }: TextFieldProps) {
+/** A text field; type="date" is the app's own date field with a calendar (DateField), not the browser's. */
+export function TextField(props: TextFieldProps) {
+  return props.type === 'date' ? <DateField {...props} /> : <PlainTextField {...props} />;
+}
+
+function PlainTextField({ label, value, onChange, leadingIcon, trailing, suffix, supportingText, error, disabled, className, labelBackground, placeholder, onFocus, onBlur, ...rest }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
-  const filled = value !== '' || focused || !!placeholder || rest.type === 'date' || rest.type === 'time';
+  const filled = value !== '' || focused || !!placeholder || rest.type === 'time';
   return (
     <FieldFrame label={label} leadingIcon={leadingIcon} trailing={trailing} trailingText={suffix} supportingText={supportingText} error={error} filled={filled} disabled={disabled} className={className} labelBackground={labelBackground}>
       {(id, describedBy) => (

@@ -8,9 +8,12 @@ import { isTypingTarget, moveIndex } from './hotkeys';
 /** A row: a table row of the transaction table or a list item button. */
 export const ROW_SELECTOR = 'tr.txt-row, .lp-list > .lp-list-item';
 
+/** The main button of a row of the other lists (accounts, budgets, rules …), marked with data-row. */
+export const LIST_ROW_SELECTOR = '[data-row]';
+
 /** The element of [row] that takes the focus: the row itself when it is a button, else its "open" button. */
 function focusTarget(row: Element): HTMLElement | null {
-  if (row.matches('button, a[href]')) return row as HTMLElement;
+  if (row.matches('button, a[href], [tabindex]')) return (row as HTMLElement).matches(':disabled') ? null : (row as HTMLElement);
   return row.querySelector<HTMLElement>('.txt-open, button, a[href]');
 }
 

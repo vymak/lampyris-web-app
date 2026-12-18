@@ -3,7 +3,8 @@
  * SubscriptionEditorViewModel.kt). Close (X) asks before discarding changes. A new subscription can also get a rule
  * that links matching transactions to it automatically (Firefly III never does that by itself): first active rule
  * group, or a new one when there is none. Stored frequencies the API cannot take back (e.g. "daily") must be changed.
- * On desktop (web only) it opens in the pane beside the list, which clears after a save or delete.
+ * On desktop (web only) it opens in the pane beside the list; a save shows the subscription's detail there, a delete
+ * clears the pane.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -149,10 +150,13 @@ function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undef
     allowLeave();
     exit.close(paths.subscriptions());
   };
-  /** After a save: a subscription has no detail, so beside the list the pane clears. */
-  const leaveSaved = () => {
+  /**
+   * After a save: the detail is web only (Android has none), so beside the list, or when the editor came from it, the
+   * saved subscription's detail follows; narrower the editor simply goes back to the list.
+   */
+  const leaveSaved = (savedId: string) => {
     allowLeave();
-    exit.saved(null, paths.subscriptions());
+    exit.saved(exit.split || exit.fromDetail ? paths.subscription(savedId) : null, paths.subscriptions());
   };
   const requestClose = () => {
     if (busy) return;
@@ -245,8 +249,10 @@ function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undef
     setServerErrors({});
     setSaving(true);
     try {
+      let savedId: string;
       if (!subscriptionId) {
         const created = await source.management.createSubscription(draft);
+        savedId = created.id;
         if (form.createRule) {
           const request: MatchingRuleRequest = {
             subscriptionName: created.name.trim() ? created.name : draft.name,
@@ -265,10 +271,10 @@ function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undef
           }
         }
       } else {
-        await source.management.updateSubscription(subscriptionId, draft);
+        savedId = (await source.management.updateSubscription(subscriptionId, draft)).id;
       }
       // "saving" stays on: the screen closes and must not accept a second click meanwhile.
-      leaveSaved();
+      leaveSaved(savedId);
     } catch (e) {
       if (isFireflyError(e) && e.kind === 'validation') handleValidation(e, form.fixedAmount);
       else {
@@ -287,7 +293,7 @@ function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undef
       await createMatchingRule(request);
       setRuleFailure(null);
       setSaving(true);
-      leaveSaved();
+      leaveSaved(failure.subscriptionId);
     } catch (error) {
       setRuleFailure({ ...failure, error, retrying: false });
     }
@@ -295,9 +301,10 @@ function SubscriptionEditor({ subscriptionId }: { subscriptionId: string | undef
 
   const skipRule = () => {
     if (!ruleFailure || ruleFailure.retrying) return;
+    const savedId = ruleFailure.subscriptionId;
     setRuleFailure(null);
     setSaving(true);
-    leaveSaved();
+    leaveSaved(savedId);
   };
 
   // ---- Delete ----

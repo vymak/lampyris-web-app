@@ -43,9 +43,12 @@ export const paths = {
   newCategory: () => '/categories/new',
   editCategory: (categoryId: string) => `/categories/${id(categoryId)}/edit`,
   piggyBanks: () => '/piggy-banks',
+  /** A piggy bank's read-only detail (web only: on Android its card holds everything). Same for a subscription. */
+  piggyBank: (piggyBankId: string) => `/piggy-banks/${id(piggyBankId)}`,
   newPiggyBank: () => '/piggy-banks/new',
   editPiggyBank: (piggyBankId: string) => `/piggy-banks/${id(piggyBankId)}/edit`,
   subscriptions: () => '/subscriptions',
+  subscription: (subscriptionId: string) => `/subscriptions/${id(subscriptionId)}`,
   newSubscription: () => '/subscriptions/new',
   editSubscription: (subscriptionId: string) => `/subscriptions/${id(subscriptionId)}/edit`,
   tags: () => '/tags',

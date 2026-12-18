@@ -1,0 +1,10 @@
+{
+  "web_date_choose": "Choose date",
+  "web_date_prev_month": "Previous month",
+  "web_date_next_month": "Next month",
+  "web_date_choose_year": "%1$s, choose year",
+  "web_date_year": "Year",
+  "web_date_format": "mm/dd/yyyy",
+  "web_date_rejected_kept": "\"%1$s\" is not a valid date; %2$s is kept.",
+  "web_date_rejected": "\"%1$s\" is not a valid date. Enter it like %2$s."
+}

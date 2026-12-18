@@ -14,6 +14,7 @@ import { Icon } from '@/ui/Icon';
 import { BottomSheet } from '@/ui/components/Dialogs';
 import { Button, IconButton } from '@/ui/components/Buttons';
 import { CircleIcon, InfoBanner } from '@/ui/components/Cards';
+import { HttpsHowTo } from '@/ui/components/HttpsHowTo';
 import { TextField } from '@/ui/components/Fields';
 import {
   AI_STUDIO_KEY_URL, type AiSheetMode, type AiSheetState, KEY_FIELD_TEXT, MAX_AI_KEY_LENGTH, aiKeyFieldMessage, backToKey, initialSheet,
@@ -173,7 +174,7 @@ function KeyStep({ sheet, setSheet, onVerify, onCancel }: { sheet: AiSheetState;
         {t('ai_open_studio_button')}
         <Icon icon="OpenInNew" size={18} />
       </a>
-      {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" text={t('web_insecure_ai_key')} /> : null}
+      {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" text={t('web_insecure_ai_key')} action={<HttpsHowTo />} /> : null}
       <TextField
         label={t('ai_key_label')}
         value={sheet.key}

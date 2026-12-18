@@ -207,7 +207,7 @@ function AccountRow({ account, primaryCurrency, selected, onClick }: { account: 
   const subtitle = accountRowSubtitle(account);
   const inPrimary = account.balanceInPrimary;
   return (
-    <button type="button" className={`lpa-row${account.active ? '' : ' inactive'}`} aria-current={selected ? 'true' : undefined} onClick={onClick}>
+    <button type="button" data-row className={`lpa-row${account.active ? '' : ' inactive'}`} aria-current={selected ? 'true' : undefined} onClick={onClick}>
       <AccountTypeIcon type={account.type} role={account.role} liabilityType={account.liabilityType} size={44} />
       <span className="lpa-row-text">
         <span className="title-medium ellipsis">{account.name}</span>

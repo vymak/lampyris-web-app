@@ -4,8 +4,9 @@
  * list sorted by the next payment. Expanding a row shows the payments of the period (clicking one opens its
  * transaction) and an "Upravit" button; the FAB creates a new one.
  *
- * Desktop (web only): the editor opens in the pane beside the list (MasterDetail). A click on a row opens its editor
- * there and expands the row (its payments stay in the list); a second click on the open row collapses it.
+ * Desktop (web only): details and editors open in the pane beside the list (MasterDetail). A click on a row opens its
+ * read-only detail there and expands the row (its payments stay in the list); a second click on the open row
+ * collapses it. The row's "Upravit" button opens the editor.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -51,8 +52,8 @@ export default function SubscriptionsScreen() {
 
   const toggle = (id: string) => {
     if (split && id !== selected) {
-      // Desktop: the row's editor opens beside the list and the row shows its payments.
-      navigate(paths.editSubscription(id));
+      // Desktop: the row's detail opens beside the list and the row shows its payments.
+      navigate(paths.subscription(id));
       setExpanded((prev) => new Set(prev).add(id));
       return;
     }

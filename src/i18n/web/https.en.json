@@ -1,0 +1,10 @@
+{
+  "web_https_howto": "How to turn on HTTPS",
+  "web_https_why": "The browser encrypts stored data only on a page opened over HTTPS (or on localhost). Put a reverse proxy with a certificate in front of the Lampyris container:",
+  "web_https_step_name": "Choose the name the app will be reached at (for example lampyris.example.com) and point it to the machine running the proxy.",
+  "web_https_step_caddy": "Caddy is the simplest: it gets and renews the Let's Encrypt certificate itself. The whole Caddyfile:",
+  "web_https_step_other": "Another proxy (nginx, Traefik, Nginx Proxy Manager) needs a certificate and the X-Forwarded-Proto header. An example for nginx:",
+  "web_https_step_port": "Then let only the proxy reach the container port (%1$s), for example \"127.0.0.1:8090:8080\" in docker-compose.yml, so the proxy cannot be bypassed.",
+  "web_https_step_open": "Open the app at the new https:// address and sign in again: the token is stored encrypted. Sign out at the old address so that nothing stays there unencrypted.",
+  "web_https_local": "At home without a domain of your own, Tailscale (tailscale serve) or a certificate from your own certificate authority that your devices trust works too."
+}

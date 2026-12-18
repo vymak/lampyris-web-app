@@ -7,7 +7,7 @@ import { appRoutes } from './routes';
 import { DataProvider } from './data';
 import { SnackbarProvider } from '@/ui/components/Snackbar';
 import { LoadingState } from '@/ui/components/States';
-import { useSettings, loadCredentials, signOut, type Credentials, type ThemeMode } from '@/data/settings';
+import { useSettings, loadCredentials, signOut, type Credentials, type ThemeMode, type AccentColor } from '@/data/settings';
 import { fetchServerConfig, type ApiConfig } from '@/data/api/http';
 import { demoDataSource, serverDataSource } from '@/data/dataSource';
 import type { DataSource } from '@/domain/repository';
@@ -30,18 +30,22 @@ export function useWebConfig(): WebConfig {
   return useContext(ConfigContext);
 }
 
-function useApplyTheme(mode: ThemeMode) {
+function useApplyTheme(mode: ThemeMode, accent: AccentColor) {
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const dark = mode === 'dark' || (mode === 'system' && media.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#081e26' : '#f4fafb');
+      const root = document.documentElement;
+      root.dataset.theme = dark ? 'dark' : 'light';
+      root.dataset.accent = accent;
+      // The browser's bar takes the page background (with an accent, as computed from theme.css).
+      const background = accent === 'lampyris' ? (dark ? '#081e26' : '#f4fafb') : getComputedStyle(root).getPropertyValue('--background').trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background || (dark ? '#081e26' : '#f4fafb'));
     };
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
-  }, [mode]);
+  }, [mode, accent]);
 }
 
 function ConnectedApp({ source }: { source: DataSource }) {
@@ -55,7 +59,7 @@ function ConnectedApp({ source }: { source: DataSource }) {
 
 export function App() {
   const settings = useSettings();
-  useApplyTheme(settings.themeMode);
+  useApplyTheme(settings.themeMode, settings.accentColor ?? 'lampyris');
   const [config, setConfig] = useState<WebConfig | null>(null);
   const [credentials, setCredentials] = useState<Credentials | null | undefined>(undefined);
 

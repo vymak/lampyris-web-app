@@ -15,6 +15,8 @@ import { addDays } from '@/lib/dates';
 import { updateSettings, useSettings } from '@/data/settings';
 import { Fab, IconButton } from '@/ui/components/Buttons';
 import { Screen } from '@/ui/components/Screen';
+import { useIsDesktop } from '@/ui/useMediaQuery';
+import { toggleChatPanel } from '@/screens/chat/chatPanelStore';
 import { useSnackbar } from '@/ui/components/Snackbar';
 import { loadWithdrawals, addMonthsTo, monthEnd, monthOfDate, monthStart } from '@/screens/spending/spendingDays';
 import { paceIsEmpty, spendingPaceData, type SpendingPaceData } from '@/screens/spending/spendingPace';
@@ -50,6 +52,7 @@ export default function DashboardScreen() {
   const snackbar = useSnackbar();
   const settings = useSettings();
   const aiReady = useAiReady();
+  const desktop = useIsDesktop();
   const today = useToday();
   const month = monthOfDate(today);
   const start = monthStart(month);
@@ -172,7 +175,7 @@ export default function DashboardScreen() {
         <>
           {/* Quick search (web only): the palette also on phones and tablets. */}
           <PaletteSearchButton />
-          {aiReady ? <IconButton icon="AutoAwesome" label={t('dashboard_open_chat')} tone="on-surface" onClick={() => navigate(paths.chat())} /> : null}
+          {aiReady ? <IconButton icon="AutoAwesome" label={t('dashboard_open_chat')} tone="on-surface" onClick={() => (desktop ? toggleChatPanel() : navigate(paths.chat()))} /> : null}
           <IconButton
             icon={hide ? 'VisibilityOff' : 'Visibility'}
             label={t(hide ? 'common_show_amounts' : 'common_hide_amounts')}

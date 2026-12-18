@@ -107,7 +107,7 @@ export function SubscriptionCard({
   onToggle: () => void;
   onOpenTransaction: (transactionId: string) => void;
   onEdit?: () => void;
-  /** Desktop (web only): its editor is open beside the list. */
+  /** Desktop (web only): its detail or editor is open beside the list. */
   selected?: boolean;
 }) {
   const s = item.subscription;
@@ -116,6 +116,7 @@ export function SubscriptionCard({
     <div className="lp-card" aria-current={selected ? 'true' : undefined} style={{ background: 'var(--surface-container-low)' }}>
       <button
         type="button"
+        data-row
         onClick={onToggle}
         aria-expanded={expanded}
         aria-label={`${s.name}, ${t(expanded ? 'common_collapse' : 'common_expand')}`}
@@ -144,14 +145,14 @@ export function SubscriptionCard({
   );
 }
 
-function LetterAvatar({ name, muted }: { name: string; muted: boolean }) {
+export function LetterAvatar({ name, muted, size = 44 }: { name: string; muted: boolean; size?: number }) {
   const accent = muted ? 'var(--on-surface-variant)' : CHART_PALETTE[stableColorIndex(name, CHART_PALETTE.length)];
   const letter = [...name.trim()].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? '?';
   return (
     <span
       aria-hidden
       className="title-medium"
-      style={{ width: 44, height: 44, borderRadius: 22, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', color: accent, background: `color-mix(in srgb, ${accent} 16%, transparent)` }}
+      style={{ width: size, height: size, borderRadius: size / 2, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', color: accent, background: `color-mix(in srgb, ${accent} 16%, transparent)` }}
     >
       {letter}
     </span>
@@ -159,7 +160,7 @@ function LetterAvatar({ name, muted }: { name: string; muted: boolean }) {
 }
 
 /** The amount, or "449,00–520,00 Kč" when the minimum and maximum differ; masked while amounts are hidden. */
-function SubscriptionAmount({ subscription, className, color }: { subscription: Subscription; className?: string; color?: string }) {
+export function SubscriptionAmount({ subscription, className, color }: { subscription: Subscription; className?: string; color?: string }) {
   const hidden = useHideAmounts();
   if (subscription.amountMin.eq(subscription.amountMax)) {
     return <MoneyText amount={subscription.amountMax} currency={subscription.currency} className={className} color={color} />;
@@ -180,7 +181,7 @@ const CHIP_STYLES: Record<SubscriptionStatus, { background: string; color: strin
 };
 
 /** The status of the period; an expected payment that is [dueSoon] uses the warning colours instead of neutral ones. */
-function StatusChip({ status, dueSoon }: { status: SubscriptionStatus; dueSoon: boolean }) {
+export function StatusChip({ status, dueSoon }: { status: SubscriptionStatus; dueSoon: boolean }) {
   const base = CHIP_STYLES[status];
   const style: CSSProperties = {
     display: 'inline-flex',
@@ -263,7 +264,7 @@ function DetailsHeader({ text }: { text: string }) {
   );
 }
 
-function PaidDateRow({ paid, onOpenTransaction }: { paid: PaidDate; onOpenTransaction: (id: string) => void }) {
+export function PaidDateRow({ paid, onOpenTransaction }: { paid: PaidDate; onOpenTransaction: (id: string) => void }) {
   const groupId = paid.transactionGroupId;
   const content = (
     <>
@@ -284,7 +285,7 @@ function PaidDateRow({ paid, onOpenTransaction }: { paid: PaidDate; onOpenTransa
   );
 }
 
-function ExpectedDateRow({ date, today }: { date: LocalDate; today: LocalDate }) {
+export function ExpectedDateRow({ date, today }: { date: LocalDate; today: LocalDate }) {
   const overdue = date < today;
   return (
     <div className="row" style={{ minHeight: 44, padding: '0 4px' }}>
@@ -295,7 +296,7 @@ function ExpectedDateRow({ date, today }: { date: LocalDate; today: LocalDate })
   );
 }
 
-function FactRow({ label, value }: { label: string; value: string }) {
+export function FactRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="row" style={{ padding: '4px 4px', gap: 12 }}>
       <span className="body-medium on-surface-variant grow">{label}</span>

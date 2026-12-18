@@ -1,0 +1,8 @@
+{
+  "web_subs_detail_title": "Subscription",
+  "web_subs_payments": "Payments",
+  "web_subs_paid_since": "Paid since %1$s",
+  "web_subs_no_paid": "Nothing paid since %1$s.",
+  "web_subs_upcoming_until": "Expected until %1$s",
+  "web_subs_no_upcoming": "No payment is expected until %1$s."
+}

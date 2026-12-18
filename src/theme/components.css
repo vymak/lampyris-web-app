@@ -473,3 +473,114 @@ html[data-theme='light'] .lp-field input[type='time']::-webkit-calendar-picker-i
 @keyframes lp-shimmer { to { transform: translateX(100%); } }
 @keyframes lp-spin { to { transform: rotate(360deg); } }
 @keyframes lp-indeterminate { 0% { left: -40%; } 100% { left: 100%; } }
+
+/* An expandable how-to inside a banner (HttpsHowTo). */
+.lp-howto { margin-top: 8px; }
+.lp-howto-summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; font-weight: 600; font-size: 14px;
+  list-style: none; border-radius: var(--shape-sm);
+}
+.lp-howto-summary::-webkit-details-marker { display: none; }
+.lp-howto-summary:hover { text-decoration: underline; }
+.lp-howto-summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lp-howto-body { font-size: 14px; line-height: 20px; }
+.lp-howto-body p { margin: 8px 0; }
+.lp-howto-body ol { margin: 8px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.lp-code {
+  margin: 6px 0 0; padding: 8px 10px; overflow-x: auto; border-radius: var(--shape-sm); white-space: pre;
+  background: color-mix(in srgb, currentColor 8%, transparent); font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  user-select: text;
+}
+
+/* The app's date picker (DateField): a calendar popup below the field, Material 3 DatePicker style. */
+.lp-date-field .lp-field-trailing .lp-icon-btn { color: var(--on-surface-variant); }
+.lp-datepicker {
+  position: fixed; z-index: 140; display: flex; flex-direction: column; padding: 8px 12px 4px;
+  background: var(--surface-container-high); color: var(--on-surface); border-radius: var(--shape-lg);
+  box-shadow: var(--elevation-3);
+}
+.lp-datepicker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.lp-datepicker-title {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px 0 12px; border: 0; border-radius: var(--shape-full);
+  background: none; color: var(--on-surface-variant); font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0.1px; cursor: pointer;
+}
+.lp-datepicker-title:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.lp-datepicker-caret { transition: transform 0.15s; }
+.lp-datepicker-caret.up { transform: rotate(180deg); }
+.lp-datepicker-grid { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.lp-datepicker-grid th { height: 36px; font-size: 13px; font-weight: 500; color: var(--on-surface); text-transform: capitalize; }
+.lp-datepicker-grid td { padding: 2px 0; text-align: center; }
+.lp-datepicker-day {
+  width: 40px; height: 40px; border: 0; border-radius: var(--shape-full); background: none; color: var(--on-surface);
+  font: inherit; font-size: 14px; cursor: pointer;
+}
+.lp-datepicker-day:hover:not(:disabled) { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.lp-datepicker-day:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.lp-datepicker-day.today { box-shadow: inset 0 0 0 1px var(--primary); color: var(--primary); }
+.lp-datepicker-day.selected, .lp-datepicker-day.selected:hover { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+.lp-datepicker-day:disabled { opacity: 0.38; cursor: default; }
+.lp-datepicker-years {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 4px; height: 280px; overflow-y: auto; padding: 4px 0;
+  overscroll-behavior: contain; scrollbar-width: thin;
+}
+.lp-datepicker-year {
+  height: 36px; border: 0; border-radius: var(--shape-full); background: none; color: var(--on-surface-variant); font: inherit;
+  font-size: 14px; cursor: pointer;
+}
+.lp-datepicker-year:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.lp-datepicker-year[aria-current='true'] { box-shadow: inset 0 0 0 1px var(--primary); color: var(--primary); }
+.lp-datepicker-year[aria-selected='true'] { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+.lp-datepicker-actions { display: flex; justify-content: flex-end; gap: 4px; padding: 4px 0; }
+.lp-md-keys { display: contents; }
+
+/*
+ * The AI chat side panel (desktop): the page makes room for it at the right edge. Below 1400 px that would leave too
+ * little for a list and its detail, so while the chat is open the side menu narrows to the rail of a tablet (the
+ * other sections stay one Ctrl+K away).
+ */
+:root { --chat-panel-width: clamp(360px, 28vw, 440px); }
+@media (min-width: 1100px) {
+  .lp-shell.chat-open .lp-shell-main { margin-right: var(--chat-panel-width); }
+  :where(.lp-shell.chat-open) .lp-fab { right: calc(var(--chat-panel-width) + 24px); }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  .lp-shell.chat-open .lp-rail { display: flex; }
+  .lp-shell.chat-open .lp-drawer-host { display: none; }
+  .lp-shell.chat-open .lp-shell-main { margin-left: var(--rail-width); }
+  .lp-shell.chat-open .lp-snackbar-host { padding-left: calc(var(--rail-width) + 16px); }
+}
+button.lp-drawer-item { width: 100%; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.lp-drawer-item[aria-pressed='true'] { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+.lp-drawer-item[aria-pressed='true'] svg { color: var(--primary); }
+
+/* The accent colour picker (Settings → Barva): one card per hue, previewing it in the current theme. */
+.lp-accent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+.lp-accent-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--outline-variant); border-radius: var(--shape-md);
+  background: var(--surface-container-low); color: var(--on-surface); cursor: pointer; font: inherit; text-align: left;
+}
+.lp-accent-card:hover { border-color: var(--outline); }
+.lp-accent-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lp-accent-card.selected { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.lp-accent-swatch {
+  display: flex; flex-direction: column; gap: 6px; height: 56px; padding: 10px; border-radius: var(--shape-sm);
+  background: var(--surface); border: 1px solid var(--outline-variant);
+}
+.lp-accent-dots { display: flex; gap: 4px; }
+.lp-accent-dots > span { width: 6px; height: 6px; border-radius: 50%; background: var(--on-surface-variant); opacity: 0.5; }
+.lp-accent-dots > span + span { background: var(--primary); opacity: 1; }
+.lp-accent-bar { height: 6px; width: 80%; border-radius: 3px; background: var(--primary); }
+.lp-accent-bar.soft { width: 55%; background: var(--primary-container); }
+.lp-accent-name { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--on-surface-variant); }
+.lp-accent-card.selected .lp-accent-name { color: var(--primary); }
+
+/* Language flags (LanguageFlag): a hairline keeps the white of a flag visible on a light surface. */
+.lp-flag { flex: 0 0 auto; border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-surface) 18%, transparent); }
+.lp-flag-switch { display: flex; gap: 4px; }
+.lp-flag-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 40px; padding: 0; border: 0;
+  border-radius: var(--shape-full); background: none; cursor: pointer; opacity: 0.55; transition: opacity 0.15s, background-color 0.15s;
+}
+.lp-flag-btn:hover { opacity: 1; background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.lp-flag-btn[aria-checked='true'] { opacity: 1; background: var(--secondary-container); }
+.lp-flag-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; opacity: 1; }

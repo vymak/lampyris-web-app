@@ -42,13 +42,16 @@
   "web_palette_shortcuts_go": "Go to: %1$s",
   "web_palette_shortcuts_close": "Close a dialog, panel or editor",
   "web_palette_shortcuts_save": "Save in an editor",
-  "web_palette_shortcuts_rows": "Previous or next transaction in the list",
-  "web_palette_shortcuts_open_row": "Open the transaction",
+  "web_palette_shortcuts_rows": "Previous or next row of a list",
+  "web_palette_shortcuts_open_row": "Open the row",
   "web_palette_shortcuts_palette_move": "Previous or next result",
   "web_palette_shortcuts_palette_open": "Open the result",
   "web_palette_shortcuts_palette_groups": "Next or previous group",
   "web_palette_shortcuts_palette_close": "Close quick search",
   "web_palette_shortcuts_then": "then",
   "web_palette_shortcuts_or": "or",
-  "web_palette_shortcuts_note": "While typing in a field only Ctrl+Enter and Esc work. On a phone, the magnifier on the Overview opens quick search."
+  "web_palette_shortcuts_note": "While typing in a field only Ctrl+Enter and Esc work. On a phone, the magnifier on the Overview opens quick search.",
+  "web_palette_group_counterparties": "Expense and revenue accounts",
+  "web_palette_next_on": "next %1$s",
+  "web_palette_shortcuts_chat": "AI chat beside the screen (open, close)"
 }

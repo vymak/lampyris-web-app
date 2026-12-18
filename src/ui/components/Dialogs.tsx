@@ -2,7 +2,7 @@
  * Dialogs, bottom sheets and menus (Android: ui/components/Dialogs.kt). Like the Android ones they never close
  * themselves: the caller keeps the open flag and clears it in onDismiss / onConfirm.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../Icon';
 import { Button, IconButton } from './Buttons';
@@ -28,8 +28,29 @@ function useBodyLock() {
   }, []);
 }
 
+/**
+ * A dialog or sheet without a title prop draws its own heading inside (Android: a sheet's custom header). It is named
+ * by that heading (the first h1–h3, or an element marked data-dialog-title), so a screen reader announces more than
+ * "dialog". Runs after every render: the heading may change (new ↔ edit) or appear after loading.
+ */
+function useNameFromHeading(ref: RefObject<HTMLElement | null>, named: boolean, fallbackId: string) {
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root || named) return;
+    const heading = root.querySelector<HTMLElement>('[data-dialog-title], h1, h2, h3');
+    if (!heading) {
+      root.removeAttribute('aria-labelledby');
+      return;
+    }
+    if (!heading.id) heading.id = fallbackId;
+    if (root.getAttribute('aria-labelledby') !== heading.id) root.setAttribute('aria-labelledby', heading.id);
+  });
+}
+
 export interface DialogProps {
   title?: string;
+  /** The accessible name when the dialog has no title (else its first heading names it). */
+  label?: string;
   icon?: IconName;
   destructive?: boolean;
   children?: ReactNode;
@@ -43,19 +64,21 @@ export interface DialogProps {
   blocking?: boolean;
 }
 
-export function Dialog({ title, icon, destructive, children, actions, onDismiss, narrow, form, blocking }: DialogProps) {
+export function Dialog({ title, label, icon, destructive, children, actions, onDismiss, narrow, form, blocking }: DialogProps) {
   useEscape(() => {
     if (!blocking) onDismiss();
   });
   useBodyLock();
   const ref = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+  useNameFromHeading(ref, !!(title || label), headingId);
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-skip-focus])');
     el?.focus();
   }, []);
   return createPortal(
     <div className="lp-scrim" onMouseDown={(e) => e.target === e.currentTarget && !blocking && onDismiss()}>
-      <div ref={ref} className={`lp-dialog${narrow ? ' narrow' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className={`lp-dialog${narrow ? ' narrow' : ''}`} role="dialog" aria-modal="true" aria-label={title || label}>
         {icon ? (
           <span className={`lp-dialog-icon${destructive ? ' danger' : ''}`}>
             <Icon icon={icon} />
@@ -107,14 +130,17 @@ export function ConfirmDialog({ title, text, confirmLabel, onConfirm, onDismiss,
   );
 }
 
-export function BottomSheet({ title, children, onDismiss, blocking }: { title?: string; children: ReactNode; onDismiss: () => void; blocking?: boolean }) {
+export function BottomSheet({ title, label, children, onDismiss, blocking }: { title?: string; label?: string; children: ReactNode; onDismiss: () => void; blocking?: boolean }) {
   useEscape(() => {
     if (!blocking) onDismiss();
   });
   useBodyLock();
+  const ref = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+  useNameFromHeading(ref, !!(title || label), headingId);
   return createPortal(
     <div className="lp-scrim lp-sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && !blocking && onDismiss()}>
-      <div className="lp-sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className="lp-sheet" role="dialog" aria-modal="true" aria-label={title || label}>
         <div className="lp-sheet-handle" />
         {title ? <h2 className="title-large" style={{ margin: '0 0 16px' }}>{title}</h2> : null}
         {children}

@@ -13,6 +13,7 @@ import { type LoadState, useLoad } from '@/app/data';
 import { useWebConfig } from '@/app/App';
 import { paths } from '@/app/paths';
 import { type ThemeMode, signOut, updateSettings, useSettings } from '@/data/settings';
+import { ACCENT_LABEL, AccentDialog } from './AccentDialog';
 import { dataSourceKey, removeTemplateSource } from '@/screens/templates/templateStore';
 import type { Account } from '@/domain/models';
 import { LANGUAGES, type UiLanguage, language, languageChosen, setLanguage, t } from '@/i18n/i18n';
@@ -25,6 +26,7 @@ import { MoneyText } from '@/ui/components/Money';
 import { errorMessage, errorTitle } from '@/ui/components/errors';
 import { accountIconOf } from '@/ui/components/labels';
 import { Icon } from '@/ui/Icon';
+import { LanguageFlag } from '@/ui/components/LanguageFlag';
 import { AiSettingsSection } from './AiSettingsSection';
 import { CustomHeadersSheet } from './CustomHeadersSheet';
 import { EmailSettingsSection } from './EmailSettingsSection';
@@ -60,7 +62,7 @@ export default function SettingsScreen() {
   const accounts = useLoad(async (s) => (await s.firefly.accounts('asset')).filter((a) => a.active && a.type === 'ASSET'), []);
   const serverInfo = useLoad((s) => (server ? s.firefly.serverInfo() : Promise.resolve(null)), [server]);
 
-  const [dialog, setDialog] = useState<'theme' | 'language' | 'account' | 'signOut' | 'headers' | null>(null);
+  const [dialog, setDialog] = useState<'theme' | 'accent' | 'language' | 'account' | 'signOut' | 'headers' | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const doSignOut = async () => {
@@ -94,9 +96,12 @@ export default function SettingsScreen() {
             title={t('settings_language')}
             icon="Language"
             supporting={followsBrowser ? t('web_settings_language_browser', endonym(browserLanguage())) : endonym(language())}
+            trailing={<LanguageFlag lang={language()} size={24} />}
             onClick={() => setDialog('language')}
           />
           <SettingsItem title={t('settings_theme')} icon={THEME_ICON[settings.themeMode]} supporting={t(THEME_LABEL[settings.themeMode])} onClick={() => setDialog('theme')} />
+          {/* Web only: the accent colour (theme.css). */}
+          <SettingsItem title={t('web_accent_title')} icon="Palette" supporting={t(ACCENT_LABEL[settings.accentColor ?? 'lampyris'])} onClick={() => setDialog('accent')} />
           {/* Web only: the keyboard shortcuts (src/screens/palette). */}
           <SettingsItem title={t('web_palette_shortcuts')} icon="Keyboard" supporting={t('web_palette_shortcuts_supporting')} onClick={openShortcutsHelp} />
         </SettingsSection>
@@ -223,6 +228,9 @@ export default function SettingsScreen() {
           onDismiss={() => setDialog(null)}
         />
       ) : null}
+      {dialog === 'accent' ? (
+        <AccentDialog current={settings.accentColor ?? 'lampyris'} onSelect={(accentColor) => updateSettings({ accentColor })} onDismiss={() => setDialog(null)} />
+      ) : null}
       {dialog === 'account' ? (
         <DefaultAccountDialog
           selectedId={settings.defaultAccountId}
@@ -270,6 +278,7 @@ function LanguageDialog({ followsBrowser, onDismiss }: { followsBrowser: boolean
         </RadioRow>
         {LANGUAGES.map((l) => (
           <RadioRow key={l.tag} name="language" selected={!followsBrowser && current === l.tag} onSelect={() => choose(l.tag)}>
+            <LanguageFlag lang={l.tag} />
             <span className="body-large" lang={l.tag}>{l.endonym}</span>
           </RadioRow>
         ))}

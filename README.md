@@ -57,7 +57,18 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
   until the tab closes. Signing out removes it and the key.
 - Nothing else is contacted (fonts and icons are part of the app), except the Google Gemini API once you set up the
   optional AI, and your mail server when you turn on the optional statements from e-mail (below).
-- Put the app behind HTTPS (a reverse proxy) when you use it outside your home network.
+- Put the app behind HTTPS (a reverse proxy) when you use it outside your home network. The warning on the sign-in
+  page expands **How to turn on HTTPS**, with a Caddyfile and an nginx block for the address the app is open on. In
+  short, with [Caddy](https://caddyserver.com), which gets the certificate itself:
+
+  ```
+  lampyris.example.com {
+    reverse_proxy 127.0.0.1:8090
+  }
+  ```
+
+  Publish the container port only to the proxy (`"127.0.0.1:8090:8080"` in `docker-compose.yml`), and send
+  `X-Forwarded-Proto: https` from any other proxy.
 
 ### Connecting to your server
 
@@ -70,19 +81,30 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 ## Only in the web version
 
 - **Desktop layout** (from 1100 px): a labelled side menu, lists with their detail side by side (transactions,
-  accounts, budgets, rules) and the transaction editor in a side panel, so the list stays in view.
-- **Transactions as a table** on desktop: sorting of the loaded rows, inline edits of category, budget and tags, and
+  accounts, budgets, rules, piggy banks, subscriptions …) and the transaction editor in a side panel, so the list stays
+  in view.
+- **AI chat beside every page** (desktop, with the AI set up): "Chat with AI" in the side menu, the sparkle on the
+  Overview or `C` docks the chat at the right edge, where it stays while you move between pages (below 1400 px the
+  side menu narrows to a rail meanwhile). Each question also sends what you have open (the screen's title, an open
+  detail, the list's filters) as a note from the app, so "this account" or "this budget" means the one on screen, and
+  the empty panel offers questions about that screen.
+- **Own date picker**: dates are typed in your language's format (`18. 12. 2026`, `Dec 18, 2026`, also `2026-12-18`)
+  or picked from a calendar (month arrows, a year list, Today, arrow keys), the same in every browser.
+- **Colour** (Settings → Colour): the Lampyris colours or rose, orange, yellow, green, blue or violet, in the light and
+  the dark theme.
+- **Transactions as a table** on desktop: sorting (Firefly III cannot sort transactions, so "Sort all" loads the
+  remaining pages first, up to 2,000 transactions), inline edits of category, budget and tags, and
   multi-select with bulk actions (set category or budget, add or remove tags, delete) with a result for every
   transaction. Firefly III has no bulk API for these, so they run transaction by transaction; rules do not run.
 - **Quick search** (Ctrl+K or ⌘K, the search entry in the side menu, the magnifier on the Overview on any screen
   size): one field for actions (new expense, income or transfer, statement import, receipts, e-mail sync, settings,
   sign out, hide amounts, theme), every page of the side menu, your accounts with balances, categories, budgets,
-  tags, piggy banks, subscriptions and rules, and transactions through the Firefly III search (its syntax such as
+  tags, piggy banks, subscriptions, recurring transactions, templates, groups, rules, shops and payers, and transactions through the Firefly III search (its syntax such as
   `category:Groceries amount_more:100` works as typed; "Show all results" opens the transaction list). Diacritics do
   not matter, recent items show when the field is empty, Hide amounts is respected.
-- **Keyboard shortcuts**: `/` search the list, `N` new transaction, `G` then `P`/`T`/`U`/`R` Overview, Transactions,
+- **Keyboard shortcuts**: `/` search the list, `N` new transaction, `C` the AI chat beside the page, `G` then `P`/`T`/`U`/`R` Overview, Transactions,
   Accounts, Budgets, `Esc` closes a dialog, the detail panel or the editor, `Ctrl+Enter` saves an editor, `↑`/`↓` and
-  `Enter` in the transaction list, `?` lists them all (also in Settings). They do nothing while you type in a field
+  `Enter` in every list, `?` lists them all (also in Settings). They do nothing while you type in a field
   (except `Ctrl+Enter` and `Esc`) or while a dialog is open.
 - **Bank statement import** (More → Import výpisu): KB+ and ČSOB CSV, ISO 20022 camt.053 (ČSOB "SEPA XML") and GPC
   (ABO). It preselects the account, finds transactions already in Firefly III (bank id, amount and date),

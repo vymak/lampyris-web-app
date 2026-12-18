@@ -11,6 +11,9 @@ import { clearOfflineCache } from '@/pwa/offlineCache';
 import { clearSharedInbox } from '@/pwa/sharedInbox';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+/** The accent colour (web only): Lampyris = the Android colours; the others tint the theme with one hue (theme.css). */
+export type AccentColor = 'lampyris' | 'rose' | 'orange' | 'yellow' | 'green' | 'blue' | 'violet';
+export const ACCENT_COLORS: AccentColor[] = ['lampyris', 'rose', 'orange', 'yellow', 'green', 'blue', 'violet'];
 export type ConnectionMode = 'none' | 'server' | 'demo';
 
 export interface AppSettings {
@@ -19,6 +22,8 @@ export interface AppSettings {
   serverUrl: string | null;
   /** Lampyris is dark first. */
   themeMode: ThemeMode;
+  /** Accent colour (web only); missing in settings saved before it = lampyris. */
+  accentColor?: AccentColor;
   /** Asset account preselected as the source of a new withdrawal. */
   defaultAccountId: string | null;
   /** Hide amounts until shown (privacy in public). */

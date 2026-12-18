@@ -60,21 +60,22 @@ export function PiggyBanksSummaryCard({ summary }: { summary: PiggyBanksSummary 
   );
 }
 
-function ProgressIndicator({ item }: { item: PiggyBankUi }) {
+/** The progress ring with the percentage (a check when reached), or a savings icon without a target. */
+export function ProgressIndicator({ item, size = 64 }: { item: PiggyBankUi; size?: number }) {
   if (item.fraction === null) {
-    return <CircleIcon icon="Savings" size={64} background="var(--secondary-container)" color="var(--on-secondary-container)" />;
+    return <CircleIcon icon="Savings" size={size} background="var(--secondary-container)" color="var(--on-secondary-container)" />;
   }
   return (
     <ProgressRing
       fraction={item.fraction}
-      size={64}
-      stroke={7}
+      size={size}
+      stroke={Math.round((size * 7) / 64)}
       color={item.reached ? REACHED_COLOR : 'var(--primary)'}
       track={item.reached ? 'var(--tertiary-container)' : 'var(--surface-container-highest)'}
       label={item.reached ? t('piggy_goal_reached') : formatPercent(item.percent ?? 0)}
     >
       {item.reached ? (
-        <Icon icon="Check" size={28} style={{ color: REACHED_COLOR }} />
+        <Icon icon="Check" size={Math.round((size * 28) / 64)} style={{ color: REACHED_COLOR }} />
       ) : (
         <span className="label-large tnum" aria-hidden>
           {formatPercent(item.percent ?? 0)}
@@ -163,8 +164,9 @@ function Details({ item, today, currency }: { item: PiggyBankUi; today: LocalDat
  * One piggy bank: progress ring (or a savings icon without a target), name, saved of target, target date with the
  * monthly amount needed, linked accounts, notes and the add/withdraw actions (only those that can succeed).
  *
- * Desktop (web only): [onOpen] makes a click anywhere on the card (outside its buttons) open the editor beside the
- * list, like the edit button does for the keyboard; [selected] highlights the card whose editor is open.
+ * Desktop (web only): [onOpen] makes a click anywhere on the card (outside its buttons) open its detail beside the
+ * list; for the keyboard the name becomes that button (the row of the list's arrow keys). [selected] highlights the
+ * card whose detail or editor is open.
  */
 export function PiggyBankCard({
   item, today, onAdd, onWithdraw, onEdit, onOpen, selected,
@@ -190,7 +192,20 @@ export function PiggyBankCard({
         <div className="row" style={{ gap: 16 }}>
           <ProgressIndicator item={item} />
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="title-medium clamp-2">{piggy.name}</div>
+            {onOpen ? (
+              <button
+                type="button"
+                data-row
+                className="title-medium clamp-2"
+                aria-label={`${piggy.name}, ${t('common_open_detail')}`}
+                onClick={onOpen}
+                style={{ border: 0, padding: 0, margin: 0, background: 'none', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer', borderRadius: 4 }}
+              >
+                {piggy.name}
+              </button>
+            ) : (
+              <div className="title-medium clamp-2">{piggy.name}</div>
+            )}
             <div style={{ marginTop: 4 }}>
               {target ? (
                 <>

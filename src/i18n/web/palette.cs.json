@@ -42,13 +42,16 @@
   "web_palette_shortcuts_go": "Přejít na: %1$s",
   "web_palette_shortcuts_close": "Zavřít dialog, panel nebo editor",
   "web_palette_shortcuts_save": "Uložit v editoru",
-  "web_palette_shortcuts_rows": "Předchozí nebo další transakce v seznamu",
-  "web_palette_shortcuts_open_row": "Otevřít transakci",
+  "web_palette_shortcuts_rows": "Předchozí nebo další řádek seznamu",
+  "web_palette_shortcuts_open_row": "Otevřít řádek",
   "web_palette_shortcuts_palette_move": "Předchozí nebo další výsledek",
   "web_palette_shortcuts_palette_open": "Otevřít výsledek",
   "web_palette_shortcuts_palette_groups": "Další nebo předchozí skupina",
   "web_palette_shortcuts_palette_close": "Zavřít rychlé hledání",
   "web_palette_shortcuts_then": "potom",
   "web_palette_shortcuts_or": "nebo",
-  "web_palette_shortcuts_note": "Při psaní do pole fungují jen Ctrl+Enter a Esc. Na telefonu otevře rychlé hledání lupa na Přehledu."
+  "web_palette_shortcuts_note": "Při psaní do pole fungují jen Ctrl+Enter a Esc. Na telefonu otevře rychlé hledání lupa na Přehledu.",
+  "web_palette_group_counterparties": "Výdajové a příjmové účty",
+  "web_palette_next_on": "další %1$s",
+  "web_palette_shortcuts_chat": "Chat s AI vedle obrazovky (zapnout, vypnout)"
 }
