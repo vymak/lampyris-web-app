@@ -20,6 +20,9 @@
  *                     none of the three set, no server is allowed (the demo still works).
  *   UPSTREAM_TIMEOUT  seconds to wait for Firefly III (default 60)
  *   DEMO_ENABLED      false = hide "Try the demo" (an installation only for real data); default true
+ *   DEMO_ONLY         true = a public demo: the sign-in form is shown but disabled, and this server forwards to no
+ *                     Firefly III and reads no mail, whatever FIREFLY_URL, ALLOWED_SERVERS, ALLOW_ANY_SERVER or
+ *                     IMAP_ENABLED say. Default false
  *   IMAP_ENABLED      true = e-mail statement sync (/imap/*, see imap.mjs); needs FIREFLY_URL. Default false
  *   IMAP_ALLOWED_HOSTS  comma-separated mail servers ("host" = ports 993/143, "host:port"); unset = any host, 993/143
  *   IMAP_REQUIRE_HTTPS  false turns off the HTTPS check of /imap/* (tests only); default true
@@ -64,18 +67,20 @@ function normalizeServer(value) {
   return `${url.protocol}//${url.host}${path}`;
 }
 
-const FIXED_SERVER = normalizeServer(process.env.FIREFLY_URL);
-if (process.env.FIREFLY_URL && !FIXED_SERVER) {
+// A public demo forwards to no server and reads no mail, so a stray FIREFLY_URL cannot open it to real data.
+const DEMO_ONLY = /^(true|1|yes|on)$/i.test((process.env.DEMO_ONLY ?? '').trim());
+const FIXED_SERVER = DEMO_ONLY ? null : normalizeServer(process.env.FIREFLY_URL);
+if (!DEMO_ONLY && process.env.FIREFLY_URL && !FIXED_SERVER) {
   console.error('FIREFLY_URL is not a valid http(s) address');
   process.exit(1);
 }
-const DEMO_ENABLED = !/^(false|0|no|off)$/i.test((process.env.DEMO_ENABLED ?? 'true').trim());
-const ALLOWED = (process.env.ALLOWED_SERVERS ?? '')
+const DEMO_ENABLED = DEMO_ONLY || !/^(false|0|no|off)$/i.test((process.env.DEMO_ENABLED ?? 'true').trim());
+const ALLOWED = (DEMO_ONLY ? '' : (process.env.ALLOWED_SERVERS ?? ''))
   .split(',')
   .map((s) => normalizeServer(s))
   .filter(Boolean);
 
-const ALLOW_ANY = /^(true|1|yes|on)$/i.test((process.env.ALLOW_ANY_SERVER ?? '').trim());
+const ALLOW_ANY = !DEMO_ONLY && /^(true|1|yes|on)$/i.test((process.env.ALLOW_ANY_SERVER ?? '').trim());
 
 /**
  * Whether the host of [server] is a link-local address (169.254.0.0/16, fe80::/10, also as an IPv4-mapped IPv6
@@ -326,7 +331,7 @@ function shareTarget(req, res) {
   res.end();
 }
 
-const IMAP = imapConfig(process.env, FIXED_SERVER);
+const IMAP = imapConfig(DEMO_ONLY ? { ...process.env, IMAP_ENABLED: 'false' } : process.env, FIXED_SERVER);
 if (IMAP.misconfigured) console.warn('IMAP_ENABLED=true needs FIREFLY_URL: the e-mail statement sync stays off');
 const imapHandler = createImapHandler({ config: IMAP, fixedServer: FIXED_SERVER, version: VERSION, sendJson, forwardedHeaders });
 
@@ -335,7 +340,7 @@ const server = createServer((req, res) => {
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
   if (pathname === '/share-target') return shareTarget(req, res);
   if (pathname === '/config.json') {
-    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED, imap: IMAP.enabled });
+    return sendJson(res, 200, { fixedServer: FIXED_SERVER, version: VERSION, demo: DEMO_ENABLED, demoOnly: DEMO_ONLY, imap: IMAP.enabled });
   }
   const imap = pathname.match(/^\/imap\/([a-z]+)$/);
   if (imap || pathname.startsWith('/imap/')) {
@@ -359,14 +364,16 @@ const server = createServer((req, res) => {
 
 server.requestTimeout = 0; // uploads and exports may take long; upstream has its own timeout
 server.listen(PORT, () => {
-  const mode = FIXED_SERVER
+  const mode = DEMO_ONLY
+    ? 'demo only'
+    : FIXED_SERVER
     ? `fixed server ${FIXED_SERVER}`
     : ALLOW_ANY
       ? 'any server'
       : ALLOWED.length
         ? `allowed: ${ALLOWED.join(', ')}`
         : 'no server allowed';
-  if (!FIXED_SERVER && !ALLOW_ANY && ALLOWED.length === 0) {
+  if (!DEMO_ONLY && !FIXED_SERVER && !ALLOW_ANY && ALLOWED.length === 0) {
     console.warn('No Firefly III server is allowed: set FIREFLY_URL (recommended), ALLOWED_SERVERS or ALLOW_ANY_SERVER=true. Only the demo works until then.');
   }
   const imap = IMAP.enabled ? `, e-mail sync on${IMAP.allowedHosts.length ? ` (${IMAP.allowedHosts.length} allowed hosts)` : ''}${IMAP.requireHttps ? '' : ', HTTPS check OFF'}` : '';

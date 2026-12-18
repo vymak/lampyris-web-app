@@ -46,6 +46,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `PORT` | `8080` | Port uvnitř kontejneru. |
 | `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` skryje „Vyzkoušet demo“ (instalace jen pro skutečná data). |
+| `DEMO_ONLY` | `false` | `true` udělá veřejné demo: „Vyzkoušet demo“ je nahoře a přihlašovací formulář zůstane vidět, ale zakázaný, s poznámkou, že jde o demo. Kontejner se pak nepřipojí k žádnému Firefly III a nečte poštu, ať je v `FIREFLY_URL`, `ALLOWED_SERVERS`, `ALLOW_ANY_SERVER` nebo `IMAP_ENABLED` cokoli. |
 | `IMAP_ENABLED` | `false` | `true` zapne stahování výpisů z e-mailu (viz níže). Potřebuje `FIREFLY_URL`. |
 | `IMAP_ALLOWED_HOSTS` | jakýkoli veřejný server, porty 993 a 143 | Poštovní servery oddělené čárkou, ke kterým se kontejner smí připojit: `server` (porty 993 a 143) nebo `server:port`, např. `imap.gmail.com,imap.seznam.cz`. **Doporučené.** Bez něj kontejner odmítne IP adresy i jména, která se přeloží na adresu v místní síti, loopback nebo link-local, a připojí se na adresu, kterou ověřil. Poštovní server ve vlastní síti je potřeba uvést tady. |
 | `IMAP_REQUIRE_HTTPS` | `true` | Endpointy IMAP přijmou jen požadavky, které přišly přes HTTPS (`X-Forwarded-Proto: https` nebo `Forwarded: proto=https` od důvěryhodné reverzní proxy, viz `TRUST_PROXY`), nebo z kontejneru samotného. `false` jen pro testy. |

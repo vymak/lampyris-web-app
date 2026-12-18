@@ -19,11 +19,13 @@ export interface WebConfig extends ApiConfig {
   version: string;
   /** false: the installation hides the demo (DEMO_ENABLED=false on the server). */
   demo: boolean;
+  /** A public demo (DEMO_ONLY=true): the sign-in form is disabled and only the demo runs. */
+  demoOnly: boolean;
   /** The e-mail statement sync is on (IMAP_ENABLED=true and FIREFLY_URL on the server). */
   imap: boolean;
 }
 
-const ConfigContext = createContext<WebConfig>({ fixedServer: null, version: 'dev', demo: true, imap: false });
+const ConfigContext = createContext<WebConfig>({ fixedServer: null, version: 'dev', demo: true, demoOnly: false, imap: false });
 
 /** The web server's configuration (/config.json): fixed Firefly III address, version. */
 export function useWebConfig(): WebConfig {
@@ -94,6 +96,8 @@ export function App() {
     let pending: Promise<DataSource | null>;
     // A demo started before the installation turned the demo off falls back to the onboarding.
     if (settings.connectionMode === 'demo' && config.demo) pending = demoDataSource();
+    // A public demo signs in nowhere: saved credentials from before fall back to the onboarding.
+    else if (settings.connectionMode === 'server' && config.demoOnly) pending = Promise.resolve(null);
     else if (settings.connectionMode === 'server' && credentials) pending = serverDataSource(credentials, config);
     else if (settings.connectionMode === 'server' && credentials === undefined) return;
     else pending = Promise.resolve(null);
@@ -113,7 +117,7 @@ export function App() {
   else content = <ConnectedApp key={`${settings.connectionMode}:${settings.serverUrl ?? ''}`} source={source} />;
 
   return (
-    <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev', demo: true, imap: false }}>
+    <ConfigContext.Provider value={config ?? { fixedServer: null, version: 'dev', demo: true, demoOnly: false, imap: false }}>
       <SnackbarProvider>
         {content}
         <PwaUpdates />

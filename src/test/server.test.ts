@@ -35,6 +35,7 @@ async function startWebServer(port: number, env: Record<string, string>): Promis
   throw new Error('web server did not start');
 }
 
+let demoOnly: ChildProcess | undefined;
 let web: ChildProcess;
 let allowListed: ChildProcess;
 let unconfigured: ChildProcess;
@@ -80,12 +81,21 @@ beforeAll(async () => {
   web = await startWebServer(PORT, { ALLOW_ANY_SERVER: 'true' });
   allowListed = await startWebServer(PORT + 1, { ALLOWED_SERVERS: 'https://money.example.com', DEMO_ENABLED: 'false' });
   unconfigured = await startWebServer(PORT + 2, {});
+  // A public demo: everything that would open it to a real server or to mail is set, and must be ignored.
+  demoOnly = await startWebServer(PORT + 5, {
+    DEMO_ONLY: 'true',
+    FIREFLY_URL: upstreamUrl,
+    ALLOW_ANY_SERVER: 'true',
+    DEMO_ENABLED: 'false',
+    IMAP_ENABLED: 'true',
+  });
 });
 
 afterAll(() => {
   web?.kill();
   allowListed?.kill();
   unconfigured?.kill();
+  demoOnly?.kill();
   upstream?.close();
 });
 
@@ -237,6 +247,20 @@ describe('web server proxy', () => {
 
   it('hides the demo with DEMO_ENABLED=false', async () => {
     const r = await fetch(`http://127.0.0.1:${PORT + 1}/config.json`);
-    expect((await r.json()).demo).toBe(false);
+    const config = await r.json();
+    expect(config.demo).toBe(false);
+    expect(config.demoOnly).toBe(false);
+  });
+
+  it('runs only the demo with DEMO_ONLY=true, whatever else is set', async () => {
+    const config = await (await fetch(`http://127.0.0.1:${PORT + 5}/config.json`)).json();
+    expect(config).toMatchObject({ fixedServer: null, demo: true, demoOnly: true, imap: false });
+    // Neither the configured server nor a typed one is reached.
+    for (const server of [upstreamUrl, 'https://money.example.com']) {
+      const r = await proxy('about', { headers: { 'X-Lampyris-Server': server } }, PORT + 5);
+      expect([server, r.status, r.headers.get('X-Lampyris-Error')]).toEqual([server, 403, 'server-not-allowed']);
+    }
+    const mail = await fetch(`http://127.0.0.1:${PORT + 5}/imap/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(mail.status).toBe(404);
   });
 });

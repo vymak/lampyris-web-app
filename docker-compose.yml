@@ -18,6 +18,7 @@ services:
       # this container send requests to any server it can reach.
       # ALLOW_ANY_SERVER: "true"
       # DEMO_ENABLED: "false"   # hide "Try the demo" (an installation only for real data)
+      # DEMO_ONLY: "true"       # a public demo: sign-in disabled, no server and no mail reached
       # Statements from e-mail (IMAP): needs FIREFLY_URL and the app behind HTTPS (a reverse proxy sending
       # X-Forwarded-Proto: https). Limit the mail servers the container may reach:
       # IMAP_ENABLED: "true"

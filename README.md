@@ -46,6 +46,7 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `PORT` | `8080` | Port inside the container. |
 | `UPSTREAM_TIMEOUT` | `60` | Seconds to wait for Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` hides "Try the demo" (an installation only for real data). |
+| `DEMO_ONLY` | `false` | `true` makes a public demo: "Try the demo" comes first and the sign-in form stays visible but disabled under a note that this is a demo. The container then reaches no Firefly III and reads no mail, whatever `FIREFLY_URL`, `ALLOWED_SERVERS`, `ALLOW_ANY_SERVER` or `IMAP_ENABLED` say. |
 | `IMAP_ENABLED` | `false` | `true` turns on the e-mail statement sync (see below). Needs `FIREFLY_URL`. |
 | `IMAP_ALLOWED_HOSTS` | any public host, ports 993 and 143 | Comma-separated mail servers the container may reach: `host` (ports 993 and 143) or `host:port`, e.g. `imap.gmail.com,imap.seznam.cz`. **Recommended.** Without it the container refuses IP addresses and any name that resolves to an address of a local network, loopback or link-local, and connects to the address it checked. A mail server in your own network has to be listed here. |
 | `IMAP_REQUIRE_HTTPS` | `true` | The IMAP endpoints accept only requests that came over HTTPS (`X-Forwarded-Proto: https` or `Forwarded: proto=https` from a trusted reverse proxy, see `TRUST_PROXY`) or from the container itself. `false` only for tests. |

@@ -53,3 +53,25 @@ test('the language switch reloads the app in English and back', async ({ page })
   await expect(title(page, 'Nastavení')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'cs');
 });
+
+test('a public demo (DEMO_ONLY) keeps the sign-in form visible but disabled', async ({ page }) => {
+  await page.route('**/config.json', (route) =>
+    route.fulfill({ json: { fixedServer: null, version: 'e2e', demo: true, demoOnly: true, imap: false } }),
+  );
+  await page.goto('/');
+  await expect(page.getByText('Toto je demo')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Jak Lampyris získat' })).toHaveAttribute('href', 'https://www.lampyris.app');
+
+  // The form is there, but nothing in it can be used.
+  await expect(page.getByRole('heading', { name: 'Připojení k serveru' })).toBeVisible();
+  await expect(page.getByLabel('Adresa serveru')).toBeDisabled();
+  await expect(page.getByLabel('Přístupový token')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Připojit', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Jak získat token' })).toBeDisabled();
+
+  // The language switch and the demo still work; the demo button comes first.
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.getByText('This is a demo')).toBeVisible();
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(title(page, 'Overview')).toBeVisible();
+});

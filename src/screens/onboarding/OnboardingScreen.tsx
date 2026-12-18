@@ -1,7 +1,8 @@
 /*
  * First screen (Android: ui/onboarding/OnboardingScreen.kt): logo, the connection form (server address, Personal
  * Access Token, advanced custom headers), the token help, and "Try the demo". The token is checked before it is
- * saved. With FIREFLY_URL set on the web server, the address is fixed and not asked for.
+ * saved. With FIREFLY_URL set on the web server, the address is fixed and not asked for. A public demo (DEMO_ONLY=true)
+ * shows the form disabled under a note, with "Try the demo" above it.
  */
 import { useState } from 'react';
 import { Card } from '@/ui/components/Cards';
@@ -45,6 +46,7 @@ function headerErrors(headers: HttpHeader[]): (string | null)[] {
 export default function OnboardingScreen() {
   const config = useWebConfig();
   const fixed = config.fixedServer;
+  const demoOnly = config.demoOnly;
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
   const [showToken, setShowToken] = useState(false);
@@ -61,7 +63,7 @@ export default function OnboardingScreen() {
   const urlError = !fixed && touched && url.trim() && !normalized ? t('onboarding_url_invalid') : null;
   const urlSupport = !fixed && normalized && normalized !== url.trim() ? t('onboarding_url_normalized', normalized) : null;
   const hErrors = headerErrors(headers);
-  const canConnect = !!normalized && token.trim().length > 0 && !connecting && hErrors.every((e) => e === null);
+  const canConnect = !demoOnly && !!normalized && token.trim().length > 0 && !connecting && hErrors.every((e) => e === null);
   const cleartext = cleartextKind(normalized);
   // http:// outside a local network: the banner is easy to miss, so connecting asks once more (as on Android).
   const publicCleartext = asksBeforeCleartext(fixed, normalized);
@@ -93,6 +95,25 @@ export default function OnboardingScreen() {
 
   const tokenPage = normalized ? `${normalized}/profile/oauth` : null;
 
+  // DEMO_ENABLED=false on the server hides the demo (an installation only for real data).
+  const demoBlock = config.demo ? (
+    <>
+      {demoOnly ? null : (
+        <div className="row gap-12" style={{ color: 'var(--on-surface-variant)' }}>
+          <hr className="lp-divider grow" />
+          <span className="body-medium">{t('onboarding_or')}</span>
+          <hr className="lp-divider grow" />
+        </div>
+      )}
+      <div className="stack gap-8" style={{ alignItems: 'center' }}>
+        <Button variant={demoOnly ? 'filled' : 'tonal'} large block icon="PlayCircle" onClick={() => enableDemo()} disabled={connecting}>
+          {t('onboarding_demo')}
+        </Button>
+        <span className="body-small on-surface-variant center">{t('onboarding_demo_supporting')}</span>
+      </div>
+    </>
+  ) : null;
+
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', padding: '32px 16px 48px' }}>
       <div className="stack gap-16" style={{ width: '100%', maxWidth: 520 }}>
@@ -123,11 +144,14 @@ export default function OnboardingScreen() {
           <p className="body-large on-surface-variant" style={{ margin: 0 }}>{t('onboarding_tagline')}</p>
         </div>
 
+        {demoOnly ? demoBlock : null}
+
         <Card padding="large" xl>
           <form
             className="stack gap-16"
             onSubmit={(e) => {
               e.preventDefault();
+              if (demoOnly) return;
               if (canConnect && publicCleartext) setConfirmCleartext(true);
               else void connect();
             }}
@@ -137,149 +161,151 @@ export default function OnboardingScreen() {
               <p className="body-medium on-surface-variant" style={{ margin: '4px 0 0' }}>{t('onboarding_form_subtitle')}</p>
             </div>
 
-            {fixed ? (
-              <InfoBanner icon="Dns" text={t('web_onboarding_server_fixed', fixed)} />
-            ) : (
-              <TextField
-                label={t('onboarding_url_label')}
-                placeholder={t('onboarding_url_placeholder')}
-                value={url}
-                onChange={setUrl}
-                onBlur={() => setTouched(true)}
-                leadingIcon="Dns"
-                inputMode="url"
-                autoComplete="url"
-                autoCapitalize="off"
-                spellCheck={false}
-                error={urlError}
-                supportingText={urlSupport ?? t('web_onboarding_server_hint')}
-                labelBackground="var(--surface-container)"
-              />
-            )}
-
-            {cleartext === 'local' ? (
-              <InfoBanner tone="info" icon="WifiLock" title={t('onboarding_cleartext_local_title')} text={t('onboarding_cleartext_local_text')} />
-            ) : cleartext === 'public' ? (
-              <InfoBanner tone="warning" title={t('onboarding_cleartext_public_title')} text={t('common_warning_cleartext')} />
-            ) : null}
-
-            {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} action={<HttpsHowTo />} /> : null}
-
-            <TextField
-              label={t('onboarding_token_label')}
-              value={token}
-              onChange={setToken}
-              type={showToken ? 'text' : 'password'}
-              leadingIcon="Key"
-              autoComplete="off"
-              spellCheck={false}
-              error={touched && !token.trim() ? t('onboarding_token_required') : null}
-              supportingText={canEncrypt() ? t('onboarding_token_supporting') : t('web_onboarding_token_unencrypted')}
-              labelBackground="var(--surface-container)"
-              trailing={
-                <>
-                  <IconButton icon="ContentPaste" label={t('onboarding_paste_description')} onClick={() => void paste()} />
-                  <IconButton icon={showToken ? 'VisibilityOff' : 'Visibility'} label={showToken ? t('onboarding_token_hide') : t('onboarding_token_show')} onClick={() => setShowToken((s) => !s)} />
-                </>
-              }
-            />
-
-            <label className="row gap-12" style={{ cursor: 'pointer' }}>
-              <input type="checkbox" className="lp-checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-              <span className="stack">
-                <span className="body-large">{t('web_onboarding_remember')}</span>
-                {!remember ? <span className="body-small on-surface-variant">{t('web_onboarding_remember_hint')}</span> : null}
-              </span>
-            </label>
-
-            <button type="button" className="lp-btn text" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} onClick={() => setHelpOpen((o) => !o)} aria-expanded={helpOpen}>
-              <Icon icon="HelpOutline" size={18} />
-              {t('onboarding_help_title')}
-            </button>
-            {helpOpen ? (
-              <div className="lp-card high flat" style={{ padding: 16 }}>
-                <ol className="stack gap-8 body-medium" style={{ margin: 0, paddingLeft: 20 }}>
-                  <li>{t('onboarding_help_step1')}</li>
-                  <li>{t('onboarding_help_step2')}</li>
-                  <li>{t('onboarding_help_step3')}</li>
-                  <li>{t('onboarding_help_step4')}</li>
-                </ol>
-                {tokenPage ? (
-                  <a className="lp-btn text mt-8" href={tokenPage} target="_blank" rel="noreferrer noopener" style={{ paddingLeft: 0 }}>
-                    <Icon icon="OpenInNew" size={18} />
-                    {t('onboarding_help_open_page')}
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div>
-              <button type="button" className="row gap-8 lp-btn text" style={{ paddingLeft: 0 }} onClick={() => setHeadersOpen((o) => !o)} aria-expanded={headersOpen}>
-                <Icon icon="Tune" size={18} />
-                {t('onboarding_headers_title')}
-                <Icon icon={headersOpen ? 'ExpandLess' : 'ExpandMore'} size={18} />
-              </button>
-              {headersOpen ? (
-                <div className="stack gap-12 mt-8">
-                  <p className="body-medium on-surface-variant" style={{ margin: 0 }}>{t('onboarding_headers_text')}</p>
-                  {headers.map((h, i) => (
-                    <div key={i} className="row gap-8 align-start">
-                      <div className="grow stack gap-8">
-                        <TextField label={t('onboarding_headers_name')} value={h.name} onChange={(v) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: v } : x)))} labelBackground="var(--surface-container)" error={hErrors[i] && !h.value ? null : hErrors[i]} />
-                        <TextField label={t('onboarding_headers_value')} type="password" value={h.value} onChange={(v) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: v } : x)))} labelBackground="var(--surface-container)" />
-                      </div>
-                      <IconButton icon="DeleteOutline" label={t('onboarding_headers_remove')} onClick={() => setHeaders(headers.filter((_, j) => j !== i))} />
-                    </div>
-                  ))}
-                  {headers.length < MAX_HEADERS ? (
-                    <Button variant="outlined" icon="Add" onClick={() => setHeaders([...headers, { name: '', value: '' }])} style={{ alignSelf: 'flex-start' }}>
-                      {t('onboarding_headers_add')}
-                    </Button>
-                  ) : (
-                    <span className="body-small on-surface-variant">{t('onboarding_headers_error_too_many', MAX_HEADERS)}</span>
-                  )}
-                </div>
-              ) : null}
-            </div>
-
-            {error ? (
+            {demoOnly ? (
               <InfoBanner
-                tone="error"
-                icon="ErrorOutline"
-                title={error instanceof FireflyError ? errorTitle(error) : undefined}
-                text={
-                  <span style={{ whiteSpace: 'pre-line' }}>
-                    {error instanceof FireflyError ? errorMessage(error) : (error as Error).message}
-                    {error instanceof FireflyError && error.kind === 'notFireflyApi' ? `\n\n${t('onboarding_error_not_firefly_hint')}\n${t('onboarding_error_headers_hint')}` : ''}
-                    {error instanceof FireflyError && error.kind === 'unauthorized' ? '' : ''}
-                  </span>
+                tone="info"
+                icon="PlayCircle"
+                title={t('web_onboarding_demo_only_title')}
+                text={t('web_onboarding_demo_only_text')}
+                action={
+                  <a className="lp-btn text" href="https://www.lampyris.app" target="_blank" rel="noopener">
+                    <Icon icon="OpenInNew" size={18} />
+                    {t('web_onboarding_demo_only_link')}
+                  </a>
                 }
               />
             ) : null}
 
-            <Button type="submit" large block disabled={!canConnect} busy={connecting} icon={connecting ? undefined : 'Login'}>
-              {connecting ? t('onboarding_connecting') : t('onboarding_connect')}
-            </Button>
+            {/* A public demo keeps the form visible but disabled: a disabled fieldset disables every control in it. */}
+            <fieldset className="lp-fieldset stack gap-16" disabled={demoOnly} aria-disabled={demoOnly || undefined}>
+              {fixed ? (
+                <InfoBanner icon="Dns" text={t('web_onboarding_server_fixed', fixed)} />
+              ) : (
+                <TextField
+                  label={t('onboarding_url_label')}
+                  placeholder={t('onboarding_url_placeholder')}
+                  value={url}
+                  onChange={setUrl}
+                  onBlur={() => setTouched(true)}
+                  leadingIcon="Dns"
+                  inputMode="url"
+                  autoComplete="url"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  error={urlError}
+                  supportingText={urlSupport ?? t('web_onboarding_server_hint')}
+                  labelBackground="var(--surface-container)"
+                />
+              )}
+
+              {cleartext === 'local' ? (
+                <InfoBanner tone="info" icon="WifiLock" title={t('onboarding_cleartext_local_title')} text={t('onboarding_cleartext_local_text')} />
+              ) : cleartext === 'public' ? (
+                <InfoBanner tone="warning" title={t('onboarding_cleartext_public_title')} text={t('common_warning_cleartext')} />
+              ) : null}
+
+              {!canEncrypt() ? <InfoBanner tone="warning" icon="LockOpen" title={t('web_insecure_storage_title')} text={t('web_insecure_storage_text')} action={<HttpsHowTo />} /> : null}
+
+              <TextField
+                label={t('onboarding_token_label')}
+                value={token}
+                onChange={setToken}
+                type={showToken ? 'text' : 'password'}
+                leadingIcon="Key"
+                autoComplete="off"
+                spellCheck={false}
+                error={touched && !token.trim() ? t('onboarding_token_required') : null}
+                supportingText={canEncrypt() ? t('onboarding_token_supporting') : t('web_onboarding_token_unencrypted')}
+                labelBackground="var(--surface-container)"
+                trailing={
+                  <>
+                    <IconButton icon="ContentPaste" label={t('onboarding_paste_description')} onClick={() => void paste()} />
+                    <IconButton icon={showToken ? 'VisibilityOff' : 'Visibility'} label={showToken ? t('onboarding_token_hide') : t('onboarding_token_show')} onClick={() => setShowToken((s) => !s)} />
+                  </>
+                }
+              />
+
+              <label className="row gap-12" style={{ cursor: 'pointer' }}>
+                <input type="checkbox" className="lp-checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                <span className="stack">
+                  <span className="body-large">{t('web_onboarding_remember')}</span>
+                  {!remember ? <span className="body-small on-surface-variant">{t('web_onboarding_remember_hint')}</span> : null}
+                </span>
+              </label>
+
+              <button type="button" className="lp-btn text" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} onClick={() => setHelpOpen((o) => !o)} aria-expanded={helpOpen}>
+                <Icon icon="HelpOutline" size={18} />
+                {t('onboarding_help_title')}
+              </button>
+              {helpOpen ? (
+                <div className="lp-card high flat" style={{ padding: 16 }}>
+                  <ol className="stack gap-8 body-medium" style={{ margin: 0, paddingLeft: 20 }}>
+                    <li>{t('onboarding_help_step1')}</li>
+                    <li>{t('onboarding_help_step2')}</li>
+                    <li>{t('onboarding_help_step3')}</li>
+                    <li>{t('onboarding_help_step4')}</li>
+                  </ol>
+                  {tokenPage ? (
+                    <a className="lp-btn text mt-8" href={tokenPage} target="_blank" rel="noreferrer noopener" style={{ paddingLeft: 0 }}>
+                      <Icon icon="OpenInNew" size={18} />
+                      {t('onboarding_help_open_page')}
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div>
+                <button type="button" className="row gap-8 lp-btn text" style={{ paddingLeft: 0 }} onClick={() => setHeadersOpen((o) => !o)} aria-expanded={headersOpen}>
+                  <Icon icon="Tune" size={18} />
+                  {t('onboarding_headers_title')}
+                  <Icon icon={headersOpen ? 'ExpandLess' : 'ExpandMore'} size={18} />
+                </button>
+                {headersOpen ? (
+                  <div className="stack gap-12 mt-8">
+                    <p className="body-medium on-surface-variant" style={{ margin: 0 }}>{t('onboarding_headers_text')}</p>
+                    {headers.map((h, i) => (
+                      <div key={i} className="row gap-8 align-start">
+                        <div className="grow stack gap-8">
+                          <TextField label={t('onboarding_headers_name')} value={h.name} onChange={(v) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: v } : x)))} labelBackground="var(--surface-container)" error={hErrors[i] && !h.value ? null : hErrors[i]} />
+                          <TextField label={t('onboarding_headers_value')} type="password" value={h.value} onChange={(v) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: v } : x)))} labelBackground="var(--surface-container)" />
+                        </div>
+                        <IconButton icon="DeleteOutline" label={t('onboarding_headers_remove')} onClick={() => setHeaders(headers.filter((_, j) => j !== i))} />
+                      </div>
+                    ))}
+                    {headers.length < MAX_HEADERS ? (
+                      <Button variant="outlined" icon="Add" onClick={() => setHeaders([...headers, { name: '', value: '' }])} style={{ alignSelf: 'flex-start' }}>
+                        {t('onboarding_headers_add')}
+                      </Button>
+                    ) : (
+                      <span className="body-small on-surface-variant">{t('onboarding_headers_error_too_many', MAX_HEADERS)}</span>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              {error ? (
+                <InfoBanner
+                  tone="error"
+                  icon="ErrorOutline"
+                  title={error instanceof FireflyError ? errorTitle(error) : undefined}
+                  text={
+                    <span style={{ whiteSpace: 'pre-line' }}>
+                      {error instanceof FireflyError ? errorMessage(error) : (error as Error).message}
+                      {error instanceof FireflyError && error.kind === 'notFireflyApi' ? `\n\n${t('onboarding_error_not_firefly_hint')}\n${t('onboarding_error_headers_hint')}` : ''}
+                      {error instanceof FireflyError && error.kind === 'unauthorized' ? '' : ''}
+                    </span>
+                  }
+                />
+              ) : null}
+
+              <Button type="submit" large block disabled={!canConnect} busy={connecting} icon={connecting ? undefined : 'Login'}>
+                {connecting ? t('onboarding_connecting') : t('onboarding_connect')}
+              </Button>
+            </fieldset>
           </form>
         </Card>
 
-        {/* DEMO_ENABLED=false on the server hides the demo (an installation only for real data). */}
-        {config.demo ? (
-          <>
-            <div className="row gap-12" style={{ color: 'var(--on-surface-variant)' }}>
-              <hr className="lp-divider grow" />
-              <span className="body-medium">{t('onboarding_or')}</span>
-              <hr className="lp-divider grow" />
-            </div>
-
-            <div className="stack gap-8" style={{ alignItems: 'center' }}>
-              <Button variant="tonal" large block icon="PlayCircle" onClick={() => enableDemo()} disabled={connecting}>
-                {t('onboarding_demo')}
-              </Button>
-              <span className="body-small on-surface-variant center">{t('onboarding_demo_supporting')}</span>
-            </div>
-          </>
-        ) : null}
+        {demoOnly ? null : demoBlock}
 
         <p className="body-small on-surface-variant center" style={{ marginTop: 16 }}>{t('about_unofficial_text')}</p>
       </div>
