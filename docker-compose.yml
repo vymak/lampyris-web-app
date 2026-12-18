@@ -22,6 +22,8 @@ services:
       # X-Forwarded-Proto: https). Limit the mail servers the container may reach:
       # IMAP_ENABLED: "true"
       # IMAP_ALLOWED_HOSTS: imap.gmail.com,imap.seznam.cz,imap.mail.me.com
+      # Only this proxy may say a request came over HTTPS (default: loopback and private networks):
+      # TRUST_PROXY: 172.18.0.5
       TZ: Europe/Prague
     read_only: true
     security_opt:

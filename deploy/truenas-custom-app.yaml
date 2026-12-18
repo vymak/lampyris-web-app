@@ -18,6 +18,7 @@ services:
       # it sends X-Forwarded-Proto: https); on http://192.168.0.107:30106 the app does not offer it.
       # IMAP_ENABLED: "true"
       # IMAP_ALLOWED_HOSTS: imap.gmail.com,imap.seznam.cz
+      # TRUST_PROXY: 172.18.0.5   # only this reverse proxy may say a request came over HTTPS
       TZ: Europe/Prague
     read_only: true
     security_opt:

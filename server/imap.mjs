@@ -9,17 +9,21 @@
  *
  * The mailbox credentials come with every request from the browser (where they are stored encrypted) and are
  * forgotten when the request ends: never stored, never logged, never part of an error. Every request must
- *   - come over HTTPS: X-Forwarded-Proto: https from the reverse proxy, a direct TLS socket, or a loopback client
- *     (development and tests); IMAP_REQUIRE_HTTPS=false turns the check off for tests only;
+ *   - come over HTTPS: X-Forwarded-Proto (or Forwarded) https from a trusted reverse proxy (TRUST_PROXY, see
+ *     netGuard.mjs; the value the proxy appended counts, not one the client sent), a direct TLS socket, or a loopback
+ *     client without forwarded headers (development and tests); IMAP_REQUIRE_HTTPS=false turns the check off for tests;
  *   - carry a Firefly III token that FIREFLY_URL accepts (GET /api/v1/about/user, a positive answer is cached for a
  *     few minutes), so knowing the app's address is not enough to use this server as an IMAP client;
  *   - name a mail server allowed by IMAP_ALLOWED_HOSTS ("host" = ports 993 and 143, "host:port" = that port).
- *     Without it any host on port 993 or 143.
+ *     Without it any host name on port 993 or 143 that resolves only to public addresses: no IP literal, nothing in
+ *     the local networks, loopback or link-local, and the connection goes to the address checked (no second DNS
+ *     lookup that could answer differently), with the certificate verified against the name.
  * The connection is TLS (port 993) or STARTTLS, which must succeed (a server without STARTTLS is refused); the
  * certificate is verified. Errors are short codes the app maps to its own texts.
  */
 import { createHash } from 'node:crypto';
 import { matchRule, normalizeExtensions, wantedAttachment } from './imapRules.mjs';
+import { isTrustedProxy, parseTrustProxy, publicAddresses } from './netGuard.mjs';
 
 export const KEYWORD = '$LampyrisImported';
 
@@ -61,6 +65,7 @@ export function imapConfig(env, fixedServer) {
     misconfigured: wanted && !fixedServer,
     requireHttps: isTrue(env.IMAP_REQUIRE_HTTPS, true),
     allowedHosts: parseAllowedHosts(env.IMAP_ALLOWED_HOSTS),
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
   };
 }
 
@@ -74,14 +79,23 @@ function isLoopback(address) {
   return a === '::1' || a.startsWith('127.') || a.startsWith('::ffff:127.');
 }
 
-/** Whether the browser reached this server over HTTPS (see the top of the file). */
-export function cameOverHttps(req) {
+/** The last entry of a comma-separated header: the one the nearest proxy appended. */
+const lastEntry = (value) => String(value ?? '').split(',').map((v) => v.trim()).filter(Boolean).at(-1) ?? '';
+
+/**
+ * Whether the browser reached this server over HTTPS (see the top of the file). Forwarded headers count only from a
+ * trusted proxy ([trust], TRUST_PROXY), and only their last entry: a proxy appends its own value to what the client
+ * sent. A loopback client without forwarded headers is local development or a test.
+ */
+export function cameOverHttps(req, trust = parseTrustProxy(undefined)) {
   if (req.socket?.encrypted) return true;
-  const xfp = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim().toLowerCase();
-  if (xfp === 'https') return true;
-  const forwarded = String(req.headers.forwarded ?? '').split(',')[0];
-  if (/(?:^|;)\s*proto="?https"?\s*(?:;|$)/i.test(forwarded)) return true;
-  return isLoopback(req.socket?.remoteAddress);
+  const remote = req.socket?.remoteAddress;
+  const xfp = req.headers['x-forwarded-proto'];
+  const forwarded = req.headers.forwarded;
+  if (xfp === undefined && forwarded === undefined) return isLoopback(remote);
+  if (!isTrustedProxy(trust, remote)) return false;
+  if (xfp !== undefined) return lastEntry(xfp).toLowerCase() === 'https';
+  return /(?:^|;)\s*proto="?https"?\s*(?:;|$)/i.test(lastEntry(forwarded));
 }
 
 /** The error code for an ImapFlow (or socket/TLS) failure. Never the message: it may contain the user name. */
@@ -278,7 +292,7 @@ export async function markProcessed(client, uids, { keywords, markSeen }) {
  * The request handler for /imap/<op>, or null when the feature is off. [forwardedHeaders] gives the custom headers of
  * a request for Firefly III (the same the proxy passes on).
  */
-export function createImapHandler({ config, fixedServer, version, sendJson, forwardedHeaders, fetchImpl = fetch }) {
+export function createImapHandler({ config, fixedServer, version, sendJson, forwardedHeaders, fetchImpl = fetch, resolveHost = publicAddresses }) {
   if (!config.enabled) return null;
   const authCache = new Map();
   let sessions = 0;
@@ -308,10 +322,28 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
     authCache.set(key, now + AUTH_CACHE_MS);
   }
 
+  /**
+   * Where to connect for [account]: a host of IMAP_ALLOWED_HOSTS as it is (the operator named it); otherwise the first
+   * public address of the name, checked now and connected to directly, so a second DNS answer cannot point elsewhere.
+   */
+  async function target(account) {
+    if (config.allowedHosts.length > 0) return { host: account.host, servername: undefined };
+    try {
+      const [address] = await resolveHost(account.host);
+      return { host: address, servername: account.host };
+    } catch (e) {
+      if (e?.code === 'internal') throw new RequestError(403, 'host-not-allowed');
+      throw new RequestError(502, 'connect-failed');
+    }
+  }
+
   async function connect(account) {
     const { ImapFlow } = await import('imapflow');
+    const to = await target(account);
     const client = new ImapFlow({
-      host: account.host,
+      host: to.host,
+      // The certificate is checked against the name the user gave, also when connecting to its address.
+      ...(to.servername ? { servername: to.servername } : {}),
       port: account.port,
       secure: account.security === 'tls',
       // STARTTLS must succeed: never log in over a clear-text connection.
@@ -536,7 +568,7 @@ export function createImapHandler({ config, fixedServer, version, sendJson, forw
     const run = OPS[op];
     if (!run) return fail(res, 404, 'not-found');
     if (req.method !== 'POST') return fail(res, 405, 'bad-request');
-    if (config.requireHttps && !cameOverHttps(req)) return fail(res, 403, 'https-required');
+    if (config.requireHttps && !cameOverHttps(req, config.trustProxy)) return fail(res, 403, 'https-required');
     let client = null;
     let counted = false;
     let finished = false;

@@ -64,10 +64,15 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
   date ±3 days, similar transactions flagged, transfers between own accounts, category/budget suggestions from
   rules and earlier transactions, write after approval with external_id and notes (like the `/firefly-import-statement`
   skill of the firefly-iii agent).
-  - `[ ]` camt.053 and the KB+/ČSOB CSV checked only on hand-written samples: verify on real files
-    (`LAMPYRIS_STATEMENTS=<file or folder> npx vitest run src/screens/import/realStatements.test.ts`, prints counts only).
-  - `[ ]` Whether ČSOB uses the same transaction id in CSV, SEPA XML and GPC: until known, a row whose amount and date
-    match a transaction with ANOTHER bank id is flagged for a manual decision instead of being matched.
+  - `[~]` Real files (`LAMPYRIS_STATEMENTS=<file or folder> npx vitest run src/screens/import/realStatements.test.ts`,
+    prints counts only). 2026-12-18: ČSOB camt.053 ("SEPA XML") and two more ČSOB GPC statements of the owner parse,
+    balances and turnovers fit, Czech account check digits 17/17. KB+ and ČSOB CSV are still only on hand-written
+    samples.
+  - `[~]` ČSOB ids across formats (2026-12-18, the same statement as GPC and XML, 58 items): the ids are NOT the same.
+    GPC's id is the 26-character 076 transaction id, XML's `AcctSvcrRef` is a short number; date and amount pair all
+    58 items. `AcctSvcrRef` is the end of GPC's document number (075, characters 44–48) in 57 of 58, the last one is
+    padded otherwise. Still open: match across formats through that number (an alias id) instead of the manual
+    decision a row with the same amount and date and another bank id gets today; CSV not compared yet.
   - `[ ]` Fill in missing data of matched transactions (external_id, book date, foreign amount, bank notes), as the
     skill offers; today a matched row is only skipped. Also `book_date` from the value date is not stored yet.
   - `[ ]` PDF statements read by the AI (`useAiReady()`): left out, the CSV/XML path is exact and a PDF needs its own
@@ -165,5 +170,6 @@ Ideas for the web app beyond the Android port (agreed with the owner on 2026-12-
 - `[~]` **ČSOB pilot = semi-automatic statement import:** daily "SEPA XML" (camt.053) statements from ČSOB internet
   banking imported in the web app (see [BANK_CONNECTORS.md](BANK_CONNECTORS.md); direct PSD2 needs a ČNB licence).
   Statements sent by e-mail come in through "Statements from e-mail (IMAP)" above.
-- `[ ]` **Fio API connector** (Android and web): read-only token per account, free.
+- `[ ]` **Fio API connector** (Android and web): read-only token per account, free. **Postponed** by the owner
+  (2026-12-18).
 - `[ ]` **Aggregator** only if one confirms service for Czech residents and ČSOB coverage.

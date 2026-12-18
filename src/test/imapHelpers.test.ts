@@ -1,6 +1,7 @@
 /* Pure helpers of the server's e-mail sync (server/imap.mjs); the endpoints themselves: imapServer.test.ts. */
 import { describe, expect, it } from 'vitest';
 import { bodyPart, cameOverHttps, findCandidates, hostAllowed, imapConfig, imapErrorCode, markProcessed, parseAllowedHosts, uidSet } from '../../server/imap.mjs';
+import { isInternalAddress, publicAddresses } from '../../server/netGuard.mjs';
 
 const req = (headers: Record<string, string>, remoteAddress = '10.0.0.5', encrypted = false) => ({ headers, socket: { remoteAddress, encrypted } });
 
@@ -35,13 +36,62 @@ describe('cameOverHttps', () => {
   it('accepts the proxy header, Forwarded, a TLS socket and loopback clients only', () => {
     expect(cameOverHttps(req({}))).toBe(false);
     expect(cameOverHttps(req({ 'x-forwarded-proto': 'https' }))).toBe(true);
-    expect(cameOverHttps(req({ 'x-forwarded-proto': 'https, http' }))).toBe(true);
     expect(cameOverHttps(req({ 'x-forwarded-proto': 'http' }))).toBe(false);
     expect(cameOverHttps(req({ forwarded: 'for=1.2.3.4;proto=https' }))).toBe(true);
     expect(cameOverHttps(req({}, '10.0.0.5', true))).toBe(true);
     expect(cameOverHttps(req({}, '127.0.0.1'))).toBe(true);
     expect(cameOverHttps(req({}, '::ffff:127.0.0.1'))).toBe(true);
     expect(cameOverHttps(req({}, '::1'))).toBe(true);
+  });
+
+  it('reads the value the proxy appended, not the one the client sent (WEB-03)', () => {
+    // The client sent "https" itself, the proxy appended what it saw: plain http.
+    expect(cameOverHttps(req({ 'x-forwarded-proto': 'https, http' }))).toBe(false);
+    expect(cameOverHttps(req({ 'x-forwarded-proto': 'http, https' }))).toBe(true);
+    expect(cameOverHttps(req({ forwarded: 'proto=https, for=10.0.0.9;proto=http' }))).toBe(false);
+    // A local proxy (loopback) that says http is believed: loopback alone counts only without forwarded headers.
+    expect(cameOverHttps(req({ 'x-forwarded-proto': 'http' }, '127.0.0.1'))).toBe(false);
+  });
+
+  it('believes forwarded headers only from a trusted proxy (TRUST_PROXY)', () => {
+    const header = { 'x-forwarded-proto': 'https' };
+    // Default: loopback and private networks (the Docker network, the LAN), not a public client.
+    expect(cameOverHttps(req(header, '172.18.0.2'))).toBe(true);
+    expect(cameOverHttps(req(header, '::ffff:192.168.1.20'))).toBe(true);
+    expect(cameOverHttps(req(header, '203.0.113.7'))).toBe(false);
+    const only = imapConfig({ TRUST_PROXY: '172.18.0.5, 10.1.0.0/16' }, 'http://ff').trustProxy;
+    expect(cameOverHttps(req(header, '172.18.0.5'), only)).toBe(true);
+    expect(cameOverHttps(req(header, '10.1.2.3'), only)).toBe(true);
+    expect(cameOverHttps(req(header, '172.18.0.6'), only)).toBe(false);
+    const none = imapConfig({ TRUST_PROXY: 'false' }, 'http://ff').trustProxy;
+    expect(cameOverHttps(req(header, '127.0.0.1'), none)).toBe(false);
+    expect(cameOverHttps(req({}, '127.0.0.1'), none)).toBe(true);
+    const all = imapConfig({ TRUST_PROXY: 'true' }, 'http://ff').trustProxy;
+    expect(cameOverHttps(req(header, '203.0.113.7'), all)).toBe(true);
+    // A list without one valid entry trusts nobody rather than everybody.
+    expect(imapConfig({ TRUST_PROXY: 'proxy.local' }, 'http://ff').trustProxy.mode).toBe('none');
+  });
+});
+
+describe('netGuard', () => {
+  it('knows the internal addresses', () => {
+    for (const a of ['127.0.0.1', '10.2.3.4', '172.20.0.1', '192.168.0.1', '169.254.169.254', '100.64.1.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', 'not-an-ip']) {
+      expect(isInternalAddress(a), a).toBe(true);
+    }
+    for (const a of ['142.250.27.108', '77.75.79.52', '2a00:1450:4013:c00::6c', '::ffff:142.250.27.108']) {
+      expect(isInternalAddress(a), a).toBe(false);
+    }
+  });
+
+  it('refuses IP literals and names that resolve to an internal address', async () => {
+    const dns = (answers: Record<string, string[]>) => async (host: string) => (answers[host] ?? []).map((address) => ({ address, family: address.includes(':') ? 6 : 4 }));
+    const resolve = dns({ 'imap.example.com': ['142.250.27.108'], 'evil.example.com': ['142.250.27.108', '10.0.0.5'], 'meta.example.com': ['169.254.169.254'] });
+    await expect(publicAddresses('imap.example.com', resolve)).resolves.toEqual(['142.250.27.108']);
+    await expect(publicAddresses('evil.example.com', resolve)).rejects.toMatchObject({ code: 'internal' });
+    await expect(publicAddresses('meta.example.com', resolve)).rejects.toMatchObject({ code: 'internal' });
+    await expect(publicAddresses('192.168.1.1', resolve)).rejects.toMatchObject({ code: 'internal' });
+    await expect(publicAddresses('8.8.8.8', resolve)).rejects.toMatchObject({ code: 'internal' });
+    await expect(publicAddresses('nowhere.example.com', resolve)).rejects.toMatchObject({ code: 'unresolved' });
   });
 });
 
