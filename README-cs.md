@@ -3,7 +3,8 @@
 **Čeština** | [English](README.md)
 
 Webová verze aplikace [Lampyris](https://www.lampyris.app), neoficiálního klienta pro váš vlastní server
-[Firefly III](https://firefly-iii.org). Má stejné obrazovky jako aplikace pro Android: přehled s grafy, transakce
+[Firefly III](https://firefly-iii.org). Má stejné obrazovky jako
+[aplikace pro Android](https://github.com/vymak/lampyris/blob/main/README.cs.md): přehled s grafy, transakce
 (hledání, filtry, rozdělené transakce, cizí měny, přílohy, propojení), účty, rozpočty, kategorie, štítky, skupiny,
 pokladničky, pravidelné platby, opakované transakce, pravidla, statistiky, peněžní tok, kalendář výdajů, šablony
 a export do CSV. Je česky i anglicky a v motivu Lampyris Dark (světlý motiv je volitelný). Režim **Demo** ukáže
@@ -11,6 +12,9 @@ aplikaci na ukázkových datech bez serveru.
 
 Běží jako jeden malý kontejner Dockeru. Stejně jako aplikace pro Android je ověřená proti REST API v1 Firefly III
 ve verzi v6.7.15.
+
+Webové stránky projektu: [www.lampyris.app](https://www.lampyris.app) · Aplikace pro Android:
+[github.com/vymak/lampyris](https://github.com/vymak/lampyris/blob/main/README.cs.md)
 
 Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s jeho autorem.
 
@@ -247,3 +251,12 @@ testovacímu serveru).
 ## Licence
 
 [PolyForm Strict License 1.0.0](LICENSE.md), stejně jako aplikace pro Android: zdarma pro nekomerční použití.
+
+## Podpora
+
+Lampyris je zdarma a bez reklam. Pokud vám šetří čas a chcete podpořit další vývoj, můžete mi koupit kávu na
+[Ko-fi](https://ko-fi.com/vymak) nebo [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), případně použít
+tlačítko **Sponsor** nahoře v tomto repozitáři.
+
+[![Podpořte mě na Ko-fi](https://img.shields.io/badge/Ko--fi-podpo%C5%99it-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
+[![Kupte mi kávu](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-podpo%C5%99it-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)

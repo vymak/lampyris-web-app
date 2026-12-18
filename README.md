@@ -3,7 +3,8 @@
 **English** | [Čeština](README-cs.md)
 
 The web version of [Lampyris](https://www.lampyris.app), an unofficial client for your own
-[Firefly III](https://firefly-iii.org) server. It has the same screens as the Android app: overview with charts,
+[Firefly III](https://firefly-iii.org) server. It has the same screens as the
+[Android app](https://github.com/vymak/lampyris): overview with charts,
 transactions (search, filters, splits, foreign currency, attachments, links), accounts, budgets, categories, tags,
 groups, piggy banks, subscriptions, recurring transactions, rules, statistics, cash flow, spending calendar,
 templates and CSV export, in English and Czech, with the Lampyris Dark theme (light theme optional). A **Demo** mode
@@ -11,6 +12,9 @@ shows the app on sample data without a server.
 
 It runs as one small Docker container. It is verified against the Firefly III REST API v1 of v6.7.15, like the
 Android app.
+
+Project website: [www.lampyris.app](https://www.lampyris.app) · Android app:
+[github.com/vymak/lampyris](https://github.com/vymak/lampyris)
 
 Lampyris is an unofficial client. It is not affiliated with the Firefly III project or its author.
 
@@ -248,3 +252,12 @@ server) before a release.
 ## License
 
 [PolyForm Strict License 1.0.0](LICENSE.md), like the Android app: free for noncommercial use.
+
+## Support
+
+Lampyris is free and has no ads. If it saves you time and you want to support further development, you can buy me
+a coffee on [Ko-fi](https://ko-fi.com/vymak) or [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), or use the
+**Sponsor** button at the top of this repository.
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support%20me-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)
