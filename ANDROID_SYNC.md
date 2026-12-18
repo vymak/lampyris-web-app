@@ -11,7 +11,7 @@ Všechny změny Android aplikace až po tento commit jsou ve webové aplikaci (k
 
 - **Commit:** `42cea18e6a1d` (Release 0.12.1, tag `v0.12.1` je na GitHubu, release s APK při sladění ještě nebyl vytvořený)
 - **Zkontrolováno:** 2026-12-17
-- **Verze webové aplikace:** 0.12.2 (`package.json`; 0.12.2 je vydání jen webu, Android je na 0.12.1)
+- **Verze webové aplikace:** 0.12.3 (`package.json`; 0.12.2 a 0.12.3 jsou vydání jen webu, Android je na 0.12.1)
 
 ## Texty
 
@@ -65,6 +65,9 @@ Zjištěno při běhu 2026-12-16; tyhle funkce vznikly nejdřív na webu a Andro
 
 ## Historie
 
+- 2026-12-18: vydání jen webu 0.12.3 (Android beze změny, `42cea18e6a1d`): IMAP proxy odmítá interní adresy
+  a HTTPS z přeposlaných hlaviček věří jen proxy z `TRUST_PROXY` (WEB-03); image vychází i do ghcr.io. Android to
+  nepotřebuje (IMAP čte přímo z telefonu); příští vydání Androidu musí být vyšší než 0.12.3.
 - 2026-12-18: vydání jen webu 0.12.2 (Android beze změny, `42cea18e6a1d`): chat s AI jako boční panel, vlastní výběr
   data, barva v Nastavení, vlaječky jazyků, detail pokladničky a pravidelné platby, řazení přes všechny stránky
   a další položky roadmapy pro velké obrazovky. Nic z toho Android nemá; příští vydání Androidu musí být vyšší než
