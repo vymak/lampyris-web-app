@@ -1,6 +1,6 @@
 # Lampyris web
 
-[English](README.md) | **Čeština**
+**Čeština** | [English](README.md)
 
 Webová verze aplikace [Lampyris](https://www.lampyris.app), neoficiálního klienta pro váš vlastní server
 [Firefly III](https://firefly-iii.org). Má stejné obrazovky jako aplikace pro Android: přehled s grafy, transakce
@@ -43,8 +43,9 @@ docker run -d --name lampyris-web -p 8090:8080 -e FIREFLY_URL=http://firefly-iii
 | `UPSTREAM_TIMEOUT` | `60` | Kolik sekund čekat na Firefly III. |
 | `DEMO_ENABLED` | `true` | `false` skryje „Vyzkoušet demo“ (instalace jen pro skutečná data). |
 | `IMAP_ENABLED` | `false` | `true` zapne stahování výpisů z e-mailu (viz níže). Potřebuje `FIREFLY_URL`. |
-| `IMAP_ALLOWED_HOSTS` | jakýkoli server, porty 993 a 143 | Poštovní servery oddělené čárkou, ke kterým se kontejner smí připojit: `server` (porty 993 a 143) nebo `server:port`, např. `imap.gmail.com,imap.seznam.cz`. **Doporučené.** |
-| `IMAP_REQUIRE_HTTPS` | `true` | Endpointy IMAP přijmou jen požadavky, které přišly přes HTTPS (`X-Forwarded-Proto: https` od reverzní proxy), nebo z kontejneru samotného. `false` jen pro testy. Klient, který dosáhne přímo na port kontejneru, může hlavičku podvrhnout; tím ale jen pošle vlastní heslo k poště přes nešifrované http a stejně potřebuje platný token Firefly III. |
+| `IMAP_ALLOWED_HOSTS` | jakýkoli veřejný server, porty 993 a 143 | Poštovní servery oddělené čárkou, ke kterým se kontejner smí připojit: `server` (porty 993 a 143) nebo `server:port`, např. `imap.gmail.com,imap.seznam.cz`. **Doporučené.** Bez něj kontejner odmítne IP adresy i jména, která se přeloží na adresu v místní síti, loopback nebo link-local, a připojí se na adresu, kterou ověřil. Poštovní server ve vlastní síti je potřeba uvést tady. |
+| `IMAP_REQUIRE_HTTPS` | `true` | Endpointy IMAP přijmou jen požadavky, které přišly přes HTTPS (`X-Forwarded-Proto: https` nebo `Forwarded: proto=https` od důvěryhodné reverzní proxy, viz `TRUST_PROXY`), nebo z kontejneru samotného. `false` jen pro testy. |
+| `TRUST_PROXY` | privátní sítě | Kdo smí kontejneru říct, že požadavek přišel přes HTTPS: ve výchozím stavu klienti z loopbacku a privátních sítí (proxy na stejném stroji nebo v síti Dockeru); seznam adres nebo rozsahů CIDR proxy oddělených čárkou (např. `172.18.0.5`), aby platila jen ona; `false` pro nikoho. Platí hodnota, kterou připojila proxy, ne ta, kterou poslal klient. |
 
 ### Jak to funguje a co kde zůstává
 
